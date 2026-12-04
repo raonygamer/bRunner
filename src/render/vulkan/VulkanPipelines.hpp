@@ -17,6 +17,12 @@
 
 namespace blackout::render
 {
+    inline VkCompareOp vulkanCompare(CompareOperation operation)
+    {
+        // The enumerations share their order.
+        return static_cast<VkCompareOp>(operation);
+    }
+
     // The Vulkan backend's pipelines, made when a draw first needs one, or ahead of it on
     // worker threads, and kept. The driver's pipeline cache is kept on disk, and so is a
     // record of each pipeline made, by its description and its shaders' contents: once a
@@ -51,9 +57,15 @@ namespace blackout::render
         // Forgets a shader. Returns the pipelines made from it, which the caller destroys once
         // the GPU is done with them; no worker uses the shader's module any more.
         std::vector<VkPipeline> removeShader(ShaderHandle shader);
+        // Whether a fragment shader writes its fragments' depth. Its pipelines fix the depth
+        // test, write and comparison rather than taking them as dynamic state: RADV in Mesa
+        // 26.3 crashes drawing with a pipeline that takes a dynamic depth test enable and
+        // whose fragment shader writes depth.
+        bool replacesDepth(ShaderHandle fragmentShader) const;
         // The pipeline for description, made now unless a worker has; null where it cannot be
-        // made, which is kept so that it is not tried again.
-        VkPipeline pipeline(const PipelineDescription& description);
+        // made, which is kept so that it is not tried again. state gives the depth state a
+        // pipeline whose fragment shader replaces depth fixes.
+        VkPipeline pipeline(const PipelineDescription& description, const DrawState& state);
 
     private:
         enum class Progress : std::uint8_t
@@ -63,9 +75,29 @@ namespace blackout::render
             Made
         };
 
+        // The depth state a pipeline fixes, all false for one that takes it dynamically.
+        struct FixedDepth
+        {
+            bool Fixed = false;
+            bool Test = false;
+            bool Write = false;
+            CompareOperation Compare = CompareOperation::Always;
+
+            friend bool operator==(const FixedDepth&, const FixedDepth&) = default;
+        };
+
+        struct EntryKey
+        {
+            PipelineDescription Description;
+            FixedDepth Depth;
+
+            friend bool operator==(const EntryKey&, const EntryKey&) = default;
+        };
+
         struct Entry
         {
             PipelineDescription Description;
+            FixedDepth Depth;
             VkShaderModule VertexModule = VK_NULL_HANDLE;
             VkShaderModule FragmentModule = VK_NULL_HANDLE;
             VkPipeline Pipeline = VK_NULL_HANDLE;
@@ -88,11 +120,11 @@ namespace blackout::render
             std::size_t operator()(const Record& record) const noexcept;
         };
 
-        struct PipelineHash
+        struct EntryHash
         {
-            std::size_t operator()(const PipelineDescription& description) const noexcept
+            std::size_t operator()(const EntryKey& key) const noexcept
             {
-                return hashOf(description);
+                return hashOf(key.Description) ^ (key.Depth.Fixed ? 0x9E3779B97F4A7C15ull * (1u + key.Depth.Test + 2u * key.Depth.Write + 4u * static_cast<std::uint32_t>(key.Depth.Compare)) : 0);
             }
         };
 
@@ -100,14 +132,15 @@ namespace blackout::render
         {
             VkShaderModule Module = VK_NULL_HANDLE;
             std::uint64_t Hash = 0;
+            bool ReplacesDepth = false;
         };
 
         // Makes entry's pipeline; any thread.
         void make(Entry& entry) const;
         // Makes entry's pipeline here, or waits for the worker making it.
         void finish(Entry& entry) const;
-        // A new entry for description, null where its shaders are gone.
-        Entry* addEntry(const PipelineDescription& description, Progress state);
+        // A new entry for key, null where its shaders are gone.
+        Entry* addEntry(const EntryKey& key, Progress state);
         void work(std::stop_token stop);
         void loadRecords();
         void saveRecords() const;
@@ -117,7 +150,7 @@ namespace blackout::render
         const VulkanLoader& m_Vulkan;
         Settings m_Settings;
         VkPipelineCache m_Cache = VK_NULL_HANDLE;
-        std::unordered_map<PipelineDescription, std::unique_ptr<Entry>, PipelineHash> m_Entries;
+        std::unordered_map<EntryKey, std::unique_ptr<Entry>, EntryHash> m_Entries;
         std::unordered_map<std::uint32_t, Shader> m_Shaders;
         // The last shader added with each content.
         std::unordered_map<std::uint64_t, ShaderHandle> m_ShadersByHash;

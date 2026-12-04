@@ -432,10 +432,10 @@ namespace blackout::nv2a
             std::uint32_t levels = 1;
             if (control0 >> 30 & 1)
             {
-                if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? targetAt(state.Address) : nullptr)
+                if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? surfaceAt(state.Address) : nullptr)
                 {
                     // The title draws into the texture's memory: sample what it drew.
-                    binding.Target = m_Targets.at(*target);
+                    binding.Target = m_Targets.at(*target).Handle;
                     size = { target->Width, target->Height };
                 }
                 else
@@ -761,6 +761,12 @@ namespace blackout::nv2a
         // Shaders, textures, state and uniforms.
         FragmentShaderKey fragmentKey = this->fragmentKey();
         bindTextures(call, fragmentKey, m_FragmentConstants);
+        // A texture over a surface drawn as the other view ends the pass to convert it.
+        beginPass();
+        if (!m_Renderer.inPass())
+        {
+            return;
+        }
         call.Pipeline.VertexShader = m_Shaders.vertexShader(vertexKey);
         call.Pipeline.FragmentShader = m_Shaders.fragmentShader(fragmentKey);
         if (!call.Pipeline.VertexShader || !call.Pipeline.FragmentShader)
@@ -778,5 +784,6 @@ namespace blackout::nv2a
         fillFragmentConstants(m_FragmentConstants);
         call.FragmentUniforms = { std::as_bytes(std::span(&m_FragmentConstants, 1)), 0 };
         m_Renderer.draw(call);
+        noteWrites(call.Pipeline.ColorFormat != render::Format::Unknown && call.Pipeline.Blend.WriteMask != 0, (call.State.DepthTest && call.State.DepthWrite) || call.State.Stencil.Enable);
     }
 }

@@ -109,6 +109,14 @@ namespace blackout::nv2a
             std::size_t operator()(const TargetKey& key) const noexcept;
         };
 
+        struct TargetEntry
+        {
+            render::TargetHandle Handle;
+            // When the title last drew into the target, as m_WriteOrder counts: of a color
+            // and a zeta target over the same memory, the one written later holds it.
+            std::uint64_t Written = 0;
+        };
+
         // Where a primitive's vertices come from.
         enum class VertexSource : std::uint8_t
         {
@@ -130,9 +138,18 @@ namespace blackout::nv2a
         render::TargetHandle colorTarget(const ColorSurface& surface);
         render::TargetHandle zetaTarget(const ZetaSurface& surface);
         render::TargetHandle target(const TargetKey& key, render::Format format);
-        // A color target the title drew into at address, for a texture over its memory.
-        const TargetKey* targetAt(bjit::Address address) const;
+        // A color target holding what the title drew into the memory at address, for a
+        // texture over it: drawn as colors, or as a Z24S8 surface, whose depth is then
+        // converted into colors.
+        const TargetKey* surfaceAt(bjit::Address address);
+        // Draws source, a color or Z24S8 target of size, into destination as the other,
+        // outside any pass. False where the renderer cannot.
+        bool convertSurface(render::TargetHandle source, render::TargetHandle destination, render::Extent size, bool toDepth);
+        // Opens a pass into the current surfaces, first converting into the zeta target what
+        // the title drew into its memory as colors.
         void beginPass();
+        // Notes the open pass's color and depth targets as written.
+        void noteWrites(bool color, bool depth);
         void clearFromMethods();
 
         void beginPrimitive(Primitive primitive);
@@ -157,7 +174,8 @@ namespace blackout::nv2a
         ColorSurface m_Color;
         ZetaSurface m_Zeta;
         bjit::Address m_BackBuffer = 0;
-        std::unordered_map<TargetKey, render::TargetHandle, TargetKeyHash> m_Targets;
+        std::unordered_map<TargetKey, TargetEntry, TargetKeyHash> m_Targets;
+        std::uint64_t m_WriteOrder = 0;
         bool m_ReportedSubchannel = false;
 
         // The primitive being gathered.
@@ -188,9 +206,16 @@ namespace blackout::nv2a
         render::ShaderHandle m_GammaFragmentShader;
         render::TargetHandle m_DisplayTarget;
         render::Extent m_DisplaySize;
+        // The surface conversions' shaders, made at the first conversion.
+        render::ShaderHandle m_DepthToColorShader;
+        render::ShaderHandle m_ColorToDepthShader;
+        bool m_ConversionFailed = false;
         // The open pass's targets and size.
         render::TargetHandle m_PassColor;
         render::TargetHandle m_PassDepth;
         render::Extent m_PassSize;
+        // The open pass's entries in m_Targets, which stay put as others are added.
+        TargetEntry* m_PassColorEntry = nullptr;
+        TargetEntry* m_PassDepthEntry = nullptr;
     };
 }

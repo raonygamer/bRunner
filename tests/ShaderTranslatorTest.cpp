@@ -3,6 +3,7 @@
 
 #include "shader/nv2a/DisplayShaders.hpp"
 #include "shader/nv2a/FragmentShaderTranslator.hpp"
+#include "shader/nv2a/SurfaceShaders.hpp"
 #include "shader/nv2a/VertexShaderTranslator.hpp"
 
 #include <format>
@@ -125,6 +126,12 @@ namespace blackout::tests
         {
             BLACKOUT_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
             BLACKOUT_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
+        });
+
+        const TestCase s_Surface("The surface conversions' shaders are valid", []
+        {
+            BLACKOUT_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
+            BLACKOUT_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
         });
     }
 }

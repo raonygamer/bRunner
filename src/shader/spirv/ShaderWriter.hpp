@@ -60,6 +60,7 @@ namespace blackout::shader
         ID input(ScalarKind kind, std::uint32_t components, std::uint32_t location, bool flat = false);
         ID output(ScalarKind kind, std::uint32_t components, std::uint32_t location, bool flat = false);
         ID builtInInput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components);
+        // An output to FragDepth declares that the fragment shader replaces depth.
         ID builtInOutput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components);
 
         // A uniform block of vec4 arrays, in std140 layout, at descriptor set 0 and
@@ -151,5 +152,7 @@ namespace blackout::shader
         ID m_Main = 0;
         std::vector<ID> m_Interface;
         std::vector<ID> m_StridedArrays;
+        // Whether a fragment shader writes FragDepth, which its execution mode declares.
+        bool m_ReplacesDepth = false;
     };
 }

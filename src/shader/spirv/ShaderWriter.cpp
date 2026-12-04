@@ -126,6 +126,7 @@ namespace blackout::shader
     {
         const ID variable = interfaceVariable(spv::StorageClass::Output, kind, components);
         m_Builder.decorate(variable, spv::Decoration::BuiltIn, { word(builtIn) });
+        m_ReplacesDepth |= builtIn == spv::BuiltIn::FragDepth;
         return variable;
     }
 
@@ -505,6 +506,10 @@ namespace blackout::shader
         if (m_Model == spv::ExecutionModel::Fragment)
         {
             m_Builder.executionMode(m_Main, spv::ExecutionMode::OriginUpperLeft);
+            if (m_ReplacesDepth)
+            {
+                m_Builder.executionMode(m_Main, spv::ExecutionMode::DepthReplacing);
+            }
         }
         return m_Builder.finish();
     }

@@ -119,6 +119,25 @@ namespace blackout::render
             return VK_BLEND_OP_ADD;
         }
 
+        // Whether a SPIR-V module decorates a variable as FragDepth.
+        bool writesFragDepth(std::span<const std::uint32_t> code) noexcept
+        {
+            constexpr std::uint32_t decorate = 71;
+            constexpr std::uint32_t builtIn = 11;
+            constexpr std::uint32_t fragDepth = 22;
+            // Instructions follow the five-word header, each giving its length in words.
+            for (std::size_t at = 5; at < code.size();)
+            {
+                const std::uint32_t length = code[at] >> 16;
+                if ((code[at] & 0xFFFF) == decorate && length >= 4 && at + 3 < code.size() && code[at + 2] == builtIn && code[at + 3] == fragDepth)
+                {
+                    return true;
+                }
+                at += std::max<std::uint32_t>(length, 1);
+            }
+            return false;
+        }
+
         std::uint64_t contentHash(std::span<const std::uint32_t> code) noexcept
         {
             // FNV-1a over words.
@@ -203,7 +222,7 @@ namespace blackout::render
     void VulkanPipelines::addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code)
     {
         const std::uint64_t hash = contentHash(code);
-        m_Shaders[shader.Value] = { module, hash };
+        m_Shaders[shader.Value] = { module, hash, writesFragDepth(code) };
         m_ShadersByHash[hash] = shader;
 
         // The recorded pipelines this shader completes, made in the background.
@@ -241,9 +260,9 @@ namespace blackout::render
             PipelineDescription description = record.Description;
             description.VertexShader = m_ShadersByHash.at(record.VertexShader);
             description.FragmentShader = m_ShadersByHash.at(record.FragmentShader);
-            if (!m_Entries.contains(description))
+            if (!m_Entries.contains({ description }))
             {
-                if (Entry* entry = addEntry(description, Progress::Queued))
+                if (Entry* entry = addEntry({ description }, Progress::Queued))
                 {
                     queued.push_back(entry);
                 }
@@ -303,9 +322,20 @@ namespace blackout::render
         return pipelines;
     }
 
-    VkPipeline VulkanPipelines::pipeline(const PipelineDescription& description)
+    bool VulkanPipelines::replacesDepth(ShaderHandle fragmentShader) const
     {
-        if (const auto it = m_Entries.find(description); it != m_Entries.end())
+        const auto it = m_Shaders.find(fragmentShader.Value);
+        return it != m_Shaders.end() && it->second.ReplacesDepth;
+    }
+
+    VkPipeline VulkanPipelines::pipeline(const PipelineDescription& description, const DrawState& state)
+    {
+        EntryKey key{ description };
+        if (replacesDepth(description.FragmentShader))
+        {
+            key.Depth = { .Fixed = true, .Test = state.DepthTest, .Write = state.DepthTest && state.DepthWrite, .Compare = state.DepthCompare };
+        }
+        if (const auto it = m_Entries.find(key); it != m_Entries.end())
         {
             Entry& entry = *it->second;
             if (entry.State.load(std::memory_order_acquire) != Progress::Made)
@@ -314,13 +344,18 @@ namespace blackout::render
             }
             return entry.Pipeline;
         }
-        Entry* entry = addEntry(description, Progress::Making);
+        Entry* entry = addEntry(key, Progress::Making);
         if (!entry)
         {
             return VK_NULL_HANDLE;
         }
         make(*entry);
         entry->State.store(Progress::Made, std::memory_order_release);
+        if (key.Depth.Fixed)
+        {
+            // Records keep descriptions alone; these few are made as they are needed.
+            return entry->Pipeline;
+        }
         // Recorded for later runs, failures too: a description the driver refuses is
         // refused again.
         Record record{
@@ -334,8 +369,9 @@ namespace blackout::render
         return entry->Pipeline;
     }
 
-    VulkanPipelines::Entry* VulkanPipelines::addEntry(const PipelineDescription& description, Progress state)
+    VulkanPipelines::Entry* VulkanPipelines::addEntry(const EntryKey& key, Progress state)
     {
+        const PipelineDescription& description = key.Description;
         const auto vertex = m_Shaders.find(description.VertexShader.Value);
         const auto fragment = m_Shaders.find(description.FragmentShader.Value);
         if (vertex == m_Shaders.end() || fragment == m_Shaders.end())
@@ -344,11 +380,12 @@ namespace blackout::render
         }
         auto entry = std::make_unique<Entry>();
         entry->Description = description;
+        entry->Depth = key.Depth;
         entry->VertexModule = vertex->second.Module;
         entry->FragmentModule = fragment->second.Module;
         entry->State.store(state, std::memory_order_relaxed);
         Entry* added = entry.get();
-        m_Entries.emplace(description, std::move(entry));
+        m_Entries.emplace(key, std::move(entry));
         return added;
     }
 
@@ -457,7 +494,13 @@ namespace blackout::render
             .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
             .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
         };
-        const VkPipelineDepthStencilStateCreateInfo depthStencil{ .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+        const FixedDepth& fixed = entry.Depth;
+        const VkPipelineDepthStencilStateCreateInfo depthStencil{
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+            .depthTestEnable = fixed.Test ? VK_TRUE : VK_FALSE,
+            .depthWriteEnable = fixed.Write ? VK_TRUE : VK_FALSE,
+            .depthCompareOp = vulkanCompare(fixed.Compare),
+        };
         const BlendState& blend = description.Blend;
         const VkPipelineColorBlendAttachmentState attachment{
             .blendEnable = blend.Enable ? VK_TRUE : VK_FALSE,
@@ -475,6 +518,8 @@ namespace blackout::render
             .attachmentCount = color ? 1u : 0u,
             .pAttachments = &attachment,
         };
+        // The depth test, write and comparison come last, so that a pipeline fixing them
+        // leaves them off the list.
         constexpr std::array dynamicStates{
             VK_DYNAMIC_STATE_VIEWPORT,
             VK_DYNAMIC_STATE_SCISSOR,
@@ -485,16 +530,17 @@ namespace blackout::render
             VK_DYNAMIC_STATE_STENCIL_REFERENCE,
             VK_DYNAMIC_STATE_CULL_MODE,
             VK_DYNAMIC_STATE_FRONT_FACE,
-            VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
-            VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
-            VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
             VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
             VK_DYNAMIC_STATE_STENCIL_OP,
             VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
+            VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+            VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
+            VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
         };
+        constexpr std::uint32_t fixedDepthStates = 3;
         const VkPipelineDynamicStateCreateInfo dynamic{
             .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-            .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()),
+            .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()) - (fixed.Fixed ? fixedDepthStates : 0),
             .pDynamicStates = dynamicStates.data(),
         };
         const VkFormat colorFormat = format(description.ColorFormat);

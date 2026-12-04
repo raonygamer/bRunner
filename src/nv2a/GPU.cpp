@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include "shader/nv2a/DisplayShaders.hpp"
+#include "shader/nv2a/SurfaceShaders.hpp"
 
 #include <algorithm>
 
@@ -28,6 +29,11 @@ namespace blackout::nv2a
         {
             return memory.Address != 0 && memory.Width != 0 && memory.Height != 0;
         }
+
+        // Zeta targets' keys mark their format above color ones', so that the two views of
+        // the same memory are told apart.
+        constexpr std::uint32_t s_ZetaKey = 0x100;
+        constexpr std::uint32_t s_Z24S8Key = s_ZetaKey | static_cast<std::uint32_t>(ZetaFormat::Z24S8);
     }
 
     std::size_t GPU::TargetKeyHash::operator()(const TargetKey& key) const noexcept
@@ -55,16 +61,19 @@ namespace blackout::nv2a
         {
             m_Renderer.destroyTexture(m_GammaTexture);
         }
-        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader })
+        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader })
         {
             if (shader)
             {
                 m_Renderer.destroyShader(shader);
             }
         }
-        for (const auto& [key, handle] : m_Targets)
+        for (const auto& [key, entry] : m_Targets)
         {
-            m_Renderer.destroyTarget(handle);
+            if (entry.Handle)
+            {
+                m_Renderer.destroyTarget(entry.Handle);
+            }
         }
     }
 
@@ -152,7 +161,7 @@ namespace blackout::nv2a
     {
         if (const auto it = m_Targets.find(key); it != m_Targets.end())
         {
-            return it->second;
+            return it->second.Handle;
         }
         const render::TargetDescription description{
             .Size = { key.Width, key.Height },
@@ -165,20 +174,105 @@ namespace blackout::nv2a
             logLine("nv2a: no render target for the surface at {:#010x} ({}x{})", key.Address, key.Width, key.Height);
         }
         // Failures are kept too, so that they are not retried at every draw.
-        m_Targets.emplace(key, handle);
+        m_Targets.emplace(key, TargetEntry{ handle });
         return handle;
     }
 
-    const GPU::TargetKey* GPU::targetAt(bjit::Address address) const
+    const GPU::TargetKey* GPU::surfaceAt(bjit::Address address)
     {
-        for (const auto& [key, handle] : m_Targets)
+        const TargetKey* color = nullptr;
+        const TargetKey* zeta = nullptr;
+        for (const auto& [key, entry] : m_Targets)
         {
-            if (key.Address == address && key.Format < 0x100 && handle)
+            if (key.Address != address || !entry.Handle)
             {
-                return &key;
+                continue;
+            }
+            if (key.Format < s_ZetaKey)
+            {
+                color = &key;
+            }
+            else if (key.Format == s_Z24S8Key)
+            {
+                zeta = &key;
             }
         }
-        return nullptr;
+        if (!zeta)
+        {
+            return color;
+        }
+        const TargetEntry& depth = m_Targets.at(*zeta);
+        if (depth.Written == 0 || (color && m_Targets.at(*color).Written >= depth.Written))
+        {
+            return color;
+        }
+        // The title reads depth it drew as colors: A8R8G8B8 is the color format whose texels
+        // are Z24S8's size.
+        const TargetKey key{ address, zeta->Width, zeta->Height, 0 };
+        const render::TargetHandle handle = target(key, renderFormat(ColorFormat::A8R8G8B8));
+        if (!handle || !convertSurface(depth.Handle, handle, { key.Width, key.Height }, false))
+        {
+            return color;
+        }
+        const auto converted = m_Targets.find(key);
+        converted->second.Written = depth.Written;
+        return &converted->first;
+    }
+
+    bool GPU::convertSurface(render::TargetHandle source, render::TargetHandle destination, render::Extent size, bool toDepth)
+    {
+        if (m_ConversionFailed)
+        {
+            return false;
+        }
+        if (!m_DepthToColorShader)
+        {
+            if (!m_DisplayVertexShader)
+            {
+                m_DisplayVertexShader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
+            }
+            m_DepthToColorShader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeDepthToColorShader());
+            m_ColorToDepthShader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeColorToDepthShader());
+            if (!m_DisplayVertexShader || !m_DepthToColorShader || !m_ColorToDepthShader)
+            {
+                // Each view then keeps what was drawn into it alone.
+                logLine("nv2a: the renderer cannot convert surfaces between color and depth");
+                m_ConversionFailed = true;
+                return false;
+            }
+        }
+        render::DrawCall call;
+        call.Pipeline.VertexShader = m_DisplayVertexShader;
+        call.Pipeline.FragmentShader = toDepth ? m_ColorToDepthShader : m_DepthToColorShader;
+        if (toDepth)
+        {
+            call.Pipeline.DepthFormat = renderFormat(ZetaFormat::Z24S8);
+            // Every texel's depth replaced, whatever the target held.
+            call.State.DepthTest = true;
+            call.State.DepthWrite = true;
+            call.State.DepthCompare = render::CompareOperation::Always;
+        }
+        else
+        {
+            call.Pipeline.ColorFormat = renderFormat(ColorFormat::A8R8G8B8);
+        }
+        call.State.Viewport = { 0, 0, size.Width, size.Height };
+        call.State.Scissor = call.State.Viewport;
+        call.Count = 3;
+        render::TextureBinding& slot = call.Textures[shader::nv2a::SurfaceSourceBinding - render::binding::FirstTexture];
+        slot.Target = source;
+        slot.Sampler = {
+            .Minify = render::Filter::Nearest,
+            .Magnify = render::Filter::Nearest,
+            .U = render::AddressMode::ClampToEdge,
+            .V = render::AddressMode::ClampToEdge,
+            .W = render::AddressMode::ClampToEdge,
+        };
+        m_Renderer.endPass();
+        m_Renderer.beginPass(toDepth ? render::TargetHandle{} : destination, toDepth ? destination : render::TargetHandle{}, size, false);
+        m_Renderer.draw(call);
+        m_Renderer.endPass();
+        return true;
     }
 
     render::TargetHandle GPU::colorTarget(const ColorSurface& surface)
@@ -224,6 +318,17 @@ namespace blackout::nv2a
         }
         const render::TargetHandle color = colorTarget(m_Color);
         const render::TargetHandle depth = zetaTarget(m_Zeta);
+        m_PassColorEntry = color ? &m_Targets.at({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 }) : nullptr;
+        m_PassDepthEntry = depth ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, s_ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
+        if (m_PassDepthEntry && m_Zeta.Format == ZetaFormat::Z24S8)
+        {
+            // The title uses as depth what it drew into the memory as colors.
+            const auto drawn = m_Targets.find({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, 0 });
+            if (drawn != m_Targets.end() && drawn->second.Handle && drawn->second.Written > m_PassDepthEntry->Written && convertSurface(drawn->second.Handle, depth, { m_Zeta.Memory.Width, m_Zeta.Memory.Height }, true))
+            {
+                m_PassDepthEntry->Written = drawn->second.Written;
+            }
+        }
         // A pass covers what both its targets have.
         render::Extent size;
         if (color && depth)
@@ -249,6 +354,18 @@ namespace blackout::nv2a
         m_Renderer.beginPass(color, depth, size, color && m_Color.Memory.Address == m_BackBuffer);
     }
 
+    void GPU::noteWrites(bool color, bool depth)
+    {
+        if (color && m_PassColorEntry)
+        {
+            m_PassColorEntry->Written = ++m_WriteOrder;
+        }
+        if (depth && m_PassDepthEntry)
+        {
+            m_PassDepthEntry->Written = ++m_WriteOrder;
+        }
+    }
+
     void GPU::clear(const ClearRequest& request)
     {
         beginPass();
@@ -271,6 +388,7 @@ namespace blackout::nv2a
         }
         values.ColorValue[3] = static_cast<float>(request.ColorValue >> 24) / 255.0f;
         m_Renderer.clear(values);
+        noteWrites(values.Color, values.Depth || values.Stencil);
     }
 
     void GPU::clearFromMethods()

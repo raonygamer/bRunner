@@ -3,6 +3,7 @@ add_executable(BlackoutTests
     MethodDecoderTest.cpp
     MixerTest.cpp
     PresentationTest.cpp
+    SurfaceConversionTest.cpp
     RendererTest.cpp
     SPIRVBuilderTest.cpp
     SPIRVValidation.cpp
