@@ -125,7 +125,7 @@ Blackout runs BLACK by translating its code at run time with [bJIT](vendor/bJIT)
 - bKRNL: the Xbox kernel, the exports titles call, implemented on bJIT's API. It is generic to Xbox titles. Kernel work belongs in its repository, not in Blackout.
 - Blackout: owns both, hands the kernel to bJIT, and replaces BLACK-specific code such as the XDK's Direct3D and DirectSound libraries.
 
-The static recompiler and the modding Runtime are not part of this branch. They remain on the `xbev3` branch for reference.
+The static recompiler and the modding Runtime are not part of this repository. They remain in [Blackout Legacy](https://github.com/raonygamer/blackout-legacy), on its `xbev3` branch, for reference.
 
 
 Blackout runs natively on Windows and Linux.
