@@ -133,6 +133,12 @@ add_executable(Blackout src/Main.cpp)
 target_link_libraries(Blackout PRIVATE BlackoutCore)
 target_compile_definitions(Blackout PRIVATE BLACKOUT_VERSION="${PROJECT_VERSION}")
 set_target_properties(Blackout PROPERTIES OUTPUT_NAME blackout)
+if(WIN32)
+    # A windowed program, which opens no console of its own, entered through main. Its
+    # diagnostics still reach standard error where that is redirected.
+    set_target_properties(Blackout PROPERTIES WIN32_EXECUTABLE ON)
+    target_link_options(Blackout PRIVATE /ENTRY:mainCRTStartup)
+endif()
 
 foreach(target BlackoutCore Blackout)
     target_compile_features(${target} PRIVATE cxx_std_23)
