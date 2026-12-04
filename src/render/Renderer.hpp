@@ -1,56 +1,78 @@
 #pragma once
 
+#include "render/Backend.hpp"
 #include "render/DrawTypes.hpp"
 #include "render/PassObserver.hpp"
 #include "render/RenderTypes.hpp"
+#include "support/ByteArena.hpp"
 
+#include <condition_variable>
+#include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
+#include <thread>
+#include <variant>
 #include <vector>
 
 namespace blackout::render
 {
-    // The renderer abstraction the NV2A layer draws through. Backends implement the
-    // protected hooks; the public functions keep the frame and pass structure, and tell
-    // observers about its borders, the same way for every backend.
+    // The renderer abstraction the NV2A layer draws through. It keeps the frame and pass
+    // structure, the same way for every backend, and hands the work to its Backend.
+    //
+    // Threaded, the work is recorded into batches, with copies of the data it reads, and
+    // the backend carries it out on a render thread of its own, so that the NV2A layer
+    // decodes the next frame while the backend records and submits the last one.
+    // Recording runs at most one frame ahead of the render thread. Unthreaded, the backend
+    // carries out each call before it returns, reading what the call gives without
+    // copying it.
     //
     // Recording happens on one thread at a time.
     class Renderer
     {
     public:
-        virtual ~Renderer() = default;
+        explicit Renderer(std::unique_ptr<Backend> backend, bool threaded = true);
+        ~Renderer();
         Renderer(const Renderer&) = delete;
         Renderer& operator=(const Renderer&) = delete;
 
-        virtual const Capabilities& capabilities() const noexcept = 0;
+        const Capabilities& capabilities() const noexcept
+        {
+            return m_Backend->capabilities();
+        }
 
         // Targets live until destroyed; destroying one a recorded frame uses is deferred by
-        // the backend until the frame has finished on the GPU.
-        virtual TargetHandle createTarget(const TargetDescription& description) = 0;
-        virtual void destroyTarget(TargetHandle target) = 0;
+        // the backend until the frame has finished on the GPU. Handles are given at once;
+        // one the backend cannot make draws nothing, as a destroyed one would.
+        TargetHandle createTarget(const TargetDescription& description);
+        void destroyTarget(TargetHandle target);
 
         // Shaders and textures live until destroyed, as targets do. A shader is made from a
         // SPIR-V module whose entry point is main.
-        virtual ShaderHandle createShader(ShaderStage stage, std::span<const std::uint32_t> module) = 0;
-        virtual void destroyShader(ShaderHandle shader) = 0;
+        ShaderHandle createShader(ShaderStage stage, std::span<const std::uint32_t> module);
+        void destroyShader(ShaderHandle shader);
         // Readies a shader that draws give as a fallback, ahead of the first of them, where
         // the renderer reports Capabilities::FallbackShaders.
-        virtual void prepareFallback(ShaderHandle shader) = 0;
-        virtual TextureHandle createTexture(const TextureDescription& description) = 0;
+        void prepareFallback(ShaderHandle shader);
+        TextureHandle createTexture(const TextureDescription& description);
         // Replaces one level of one face or slice range with texels laid out as the texture's
         // format is, rows rowPitch bytes apart. A volume's level takes all of its slices,
         // each rows × rowPitch bytes. Uploads may happen inside a pass.
-        virtual void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) = 0;
-        virtual void destroyTexture(TextureHandle texture) = 0;
+        void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void destroyTexture(TextureHandle texture);
         // Buffers of vertex data live until destroyed, as textures do. An update replaces
         // bytes from offset: draws recorded before it read the bytes it replaced, and draws
         // after it the new ones. Updates may happen inside a pass. A renderer without
-        // buffers makes none, and draws give their vertices instead.
-        virtual BufferHandle createBuffer(std::size_t size) = 0;
-        virtual void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes) = 0;
-        virtual void destroyBuffer(BufferHandle buffer) = 0;
+        // Capabilities::Buffers makes none, and draws give their vertices instead.
+        BufferHandle createBuffer(std::size_t size);
+        void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes);
+        void destroyBuffer(BufferHandle buffer);
 
+        // Observers see the work recorded after they are added, on the render thread. One
+        // removed sees nothing more once removeObserver returns.
         void addObserver(PassObserver& observer);
         void removeObserver(PassObserver& observer);
 
@@ -73,28 +95,189 @@ namespace blackout::render
         // Ends the frame, showing source.
         void present(TargetHandle source, Extent size);
 
+        // The frame being recorded, or the next one between frames: the frames presented.
         std::uint64_t frameIndex() const noexcept
         {
             return m_Frame.Index;
         }
 
-    protected:
-        Renderer() = default;
+        // Returns once the backend has carried out everything recorded so far.
+        void finish();
 
-        virtual void onFrameBegin(const FrameInfo& frame) = 0;
-        virtual void onPassBegin(const PassInfo& pass) = 0;
-        virtual void onClear(const PassInfo& pass, const ClearValues& values) = 0;
-        virtual void onDraw(const PassInfo& pass, const DrawCall& call) = 0;
-        virtual void onPassEnd(const PassInfo& pass) = 0;
-        virtual void onPresent(const PresentInfo& present) = 0;
+        // The backend, for what only it can answer. Its work runs on the render thread:
+        // call into it only after finish, or from an observer.
+        Backend& backend() noexcept
+        {
+            return *m_Backend;
+        }
 
     private:
-        void beginFrame();
+        struct CreateTarget
+        {
+            TargetHandle Target;
+            TargetDescription Description;
+        };
 
-        std::vector<PassObserver*> m_Observers;
+        struct DestroyTarget
+        {
+            TargetHandle Target;
+        };
+
+        struct CreateShader
+        {
+            ShaderHandle Shader;
+            ShaderStage Stage;
+            std::span<const std::uint32_t> Module;
+        };
+
+        struct DestroyShader
+        {
+            ShaderHandle Shader;
+        };
+
+        struct PrepareFallback
+        {
+            ShaderHandle Shader;
+        };
+
+        struct CreateTexture
+        {
+            TextureHandle Texture;
+            TextureDescription Description;
+        };
+
+        struct UpdateTexture
+        {
+            TextureHandle Texture;
+            std::uint32_t Level;
+            std::uint32_t Face;
+            std::uint32_t RowPitch;
+            std::span<const std::byte> Texels;
+        };
+
+        struct DestroyTexture
+        {
+            TextureHandle Texture;
+        };
+
+        struct CreateBuffer
+        {
+            BufferHandle Buffer;
+            std::size_t Size;
+        };
+
+        struct UpdateBuffer
+        {
+            BufferHandle Buffer;
+            std::size_t Offset;
+            std::span<const std::byte> Bytes;
+        };
+
+        struct DestroyBuffer
+        {
+            BufferHandle Buffer;
+        };
+
+        struct BeginPass
+        {
+            PassInfo Pass;
+        };
+
+        struct EndPass
+        {
+        };
+
+        struct Clear
+        {
+            ClearValues Values;
+        };
+
+        // The batch's draw at this index.
+        struct Draw
+        {
+            std::size_t Index;
+        };
+
+        struct Present
+        {
+            PresentInfo Info;
+        };
+
+        struct AddObserver
+        {
+            PassObserver* Observer;
+        };
+
+        struct RemoveObserver
+        {
+            PassObserver* Observer;
+        };
+
+        using Command = std::variant<CreateTarget, DestroyTarget, CreateShader, DestroyShader, PrepareFallback, CreateTexture, UpdateTexture, DestroyTexture, CreateBuffer, UpdateBuffer, DestroyBuffer, BeginPass, EndPass, Clear, Draw, Present, AddObserver, RemoveObserver>;
+
+        // Recorded work handed to the render thread at once. Kept, with its storage, for
+        // the batches after it.
+        struct Batch
+        {
+            std::vector<Command> Commands;
+            // Draws apart from the commands, which they would make large.
+            std::vector<DrawCall> Draws;
+            support::ByteArena Bytes;
+            std::uint32_t Presents = 0;
+        };
+
+        // What the render thread knows of the frame it carries out.
+        struct Playback
+        {
+            std::vector<PassObserver*> Observers;
+            bool FrameOpen = false;
+            std::optional<PassInfo> Pass;
+        };
+
+        void record(Command command);
+        std::span<const std::byte> copy(std::span<const std::byte> bytes);
+        UniformData copy(const UniformData& uniforms, std::uint64_t& lastVersion, std::span<const std::byte>& lastBytes);
+        void beginFrame();
+        // Hands the batch being recorded to the render thread.
+        void submit();
+        // Waits until no more than frames presents are queued, which is to say recorded but
+        // not yet carried out.
+        void waitForQueue(std::uint32_t frames);
+        void run();
+        void execute(Batch& batch);
+        void execute(Batch& batch, const Command& command);
+        void play(const DrawCall& call);
+
+        std::unique_ptr<Backend> m_Backend;
+        bool m_Threaded;
+
+        // Recording, on the title's thread.
+        std::unique_ptr<Batch> m_Batch;
         FrameInfo m_Frame;
         bool m_FrameOpen = false;
         std::uint32_t m_PassCount = 0;
         std::optional<PassInfo> m_Pass;
+        std::uint32_t m_NextTarget = 1;
+        std::uint32_t m_NextShader = 1;
+        std::uint32_t m_NextTexture = 1;
+        std::uint32_t m_NextBuffer = 1;
+        std::uint64_t m_VertexVersion = 0;
+        std::uint64_t m_FragmentVersion = 0;
+        std::span<const std::byte> m_VertexBytes;
+        std::span<const std::byte> m_FragmentBytes;
+
+        // Handed between the threads.
+        std::mutex m_Mutex;
+        std::condition_variable m_QueueChanged;
+        std::deque<std::unique_ptr<Batch>> m_Queue;
+        std::vector<std::unique_ptr<Batch>> m_Free;
+        // Presents queued or being carried out.
+        std::uint32_t m_QueuedPresents = 0;
+        bool m_Busy = false;
+        bool m_Stopping = false;
+
+        // Carrying out, on the render thread.
+        Playback m_Playback;
+        std::thread m_Thread;
     };
 }

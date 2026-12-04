@@ -5,6 +5,7 @@
 #include "frontend/FilmSkip.hpp"
 #include "hooks/MidHooks.hpp"
 #include "nv2a/GPU.hpp"
+#include "nv2a/GPUThread.hpp"
 #include "platform/AudioOutput.hpp"
 #include "platform/Gamepads.hpp"
 #include "platform/Paths.hpp"
@@ -69,6 +70,24 @@ namespace
         }
 #endif
         return std::filesystem::current_path() / "storage";
+    }
+
+    // The threads the NV2A layer and the renderer's backend work on apart from the title's:
+    // one each where the processor runs enough threads at once for the title's busiest
+    // two, its audio and the window's besides, or one for both. BLACKOUT_GPU_THREADS
+    // chooses 2, 1 or 0.
+    std::uint32_t graphicsThreads()
+    {
+        if (const char* setting = std::getenv("BLACKOUT_GPU_THREADS"); setting && *setting)
+        {
+            const std::string_view value(setting);
+            if (value == "0" || value == "1" || value == "2")
+            {
+                return static_cast<std::uint32_t>(value[0] - '0');
+            }
+            blackout::logLine("BLACKOUT_GPU_THREADS is 0, 1 or 2, not {}", value);
+        }
+        return std::thread::hardware_concurrency() >= 6 ? 2 : 1;
     }
 
     void printStop(const bjit::StopInfo& stop)
@@ -172,8 +191,17 @@ int main(int argc, char** argv)
         const bool paced = !uncapped || std::string_view(uncapped) != "1";
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = blackout::platform::Window::create("Blackout", { 1280, 960 });
-        const auto renderer = blackout::render::createRenderer(window.get(), paced);
+        // The NV2A layer and the renderer's backend work apart from the title, each on a
+        // thread of its own where the processor has the threads for it, or else sharing
+        // one. BLACKOUT_GPU_THREADS=2, 1 or 0 chooses, 0 working on the title's threads.
+        const std::uint32_t gpuThreads = graphicsThreads();
+        blackout::logLine("graphics: {}", gpuThreads == 2 ? "the NV2A layer and the renderer on threads of their own" : gpuThreads == 1 ? "the NV2A layer and the renderer on one thread"
+                                                                                                                                        : "the NV2A layer and the renderer on the title's threads");
+        const auto renderer = blackout::render::createRenderer(window.get(), paced, gpuThreads == 2);
         blackout::nv2a::GPU gpu(*renderer, blackout::platform::cacheDirectory());
+        // Declared before the Direct3D replacement, so that the title stops before the
+        // layer's last work is done.
+        blackout::nv2a::GPUThread gpuThread(gpu, gpuThreads >= 1);
         // The output opens first: the console's audio setting reports its speakers.
         blackout::apu::Mixer mixer;
         const auto audio = blackout::platform::AudioOutput::open(mixer);
@@ -198,7 +226,7 @@ int main(int argc, char** argv)
             gpu.watchWrites(recompiler);
         }
         // Declared after the kernel, so that it stops the title before the kernel goes.
-        blackout::d3d::Direct3D direct3D(recompiler, *kernel, gpu, paced);
+        blackout::d3d::Direct3D direct3D(recompiler, *kernel, gpuThread, paced);
         blackout::dsound::DirectSound directSound(recompiler, *kernel, mixer);
         blackout::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
         if (auto started = kernel->start(); !started)

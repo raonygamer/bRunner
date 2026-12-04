@@ -1,12 +1,12 @@
 #pragma once
 
-#include "render/Renderer.hpp"
+#include "render/Backend.hpp"
 
 namespace blackout::render
 {
     // Records nothing. The title runs, and observers see the frame structure, where no
     // other backend is available.
-    class NullRenderer final : public Renderer
+    class NullRenderer final : public Backend
     {
     public:
         NullRenderer();
@@ -16,12 +16,16 @@ namespace blackout::render
             return m_Capabilities;
         }
 
-        TargetHandle createTarget(const TargetDescription& description) override;
-        void destroyTarget(TargetHandle target) override;
-
-        ShaderHandle createShader(ShaderStage, std::span<const std::uint32_t>) override
+        void createTarget(TargetHandle, const TargetDescription&) override
         {
-            return ShaderHandle{ m_NextHandle++ };
+        }
+
+        void destroyTarget(TargetHandle) override
+        {
+        }
+
+        void createShader(ShaderHandle, ShaderStage, std::span<const std::uint32_t>) override
+        {
         }
 
         void destroyShader(ShaderHandle) override
@@ -32,9 +36,8 @@ namespace blackout::render
         {
         }
 
-        TextureHandle createTexture(const TextureDescription&) override
+        void createTexture(TextureHandle, const TextureDescription&) override
         {
-            return TextureHandle{ m_NextHandle++ };
         }
 
         void updateTexture(TextureHandle, std::uint32_t, std::uint32_t, std::span<const std::byte>, std::uint32_t) override
@@ -45,9 +48,8 @@ namespace blackout::render
         {
         }
 
-        BufferHandle createBuffer(std::size_t) override
+        void createBuffer(BufferHandle, std::size_t) override
         {
-            return {};
         }
 
         void updateBuffer(BufferHandle, std::size_t, std::span<const std::byte>) override
@@ -58,34 +60,31 @@ namespace blackout::render
         {
         }
 
-    protected:
-        void onFrameBegin(const FrameInfo&) override
+        void beginFrame(const FrameInfo&) override
         {
         }
 
-        void onPassBegin(const PassInfo&) override
+        void beginPass(const PassInfo&) override
         {
         }
 
-        void onClear(const PassInfo&, const ClearValues&) override
+        void clear(const PassInfo&, const ClearValues&) override
         {
         }
 
-        void onDraw(const PassInfo&, const DrawCall&) override
+        void draw(const PassInfo&, const DrawCall&) override
         {
         }
 
-        void onPassEnd(const PassInfo&) override
+        void endPass(const PassInfo&) override
         {
         }
 
-        void onPresent(const PresentInfo&) override
+        void present(const PresentInfo&) override
         {
         }
 
     private:
         Capabilities m_Capabilities;
-        std::uint32_t m_NextTarget = 1;
-        std::uint32_t m_NextHandle = 1;
     };
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "d3d/Device.hpp"
-#include "nv2a/GPU.hpp"
+#include "nv2a/GPUThread.hpp"
 
 #include <bjit/HostCall.hpp>
 #include <bjit/Recompiler.hpp>
@@ -22,7 +22,7 @@ namespace blackout::d3d
     {
     public:
         // Unpaced, the title's frames do not wait for the display; see Device.
-        Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced);
+        Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
         // Stops the title first, so that no title thread is inside a replacement.
         ~Direct3D();
         Direct3D(const Direct3D&) = delete;
@@ -33,7 +33,6 @@ namespace blackout::d3d
         void bind(bjit::Address address, bjit::CallingConvention convention, std::uint32_t argumentCount, Function function);
 
         bjit::Recompiler& m_Recompiler;
-        nv2a::GPU& m_GPU;
         Device m_Device;
         // Recursive, for replacements that call title code which calls another.
         std::recursive_mutex m_Mutex;

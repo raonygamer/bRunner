@@ -21,9 +21,8 @@ namespace blackout::d3d
         m_Bound.push_back(address);
     }
 
-    Direct3D::Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced) :
+    Direct3D::Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced) :
         m_Recompiler(recompiler),
-        m_GPU(gpu),
         m_Device(kernel, gpu, paced)
     {
         bind(symbols::Direct3D_CreateDevice, CallingConvention::Stdcall, 6, [this](CallFrame& frame)
@@ -43,9 +42,9 @@ namespace blackout::d3d
         {
             m_Device.kickOff();
         });
-        bind(symbols::D3D_BlockOnTime, CallingConvention::Stdcall, 2, [this](CallFrame&)
+        bind(symbols::D3D_BlockOnTime, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
         {
-            m_Device.kickOff();
+            m_Device.blockOnTime(frame.argument(0));
         });
         bind(symbols::D3DDevice_SetRenderTarget, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
         {

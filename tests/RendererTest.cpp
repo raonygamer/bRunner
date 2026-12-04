@@ -2,8 +2,10 @@
 
 #include "nv2a/GPU.hpp"
 #include "render/PassObserver.hpp"
+#include "render/Renderer.hpp"
 #include "render/null/NullRenderer.hpp"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,28 +18,28 @@ namespace blackout::tests
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
 
-            void frameBegin(render::Renderer&, const render::FrameInfo& frame) override
+            void frameBegin(render::Backend&, const render::FrameInfo& frame) override
             {
                 Events.push_back("frame " + std::to_string(frame.Index));
             }
 
-            void passBegin(render::Renderer&, const render::PassInfo& pass) override
+            void passBegin(render::Backend&, const render::PassInfo& pass) override
             {
                 Events.push_back("pass " + std::to_string(pass.Index));
                 Passes.push_back(pass);
             }
 
-            void passEnd(render::Renderer&, const render::PassInfo& pass) override
+            void passEnd(render::Backend&, const render::PassInfo& pass) override
             {
                 Events.push_back("end " + std::to_string(pass.Index));
             }
 
-            void present(render::Renderer&, const render::PresentInfo&) override
+            void present(render::Backend&, const render::PresentInfo&) override
             {
                 Events.push_back("present");
             }
 
-            void frameEnd(render::Renderer&, const render::FrameInfo& frame) override
+            void frameEnd(render::Backend&, const render::FrameInfo& frame) override
             {
                 Events.push_back("frame end " + std::to_string(frame.Index));
             }
@@ -48,9 +50,10 @@ namespace blackout::tests
             return { { address, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8_Z8R8G8B8 };
         }
 
-        const TestCase s_Passes("Clears into the same surfaces form one pass, and observers see its borders", []
+        // Records the same frames on the render thread and on the recording one.
+        void checkPasses(bool threaded)
         {
-            render::NullRenderer renderer;
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), threaded);
             Borders borders;
             renderer.addObserver(borders);
             nv2a::GPU gpu(renderer);
@@ -69,6 +72,10 @@ namespace blackout::tests
             gpu.setSurfaces(color(0x80100000), depth);
             gpu.clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
             gpu.present(color(0x80100000));
+
+            renderer.finish();
+            BLACKOUT_CHECK(renderer.frameIndex() == 2);
+            BLACKOUT_CHECK(renderer.backend().frameIndex() == 2);
 
             const std::vector<std::string> expected = {
                 "frame 0",
@@ -95,6 +102,16 @@ namespace blackout::tests
                 BLACKOUT_CHECK(borders.Passes[1].Color == borders.Passes[2].Color);
             }
             renderer.removeObserver(borders);
+        }
+
+        const TestCase s_Passes("Clears into the same surfaces form one pass, and observers see its borders", []
+        {
+            checkPasses(false);
+        });
+
+        const TestCase s_ThreadedPasses("Frames recorded for the render thread reach the backend and its observers in order", []
+        {
+            checkPasses(true);
         });
     }
 }

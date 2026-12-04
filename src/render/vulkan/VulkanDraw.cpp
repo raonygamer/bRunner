@@ -145,7 +145,7 @@ namespace blackout::render
         return set;
     }
 
-    void VulkanRenderer::onDraw(const PassInfo& pass, const DrawCall& call)
+    void VulkanRenderer::draw(const PassInfo& pass, const DrawCall& call)
     {
         if (m_Lost || !m_Frame || !m_Rendering || call.State.Viewport.Width == 0 || call.State.Viewport.Height == 0)
         {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "platform/Window.hpp"
-#include "render/Renderer.hpp"
+#include "render/Backend.hpp"
 #include "render/vulkan/VulkanLoader.hpp"
 #include "render/vulkan/VulkanPipelines.hpp"
 
@@ -30,7 +30,7 @@ namespace blackout::render
     // Draws stream their vertices, indices and uniforms through a buffer each frame slot
     // owns. Pipelines are VulkanPipelines', made ahead of draws where earlier runs used
     // them; everything else a draw sets is dynamic state.
-    class VulkanRenderer final : public Renderer
+    class VulkanRenderer final : public Backend
     {
     public:
         static constexpr std::uint32_t FramesInFlight = 2;
@@ -53,25 +53,24 @@ namespace blackout::render
             return m_Capabilities;
         }
 
-        TargetHandle createTarget(const TargetDescription& description) override;
+        void createTarget(TargetHandle target, const TargetDescription& description) override;
         void destroyTarget(TargetHandle target) override;
-        ShaderHandle createShader(ShaderStage stage, std::span<const std::uint32_t> module) override;
+        void createShader(ShaderHandle shader, ShaderStage stage, std::span<const std::uint32_t> module) override;
         void destroyShader(ShaderHandle shader) override;
         void prepareFallback(ShaderHandle shader) override;
-        TextureHandle createTexture(const TextureDescription& description) override;
+        void createTexture(TextureHandle texture, const TextureDescription& description) override;
         void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
         void destroyTexture(TextureHandle texture) override;
-        BufferHandle createBuffer(std::size_t size) override;
+        void createBuffer(BufferHandle buffer, std::size_t size) override;
         void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes) override;
         void destroyBuffer(BufferHandle buffer) override;
 
-    protected:
-        void onFrameBegin(const FrameInfo& frame) override;
-        void onPassBegin(const PassInfo& pass) override;
-        void onClear(const PassInfo& pass, const ClearValues& values) override;
-        void onDraw(const PassInfo& pass, const DrawCall& call) override;
-        void onPassEnd(const PassInfo& pass) override;
-        void onPresent(const PresentInfo& present) override;
+        void beginFrame(const FrameInfo& frame) override;
+        void beginPass(const PassInfo& pass) override;
+        void clear(const PassInfo& pass, const ClearValues& values) override;
+        void draw(const PassInfo& pass, const DrawCall& call) override;
+        void endPass(const PassInfo& pass) override;
+        void present(const PresentInfo& present) override;
 
     private:
         struct Target
@@ -253,12 +252,12 @@ namespace blackout::render
         std::array<FrameSlot, FramesInFlight> m_Slots;
         FrameSlot* m_Frame = nullptr;
         std::unordered_map<std::uint32_t, Target> m_Targets;
-        std::uint32_t m_NextTarget = 1;
         std::vector<Deferred> m_Deferred;
         std::unordered_map<std::uint32_t, VkShaderModule> m_Shaders;
         std::unordered_map<std::uint32_t, Texture> m_Textures;
         std::unordered_map<std::uint32_t, Buffer> m_Buffers;
-        std::uint32_t m_NextHandle = 1;
+        // Handles of the objects the backend makes for itself, above those Renderer gives.
+        std::uint32_t m_NextInternal = 0x80000000;
         // Empty textures of each type, for slots a draw leaves empty.
         std::array<TextureHandle, 3> m_EmptyTextures{};
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;

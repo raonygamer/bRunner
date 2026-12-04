@@ -174,8 +174,9 @@ namespace blackout::render
         const std::array<std::byte, 4> black{};
         for (const TextureType type : { TextureType::Texture2D, TextureType::Cube, TextureType::Volume })
         {
-            const TextureHandle texture = createTexture({ .Type = type, .Size = { 1, 1 } });
-            if (!texture)
+            const TextureHandle texture{ m_NextInternal++ };
+            createTexture(texture, { .Type = type, .Size = { 1, 1 } });
+            if (!m_Textures.contains(texture.Value))
             {
                 failure = "creating the empty textures failed";
                 return false;
@@ -268,11 +269,11 @@ namespace blackout::render
         return { block.Buffer, 0, block.Mapped };
     }
 
-    ShaderHandle VulkanRenderer::createShader(ShaderStage stage, std::span<const std::uint32_t> module)
+    void VulkanRenderer::createShader(ShaderHandle handle, ShaderStage stage, std::span<const std::uint32_t> module)
     {
         if (m_Lost || module.empty())
         {
-            return {};
+            return;
         }
         const VkShaderModuleCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
@@ -283,12 +284,10 @@ namespace blackout::render
         if (const VkResult result = m_Vulkan->vkCreateShaderModule(m_Device, &info, nullptr, &shader); result != VK_SUCCESS)
         {
             logLine("vulkan: vkCreateShaderModule failed with {}", static_cast<int>(result));
-            return {};
+            return;
         }
-        const ShaderHandle handle{ m_NextHandle++ };
-        m_Shaders.emplace(handle.Value, shader);
+        m_Shaders.insert_or_assign(handle.Value, shader);
         m_Pipelines->addShader(handle, shader, module, stage);
-        return handle;
     }
 
     void VulkanRenderer::prepareFallback(ShaderHandle shader)
@@ -323,14 +322,14 @@ namespace blackout::render
         m_Shaders.erase(it);
     }
 
-    TextureHandle VulkanRenderer::createTexture(const TextureDescription& description)
+    void VulkanRenderer::createTexture(TextureHandle handle, const TextureDescription& description)
     {
         const VulkanLoader& vk = *m_Vulkan;
         const VkFormat format = vulkanFormat(description.PixelFormat);
         if (format == VK_FORMAT_UNDEFINED || isDepth(description.PixelFormat) || (isBlockCompressed(description.PixelFormat) && !m_Capabilities.BlockCompression) ||
             description.Size.Width == 0 || description.Size.Height == 0 || !ensureFrame())
         {
-            return {};
+            return;
         }
         const bool cube = description.Type == TextureType::Cube;
         const bool volume = description.Type == TextureType::Volume;
@@ -355,7 +354,7 @@ namespace blackout::render
         if (const VkResult result = vk.vkCreateImage(m_Device, &image, nullptr, &texture.Image); result != VK_SUCCESS)
         {
             logLine("vulkan: vkCreateImage failed with {} for a {}x{} texture", static_cast<int>(result), description.Size.Width, description.Size.Height);
-            return {};
+            return;
         }
         VkMemoryRequirements requirements;
         vk.vkGetImageMemoryRequirements(m_Device, texture.Image, &requirements);
@@ -363,7 +362,7 @@ namespace blackout::render
         if (!texture.Memory || vk.vkBindImageMemory(m_Device, texture.Image, texture.Memory, 0) != VK_SUCCESS)
         {
             destroyTextureResources(texture);
-            return {};
+            return;
         }
         const VkImageViewCreateInfo view{
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -377,13 +376,11 @@ namespace blackout::render
         {
             destroyTextureResources(texture);
             logLine("vulkan: vkCreateImageView failed with {}", static_cast<int>(result));
-            return {};
+            return;
         }
         // Textures stay ready to sample outside their uploads.
         transition(uploadCommands(texture.SampledFrame), texture.Image, { VK_IMAGE_ASPECT_COLOR_BIT, 0, levels, 0, layers }, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-        const TextureHandle handle{ m_NextHandle++ };
-        m_Textures.emplace(handle.Value, texture);
-        return handle;
+        m_Textures.insert_or_assign(handle.Value, texture);
     }
 
     VkCommandBuffer VulkanRenderer::uploadCommands(std::uint64_t used)
@@ -489,12 +486,12 @@ namespace blackout::render
         texture = {};
     }
 
-    BufferHandle VulkanRenderer::createBuffer(std::size_t size)
+    void VulkanRenderer::createBuffer(BufferHandle handle, std::size_t size)
     {
         const VulkanLoader& vk = *m_Vulkan;
         if (size == 0 || !ensureFrame())
         {
-            return {};
+            return;
         }
         Buffer buffer{ .Size = size };
         const VkBufferCreateInfo info{
@@ -506,7 +503,7 @@ namespace blackout::render
         if (const VkResult result = vk.vkCreateBuffer(m_Device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
         {
             logLine("vulkan: vkCreateBuffer failed with {} for {} bytes", static_cast<int>(result), size);
-            return {};
+            return;
         }
         VkMemoryRequirements requirements;
         vk.vkGetBufferMemoryRequirements(m_Device, buffer.Handle, &requirements);
@@ -514,11 +511,9 @@ namespace blackout::render
         if (!buffer.Memory || vk.vkBindBufferMemory(m_Device, buffer.Handle, buffer.Memory, 0) != VK_SUCCESS)
         {
             destroyBufferResources(buffer);
-            return {};
+            return;
         }
-        const BufferHandle handle{ m_NextHandle++ };
-        m_Buffers.emplace(handle.Value, buffer);
-        return handle;
+        m_Buffers.insert_or_assign(handle.Value, buffer);
     }
 
     void VulkanRenderer::updateBuffer(BufferHandle handle, std::size_t offset, std::span<const std::byte> bytes)

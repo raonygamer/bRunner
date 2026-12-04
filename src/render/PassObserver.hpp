@@ -6,7 +6,7 @@
 
 namespace blackout::render
 {
-    class Renderer;
+    class Backend;
 
     struct FrameInfo
     {
@@ -35,30 +35,30 @@ namespace blackout::render
         Extent Size;
     };
 
-    // Sees the borders of frames and passes as the renderer records them, for work that
+    // Sees the borders of frames and passes as the backend records them, for work that
     // belongs between them, such as upscaling before present or capturing a scene pass.
-    // Called on the thread that records, in order: passBegin before the pass's first
-    // command, passEnd after its last, and present before the frame's image is shown.
+    // Called on the render thread, in order: passBegin before the pass's first command,
+    // passEnd after its last, and present before the frame's image is shown.
     class PassObserver
     {
     public:
-        virtual void frameBegin(Renderer&, const FrameInfo&)
+        virtual void frameBegin(Backend&, const FrameInfo&)
         {
         }
 
-        virtual void passBegin(Renderer&, const PassInfo&)
+        virtual void passBegin(Backend&, const PassInfo&)
         {
         }
 
-        virtual void passEnd(Renderer&, const PassInfo&)
+        virtual void passEnd(Backend&, const PassInfo&)
         {
         }
 
-        virtual void present(Renderer&, const PresentInfo&)
+        virtual void present(Backend&, const PresentInfo&)
         {
         }
 
-        virtual void frameEnd(Renderer&, const FrameInfo&)
+        virtual void frameEnd(Backend&, const FrameInfo&)
         {
         }
 

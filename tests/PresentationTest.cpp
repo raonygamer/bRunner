@@ -1,9 +1,11 @@
 #include "Check.hpp"
 
 #include "platform/Window.hpp"
+#include "render/Renderer.hpp"
 #include "render/vulkan/VulkanRenderer.hpp"
 
 #include <cstdlib>
+#include <memory>
 #include <print>
 #include <string>
 #include <string_view>
@@ -34,12 +36,13 @@ namespace blackout::tests
                 return;
             }
             std::string failure;
-            auto renderer = render::VulkanRenderer::create(window.get(), true, failure);
-            BLACKOUT_CHECK(renderer && renderer->presents());
-            if (!renderer)
+            auto backend = render::VulkanRenderer::create(window.get(), true, failure);
+            BLACKOUT_CHECK(backend && backend->presents());
+            if (!backend)
             {
                 return;
             }
+            const auto renderer = std::make_unique<render::Renderer>(std::move(backend));
             const render::Extent size{ 640, 480 };
             const render::TargetHandle target = renderer->createTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
             BLACKOUT_CHECK(target);
@@ -51,7 +54,8 @@ namespace blackout::tests
                 renderer->clear({ .Color = true, .ColorValue = { 1.0f, 0.5f, 0.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
                 renderer->present(target, size);
             }
-            BLACKOUT_CHECK(renderer->frameIndex() == 8);
+            renderer->finish();
+            BLACKOUT_CHECK(renderer->backend().frameIndex() == 8);
             renderer->destroyTarget(target);
         });
     }

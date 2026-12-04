@@ -4,7 +4,7 @@
 #include "d3d/Format.hpp"
 #include "d3d/PushBuffer.hpp"
 #include "d3d/VerticalBlank.hpp"
-#include "nv2a/GPU.hpp"
+#include "nv2a/GPUThread.hpp"
 
 #include <bjit/HostCall.hpp>
 #include <bjit/Memory.hpp>
@@ -19,14 +19,15 @@ namespace blackout::d3d
     // The library's device, kept by the replacement: the static CDevice the title and the
     // library's remaining functions read, its frame buffers, and the push buffer.
     //
-    // The NV2A layer reads the title's resources when it records the work that uses them,
-    // so from the title's side the GPU has finished all work it was given: fences are
-    // passed as soon as they are set.
+    // The GPU's time, which the library compares with the times its resources were last
+    // used at, follows the NV2A layer's progress through the work it was given: a fence
+    // is passed once the layer has done the work before it, and with that read the
+    // resources that work uses.
     class Device
     {
     public:
         // Unpaced, swaps do not wait for the presentation interval's vertical blanks.
-        Device(bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced);
+        Device(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
         ~Device();
         Device(const Device&) = delete;
         Device& operator=(const Device&) = delete;
@@ -34,11 +35,13 @@ namespace blackout::d3d
         // Direct3D_CreateDevice. Returns an HRESULT.
         std::uint32_t create(bjit::Address presentParameters, std::uint32_t behaviorFlags, bjit::Address returnedDevice);
 
-        // D3D_MakeRequestedSpace: runs what the title pushed, and returns where to push
-        // next, with at least bytes of room.
+        // D3D_MakeRequestedSpace: hands the NV2A layer what the title pushed, and returns
+        // where to push next, with at least bytes of room.
         bjit::Address makeSpace(std::uint32_t bytes);
-        // CDevice_KickOff and D3D_BlockOnTime: run what the title pushed.
+        // CDevice_KickOff: hands the NV2A layer what the title pushed.
         void kickOff();
+        // D3D_BlockOnTime: hands it over, and returns once the GPU's time has passed time.
+        void blockOnTime(std::uint32_t time);
 
         // D3DDevice_SetRenderTarget: later draws and clears go to target, or the current
         // render target where it is null, and depth, which may be null. Calls the library's
@@ -47,8 +50,9 @@ namespace blackout::d3d
 
         // D3DDevice_DrawVertices, D3DDevice_DrawIndexedVertices and
         // D3DDevice_DrawVerticesUP: push the state the draw needs through the library's
-        // helpers, called through frame, and hand the NV2A layer the draw, with its indices
-        // and vertices read from title memory rather than copied into the push buffer.
+        // helpers, called through frame, and hand the NV2A layer the draw. Its indices and
+        // the vertices of D3DDevice_DrawVerticesUP, which the library copies into the push
+        // buffer, the NV2A layer takes as the call returns instead.
         void drawVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t start, std::uint32_t count);
         void drawIndexedVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address indices);
         void drawVerticesUP(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address vertices, std::uint32_t stride);
@@ -81,8 +85,8 @@ namespace blackout::d3d
         // Writes words at the push pointer, making room first when it is past the threshold.
         void push(std::initializer_list<std::uint32_t> words);
 
-        // The GPU has reached the device's time.
-        void completeWork() noexcept;
+        // The GPU reaches the device's time once the NV2A layer has done the work so far.
+        void completeWork();
         // A surface the device owns, with one reference of the device's. Fails with 0.
         bjit::Address createSurface(std::uint32_t width, std::uint32_t height, Format format);
         void destroySurface(bjit::Address surface);
@@ -93,7 +97,7 @@ namespace blackout::d3d
         void initializeEvents();
 
         bkrnl::Kernel& m_Kernel;
-        nv2a::GPU& m_GPU;
+        nv2a::GPUThread& m_GPU;
         PushBuffer m_Push;
         bjit::Address m_GPUTime = 0;
         std::vector<bjit::Address> m_Surfaces;

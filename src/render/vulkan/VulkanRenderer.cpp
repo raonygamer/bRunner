@@ -540,6 +540,7 @@ namespace blackout::render
         vk.vkGetPhysicalDeviceFeatures2(m_PhysicalDevice, &available);
         m_Capabilities.BlockCompression = available.features.textureCompressionBC == VK_TRUE;
         m_Capabilities.DepthClamp = available.features.depthClamp == VK_TRUE;
+        m_Capabilities.Buffers = true;
         // Fallback shaders stand in for pipelines still being built where the device links
         // pipelines from libraries quickly; elsewhere draws wait for their pipelines.
         // BLACKOUT_FALLBACK_SHADERS=0 turns them off.
@@ -674,13 +675,13 @@ namespace blackout::render
         m_Lost = true;
     }
 
-    TargetHandle VulkanRenderer::createTarget(const TargetDescription& description)
+    void VulkanRenderer::createTarget(TargetHandle handle, const TargetDescription& description)
     {
         const VulkanLoader& vk = *m_Vulkan;
         const VkFormat format = vulkanFormat(description.PixelFormat);
         if (format == VK_FORMAT_UNDEFINED || m_Lost)
         {
-            return {};
+            return;
         }
         const bool depth = isDepth(description.PixelFormat);
         Target target{ .Description = description };
@@ -700,7 +701,7 @@ namespace blackout::render
         if (const VkResult result = vk.vkCreateImage(m_Device, &image, nullptr, &target.Image); result != VK_SUCCESS)
         {
             fail("vkCreateImage", result);
-            return {};
+            return;
         }
         VkMemoryRequirements requirements;
         vk.vkGetImageMemoryRequirements(m_Device, target.Image, &requirements);
@@ -718,7 +719,7 @@ namespace blackout::render
         {
             destroyTargetResources(target);
             fail("vkAllocateMemory", result);
-            return {};
+            return;
         }
         vk.vkBindImageMemory(m_Device, target.Image, target.Memory, 0);
         const VkImageViewCreateInfo view{
@@ -732,7 +733,7 @@ namespace blackout::render
         {
             destroyTargetResources(target);
             fail("vkCreateImageView", result);
-            return {};
+            return;
         }
         target.SampleView = target.View;
         if (description.PixelFormat == Format::Depth24Stencil8)
@@ -749,12 +750,10 @@ namespace blackout::render
                 target.SampleView = VK_NULL_HANDLE;
                 destroyTargetResources(target);
                 fail("vkCreateImageView", result);
-                return {};
+                return;
             }
         }
-        const TargetHandle handle{ m_NextTarget++ };
-        m_Targets.emplace(handle.Value, target);
-        return handle;
+        m_Targets.insert_or_assign(handle.Value, target);
     }
 
     void VulkanRenderer::destroyTarget(TargetHandle handle)
@@ -872,7 +871,7 @@ namespace blackout::render
         m_Vulkan->vkCmdPipelineBarrier2(commands, &dependency);
     }
 
-    void VulkanRenderer::onFrameBegin(const FrameInfo&)
+    void VulkanRenderer::beginFrame(const FrameInfo&)
     {
         ensureFrame();
     }
@@ -930,7 +929,7 @@ namespace blackout::render
         return true;
     }
 
-    void VulkanRenderer::onPassBegin(const PassInfo& pass)
+    void VulkanRenderer::beginPass(const PassInfo& pass)
     {
         if (m_Lost || !m_Frame)
         {
@@ -1000,7 +999,8 @@ namespace blackout::render
     {
         if (!target.Copy)
         {
-            target.Copy = createTarget(target.Description);
+            target.Copy = TargetHandle{ m_NextInternal++ };
+            createTarget(target.Copy, target.Description);
         }
         const auto it = m_Targets.find(target.Copy.Value);
         if (it == m_Targets.end())
@@ -1022,7 +1022,7 @@ namespace blackout::render
         return &copy;
     }
 
-    void VulkanRenderer::onClear(const PassInfo& pass, const ClearValues& values)
+    void VulkanRenderer::clear(const PassInfo& pass, const ClearValues& values)
     {
         if (m_Lost || !m_Frame || !m_Rendering)
         {
@@ -1066,7 +1066,7 @@ namespace blackout::render
         m_Vulkan->vkCmdClearAttachments(m_Frame->Commands, count, attachments.data(), 1, &rect);
     }
 
-    void VulkanRenderer::onPassEnd(const PassInfo&)
+    void VulkanRenderer::endPass(const PassInfo&)
     {
         if (m_Lost || !m_Frame)
         {
@@ -1261,7 +1261,7 @@ namespace blackout::render
         barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
     }
 
-    void VulkanRenderer::onPresent(const PresentInfo& present)
+    void VulkanRenderer::present(const PresentInfo& present)
     {
         if (m_Lost || !m_Frame)
         {

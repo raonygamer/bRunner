@@ -8,6 +8,7 @@ add_executable(BlackoutTests
     SPIRVBuilderTest.cpp
     SPIRVValidation.cpp
     NV2ADrawTest.cpp
+    GPUThreadTest.cpp
     ShaderTranslatorTest.cpp
 )
 target_link_libraries(BlackoutTests PRIVATE BlackoutCore)

@@ -40,7 +40,7 @@ namespace blackout::nv2a
     // pipeline state and uniforms, and their vertices are read from title memory as they
     // are recorded.
     //
-    // Not thread-safe: the Direct3D replacement serializes its calls.
+    // Not thread-safe: GPUThread hands it its work, one call at a time.
     class GPU final : public MethodSink
     {
     public:

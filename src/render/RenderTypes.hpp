@@ -29,6 +29,8 @@ namespace blackout::render
         // Draws whose pipeline is still being built draw with their fallback shaders
         // meanwhile (DrawCall::Fallback), rather than waiting for it.
         bool FallbackShaders = false;
+        // Buffers of vertex data; without, draws give their vertices.
+        bool Buffers = false;
     };
 
     // The pixel formats of render targets.

@@ -119,7 +119,7 @@ namespace blackout::d3d
         }
     }
 
-    Device::Device(bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced) :
+    Device::Device(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced) :
         m_Kernel(kernel),
         m_GPU(gpu),
         m_Push(kernel, gpu),
@@ -262,6 +262,12 @@ namespace blackout::d3d
         completeWork();
     }
 
+    void Device::blockOnTime(std::uint32_t time)
+    {
+        kickOff();
+        m_GPU.waitFor(time);
+    }
+
     void Device::drawVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
     {
         if (!callWithRegisters(frame, symbols::CDevice_SetStateVB, {}, { layout::Device::Instance, 0 }))
@@ -381,12 +387,9 @@ namespace blackout::d3d
         return device.SwapCount;
     }
 
-    void Device::completeWork() noexcept
+    void Device::completeWork()
     {
-        if (m_GPUTime)
-        {
-            bjit::store<std::uint32_t>(m_GPUTime, state().Time);
-        }
+        m_GPU.reach(m_GPUTime, state().Time);
     }
 
     bjit::Address Device::createSurface(std::uint32_t width, std::uint32_t height, Format format)

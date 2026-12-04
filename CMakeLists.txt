@@ -87,6 +87,7 @@ add_library(BlackoutCore STATIC
     src/dsound/Streams.cpp
     src/nv2a/GPU.cpp
     src/nv2a/GPUDraw.cpp
+    src/nv2a/GPUThread.cpp
     src/nv2a/Kelvin.cpp
     src/nv2a/MemoryWatch.cpp
     src/nv2a/MethodDecoder.cpp
@@ -100,6 +101,7 @@ add_library(BlackoutCore STATIC
     src/platform/Paths.cpp
     src/platform/Window.cpp
     src/render/Renderer.cpp
+    src/support/ByteArena.cpp
     src/render/RendererFactory.cpp
     src/render/null/NullRenderer.cpp
     src/render/vulkan/VulkanLoader.cpp

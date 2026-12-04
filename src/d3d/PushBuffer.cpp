@@ -7,7 +7,7 @@
 
 namespace blackout::d3d
 {
-    PushBuffer::PushBuffer(bkrnl::Kernel& kernel, nv2a::GPU& gpu) :
+    PushBuffer::PushBuffer(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu) :
         m_Kernel(kernel),
         m_GPU(gpu)
     {
@@ -47,28 +47,14 @@ namespace blackout::d3d
             m_Read = push;
             return;
         }
-        const std::span words(bjit::toPointer<const std::uint32_t>(m_Read), (push - m_Read) / 4);
-        const nv2a::DecodeResult result = m_GPU.execute(words);
-        if (result.Unsupported)
-        {
-            if (!m_ReportedUnsupported)
-            {
-                logLine("d3d: skipped push buffer word {:#010x}, a jump or call", words[result.Consumed]);
-                m_ReportedUnsupported = true;
-            }
-            m_Read = push;
-            return;
-        }
-        m_Read += static_cast<std::uint32_t>(result.Consumed * 4);
+        m_GPU.execute(std::span(bjit::toPointer<const std::uint32_t>(m_Read), (push - m_Read) / 4));
+        m_Read = push;
     }
 
     bjit::Address PushBuffer::makeSpace(bjit::Address push, std::uint32_t bytes)
     {
         execute(push);
-        if (m_Read != push)
-        {
-            logLine("d3d: {} bytes of an incomplete method were dropped", push - m_Read);
-        }
+        m_GPU.restart();
         if (bytes > m_Size - Slack && !allocate(bytes + Slack))
         {
             logLine("d3d: no memory for a {}-byte push buffer", bytes + Slack);
