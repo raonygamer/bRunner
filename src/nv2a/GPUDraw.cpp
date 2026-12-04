@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
+#include <optional>
 
 // The GPU's draws: gathering a primitive's vertices from the methods, and translating the
 // Kelvin state into the renderer's draw call.
@@ -630,26 +631,69 @@ namespace blackout::nv2a
                 first = *lowest;
                 last = *highest;
             }
+
+            // Attributes interleaved in one buffer share a binding, so that their vertices
+            // are streamed once rather than once for each attribute.
+            struct ArrayAttribute
+            {
+                std::uint32_t Attribute;
+                AttributeLayout Layout;
+                bjit::Address Start;
+                bjit::Address Base = 0;
+                std::optional<std::uint8_t> Binding;
+            };
+
+            std::array<ArrayAttribute, Attributes> arrays;
+            std::uint32_t arrayCount = 0;
             for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
             {
                 const AttributeLayout layout = attributeLayout(m_Kelvin, attribute);
-                if (!layout.Enabled || !(inputs >> attribute & 1))
+                if (layout.Enabled && (inputs >> attribute & 1))
                 {
-                    continue;
+                    arrays[arrayCount++] = { .Attribute = attribute, .Layout = layout, .Start = layout.Address + first * layout.Stride, .Base = 0, .Binding = std::nullopt };
                 }
-                const bjit::Address start = layout.Address + first * layout.Stride;
-                const std::size_t bytes = std::size_t{ last - first } * layout.Stride + layout.ReadBytes;
-                const std::byte* data = physical(start, bytes);
-                if (!data)
+            }
+            std::sort(arrays.begin(), arrays.begin() + arrayCount, [](const ArrayAttribute& a, const ArrayAttribute& b)
+            {
+                return a.Start < b.Start;
+            });
+            for (std::uint32_t group = 0; group < arrayCount;)
+            {
+                const bjit::Address base = arrays[group].Start;
+                const std::uint32_t stride = arrays[group].Layout.Stride;
+                std::uint32_t end = group;
+                std::size_t bytes = 0;
+                for (; end < arrayCount; end++)
                 {
-                    continue;
+                    const ArrayAttribute& member = arrays[end];
+                    const bjit::Address offset = member.Start - base;
+                    if (end != group && (member.Layout.Stride != stride || offset >= stride))
+                    {
+                        break;
+                    }
+                    bytes = std::max(bytes, offset + std::size_t{ last - first } * stride + member.Layout.ReadBytes);
                 }
-                const std::uint8_t binding = call.Pipeline.BindingCount++;
-                call.Pipeline.Bindings[binding] = { layout.Stride };
-                call.Pipeline.Attributes[call.Pipeline.AttributeCount++] = { static_cast<std::uint8_t>(attribute), binding, layout.Format, 0 };
-                call.Vertices[binding] = { data, bytes };
-                vertexKey.ArrayInputs |= static_cast<std::uint16_t>(1u << attribute);
-                vertexKey.Decode[attribute] = layout.Decode;
+                if (const std::byte* data = physical(base, bytes))
+                {
+                    const std::uint8_t binding = call.Pipeline.BindingCount++;
+                    call.Pipeline.Bindings[binding] = { stride };
+                    call.Vertices[binding] = { data, bytes };
+                    for (; group < end; group++)
+                    {
+                        arrays[group].Base = base;
+                        arrays[group].Binding = binding;
+                    }
+                }
+                group = end;
+            }
+            for (const ArrayAttribute& array : std::span(arrays).first(arrayCount))
+            {
+                if (array.Binding)
+                {
+                    call.Pipeline.Attributes[call.Pipeline.AttributeCount++] = { static_cast<std::uint8_t>(array.Attribute), *array.Binding, array.Layout.Format, array.Start - array.Base };
+                    vertexKey.ArrayInputs |= static_cast<std::uint16_t>(1u << array.Attribute);
+                    vertexKey.Decode[array.Attribute] = array.Layout.Decode;
+                }
             }
             call.Count = last - first + 1;
         }
