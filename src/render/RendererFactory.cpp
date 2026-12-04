@@ -8,10 +8,10 @@
 
 namespace blackout::render
 {
-    std::unique_ptr<Renderer> createRenderer(platform::Window* window)
+    std::unique_ptr<Renderer> createRenderer(platform::Window* window, bool paced)
     {
         std::string failure;
-        if (auto vulkan = VulkanRenderer::create(window, failure))
+        if (auto vulkan = VulkanRenderer::create(window, paced, failure))
         {
             logLine("graphics: Vulkan on {}{}", vulkan->capabilities().DeviceName, vulkan->presents() ? "" : ", offscreen");
             return vulkan;

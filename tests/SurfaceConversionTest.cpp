@@ -28,7 +28,7 @@ namespace blackout::tests
                 return;
             }
             std::string failure;
-            auto renderer = render::VulkanRenderer::create(nullptr, failure);
+            auto renderer = render::VulkanRenderer::create(nullptr, true, failure);
             BLACKOUT_CHECK(renderer);
             if (!renderer)
             {

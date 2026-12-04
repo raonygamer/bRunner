@@ -25,7 +25,8 @@ namespace blackout::d3d
     class Device
     {
     public:
-        Device(bkrnl::Kernel& kernel, nv2a::GPU& gpu);
+        // Unpaced, swaps do not wait for the presentation interval's vertical blanks.
+        Device(bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced);
         ~Device();
         Device(const Device&) = delete;
         Device& operator=(const Device&) = delete;
@@ -99,6 +100,7 @@ namespace blackout::d3d
         // Packed vertices of D3DDevice_DrawVerticesUP, kept between draws.
         std::vector<std::uint32_t> m_PackedVertices;
         bool m_Created = false;
+        bool m_Paced;
         // The vertical blank the last frame was shown after.
         std::uint64_t m_ShownAt = 0;
         // Last, so that its clock stops before the rest goes.

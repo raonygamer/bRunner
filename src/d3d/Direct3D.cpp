@@ -21,10 +21,10 @@ namespace blackout::d3d
         m_Bound.push_back(address);
     }
 
-    Direct3D::Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPU& gpu) :
+    Direct3D::Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced) :
         m_Recompiler(recompiler),
         m_GPU(gpu),
-        m_Device(kernel, gpu)
+        m_Device(kernel, gpu, paced)
     {
         bind(symbols::Direct3D_CreateDevice, CallingConvention::Stdcall, 6, [this](CallFrame& frame)
         {

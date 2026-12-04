@@ -47,6 +47,8 @@ For testing and profiling:
 - `BLACKOUT_SKIP_FILMS=1` skips the front end's films, all but the menus' backgrounds. It works the way pressing a button does, so a run reaches gameplay in under a minute.
 - `BLACKOUT_FALLBACK_SHADERS=always` draws everything with the general shaders, to check them against the specialized ones; `0` turns them off.
 - `BLACKOUT_WRITE_TRACKING=0` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
+- `BLACKOUT_UNCAPPED=1` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs. The game's own timing is left as it is, so it runs faster than it should.
+- `BLACKOUT_TITLE_ADDRESSING=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine; `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `BLACKOUT_PERF_MAP=1` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
 
 ## License

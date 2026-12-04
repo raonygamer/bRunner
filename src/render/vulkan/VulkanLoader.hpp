@@ -36,7 +36,8 @@
     X(vkDestroySurfaceKHR)                       \
     X(vkGetPhysicalDeviceSurfaceSupportKHR)      \
     X(vkGetPhysicalDeviceSurfaceCapabilitiesKHR) \
-    X(vkGetPhysicalDeviceSurfaceFormatsKHR)
+    X(vkGetPhysicalDeviceSurfaceFormatsKHR)      \
+    X(vkGetPhysicalDeviceSurfacePresentModesKHR)
 
 #define BLACKOUT_VULKAN_SWAPCHAIN_FUNCTIONS(X) \
     X(vkCreateSwapchainKHR)                    \

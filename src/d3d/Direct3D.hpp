@@ -21,7 +21,8 @@ namespace blackout::d3d
     class Direct3D
     {
     public:
-        Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPU& gpu);
+        // Unpaced, the title's frames do not wait for the display; see Device.
+        Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced);
         // Stops the title first, so that no title thread is inside a replacement.
         ~Direct3D();
         Direct3D(const Direct3D&) = delete;

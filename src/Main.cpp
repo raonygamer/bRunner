@@ -1,3 +1,4 @@
+#include "Log.hpp"
 #include "apu/Mixer.hpp"
 #include "d3d/Direct3D.hpp"
 #include "dsound/DirectSound.hpp"
@@ -120,6 +121,19 @@ int main(int argc, char** argv)
     {
         xbe = blackout::platform::executableDirectory() / "default.xbe";
     }
+    // For testing and measuring: BLACKOUT_TITLE_ADDRESSING=based places the title's memory
+    // in an arena of its own even where its own addresses are free, and identity requires them.
+    if (const char* addressing = std::getenv("BLACKOUT_TITLE_ADDRESSING"); addressing && *addressing)
+    {
+        const std::string_view name = addressing;
+        const auto mode = name == "based" ? bjit::TitleAddressing::Based : name == "identity" ? bjit::TitleAddressing::Identity
+                                                                                              : bjit::TitleAddressing::Automatic;
+        if (auto set = bjit::setTitleAddressing(mode); !set)
+        {
+            std::println(stderr, "Blackout: {}", set.error().Message);
+            return EXIT_FAILURE;
+        }
+    }
     try
     {
         bjit::Recompiler recompiler;
@@ -127,6 +141,14 @@ int main(int argc, char** argv)
         {
             std::println(stderr, "Blackout: {}", loaded.error().Message);
             return EXIT_FAILURE;
+        }
+        if (bjit::titleAddressing() == bjit::TitleAddressing::Based)
+        {
+            blackout::logLine("title memory: based at {:#x}", bjit::TitleSpace::base());
+        }
+        else
+        {
+            blackout::logLine("title memory: at its own addresses");
         }
         // For profiling: BLACKOUT_PERF_MAP=1 names the title's translated code where
         // profilers look for it.
@@ -144,9 +166,13 @@ int main(int argc, char** argv)
         {
             blackout::frontend::skipFilms(hooks);
         }
+        // For measuring: BLACKOUT_UNCAPPED=1 lets the title's frames go without waiting for
+        // the display, at whatever rate it reaches; its timing is not adjusted for that.
+        const char* uncapped = std::getenv("BLACKOUT_UNCAPPED");
+        const bool paced = !uncapped || std::string_view(uncapped) != "1";
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = blackout::platform::Window::create("Blackout", { 1280, 960 });
-        const auto renderer = blackout::render::createRenderer(window.get());
+        const auto renderer = blackout::render::createRenderer(window.get(), paced);
         blackout::nv2a::GPU gpu(*renderer, blackout::platform::cacheDirectory());
         // The output opens first: the console's audio setting reports its speakers.
         blackout::apu::Mixer mixer;
@@ -172,7 +198,7 @@ int main(int argc, char** argv)
             gpu.watchWrites(recompiler);
         }
         // Declared after the kernel, so that it stops the title before the kernel goes.
-        blackout::d3d::Direct3D direct3D(recompiler, *kernel, gpu);
+        blackout::d3d::Direct3D direct3D(recompiler, *kernel, gpu, paced);
         blackout::dsound::DirectSound directSound(recompiler, *kernel, mixer);
         blackout::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
         if (auto started = kernel->start(); !started)

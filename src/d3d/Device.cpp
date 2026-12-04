@@ -119,10 +119,11 @@ namespace blackout::d3d
         }
     }
 
-    Device::Device(bkrnl::Kernel& kernel, nv2a::GPU& gpu) :
+    Device::Device(bkrnl::Kernel& kernel, nv2a::GPU& gpu, bool paced) :
         m_Kernel(kernel),
         m_GPU(gpu),
         m_Push(kernel, gpu),
+        m_Paced(paced),
         m_VerticalBlank(kernel)
     {
     }
@@ -343,7 +344,7 @@ namespace blackout::d3d
 
     void Device::waitToSwap()
     {
-        const std::uint32_t blanks = m_Created ? verticalBlanksOf(bjit::load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;
+        const std::uint32_t blanks = m_Created && m_Paced ? verticalBlanksOf(bjit::load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;
         if (blanks)
         {
             m_VerticalBlank.waitPast(m_ShownAt + blanks - 1);

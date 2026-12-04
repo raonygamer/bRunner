@@ -36,8 +36,9 @@ namespace blackout::render
         static constexpr std::uint32_t FramesInFlight = 2;
 
         // Fails with nullptr, and the reason in failure, where the system has no suitable
-        // Vulkan device. window may be null; it must outlive the renderer.
-        static std::unique_ptr<VulkanRenderer> create(platform::Window* window, std::string& failure);
+        // Vulkan device. window may be null; it must outlive the renderer. Unpaced, the
+        // swapchain presents without waiting for the display where the device can.
+        static std::unique_ptr<VulkanRenderer> create(platform::Window* window, bool paced, std::string& failure);
 
         // Whether frames reach the window.
         bool presents() const noexcept
@@ -189,7 +190,7 @@ namespace blackout::render
             std::function<void()> Destroy;
         };
 
-        VulkanRenderer(std::unique_ptr<VulkanLoader> vulkan, platform::Window* window);
+        VulkanRenderer(std::unique_ptr<VulkanLoader> vulkan, platform::Window* window, bool paced);
 
         bool initialize(std::string& failure);
         bool createInstance(std::string& failure);
@@ -239,6 +240,7 @@ namespace blackout::render
 
         std::unique_ptr<VulkanLoader> m_Vulkan;
         platform::Window* m_Window;
+        bool m_Paced;
         VkInstance m_Instance = VK_NULL_HANDLE;
         VkDebugUtilsMessengerEXT m_Messenger = VK_NULL_HANDLE;
         VkPhysicalDevice m_PhysicalDevice = VK_NULL_HANDLE;
@@ -277,6 +279,8 @@ namespace blackout::render
         VkSurfaceKHR m_Surface = VK_NULL_HANDLE;
         VkSwapchainKHR m_Swapchain = VK_NULL_HANDLE;
         VkFormat m_SwapchainFormat = VK_FORMAT_UNDEFINED;
+        // Chosen with the format, on the first swapchain.
+        VkPresentModeKHR m_PresentMode = VK_PRESENT_MODE_FIFO_KHR;
         VkExtent2D m_SwapchainExtent{};
         std::vector<SwapchainImage> m_SwapchainImages;
         bool m_SwapchainStale = false;

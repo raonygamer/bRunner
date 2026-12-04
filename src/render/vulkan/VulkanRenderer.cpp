@@ -159,7 +159,7 @@ namespace blackout::render
         return VK_FORMAT_UNDEFINED;
     }
 
-    std::unique_ptr<VulkanRenderer> VulkanRenderer::create(platform::Window* window, std::string& failure)
+    std::unique_ptr<VulkanRenderer> VulkanRenderer::create(platform::Window* window, bool paced, std::string& failure)
     {
         auto vulkan = VulkanLoader::load();
         if (!vulkan)
@@ -167,7 +167,7 @@ namespace blackout::render
             failure = "no Vulkan loader";
             return nullptr;
         }
-        std::unique_ptr<VulkanRenderer> renderer(new VulkanRenderer(std::move(vulkan), window));
+        std::unique_ptr<VulkanRenderer> renderer(new VulkanRenderer(std::move(vulkan), window, paced));
         if (!renderer->initialize(failure))
         {
             return nullptr;
@@ -175,9 +175,10 @@ namespace blackout::render
         return renderer;
     }
 
-    VulkanRenderer::VulkanRenderer(std::unique_ptr<VulkanLoader> vulkan, platform::Window* window) :
+    VulkanRenderer::VulkanRenderer(std::unique_ptr<VulkanLoader> vulkan, platform::Window* window, bool paced) :
         m_Vulkan(std::move(vulkan)),
-        m_Window(window)
+        m_Window(window),
+        m_Paced(paced)
     {
         m_Capabilities.Backend = BackendKind::Vulkan;
     }
@@ -1121,6 +1122,24 @@ namespace blackout::render
                     break;
                 }
             }
+            if (m_SwapchainFormat != VK_FORMAT_UNDEFINED && !m_Paced)
+            {
+                // FIFO is the one mode every device has, and paces frames to the display;
+                // unpaced, frames are shown at once where the device can, or else replace
+                // the one waiting.
+                vk.vkGetPhysicalDeviceSurfacePresentModesKHR(m_PhysicalDevice, m_Surface, &count, nullptr);
+                std::vector<VkPresentModeKHR> modes(count);
+                vk.vkGetPhysicalDeviceSurfacePresentModesKHR(m_PhysicalDevice, m_Surface, &count, modes.data());
+                for (const VkPresentModeKHR wanted : { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR })
+                {
+                    if (std::ranges::contains(modes, wanted))
+                    {
+                        m_PresentMode = wanted;
+                        break;
+                    }
+                }
+                logLine("vulkan: presenting unpaced, in mode {}", static_cast<int>(m_PresentMode));
+            }
             if (m_SwapchainFormat == VK_FORMAT_UNDEFINED)
             {
                 logLine("vulkan: the window offers no 8-bit UNORM format; rendering offscreen");
@@ -1146,8 +1165,7 @@ namespace blackout::render
             .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .preTransform = capabilities.currentTransform,
             .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-            // FIFO is the one mode every device has; it paces frames to the display.
-            .presentMode = VK_PRESENT_MODE_FIFO_KHR,
+            .presentMode = m_PresentMode,
             .clipped = VK_TRUE,
             .oldSwapchain = old,
         };
