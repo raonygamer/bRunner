@@ -2,7 +2,16 @@
 
 Blackout runs BLACK (2006, original Xbox) natively on PC by translating its code at run time with [bJIT](vendor/bJIT), on the Xbox kernel exports of [bKRNL](vendor/bKRNL).
 
-Blackout runs natively on Windows and Linux, and renders with Vulkan or OpenGL. It is a fresh start, and the goal for now is to get the game running at all. The previous static recompiler, with its Direct3D 12 renderer and the modding Runtime, is [Blackout Legacy](https://github.com/raonygamer/blackout-legacy).
+Blackout is built for Windows and Linux and renders with Vulkan. It replaces the XDK's Direct3D, DirectSound and XInput libraries inside the game, and runs the rest of the game's own code. The previous static recompiler, with its Direct3D 12 renderer and the modding Runtime, is [Blackout Legacy](https://github.com/raonygamer/blackout-legacy).
+
+## Status
+
+Blackout is incomplete. On Linux, BLACK plays its videos and menus at full speed and reaches gameplay, with sound and controllers. Known gaps:
+
+- Render targets other than the back buffer are not replaced yet, so post-processing darkens and smears the 3D scene.
+- Shaders compile when first drawn, without a fallback, and only the Vulkan pipeline cache is kept on disk.
+- There is no OpenGL backend yet, so a system without Vulkan 1.3 runs the game without rendering.
+- Windows builds compile, but bKRNL's Windows file backend is not implemented, so the game does not start there yet.
 
 ## Building
 
@@ -21,7 +30,7 @@ Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3 and the Khronos headers are su
 out/build/linux-release/bin/blackout [path to BLACK's default.xbe]
 ```
 
-Use your own copy of the game. Without a path, it runs the `default.xbe` beside the executable, with the disc's files around it. It opens a window, or renders offscreen where there is no display, and runs until it reaches something not implemented yet, and reports where it stopped. It plays the title's sound on the default audio device. `--storage <folder>` puts the console's hard disk elsewhere than the user data folder. `BLACKOUT_VULKAN_VALIDATION=1` turns on the Vulkan validation layer where it is installed.
+Use your own copy of the game. Without a path, it runs the `default.xbe` beside the executable, with the disc's files around it. It opens a window, or renders offscreen where there is no display. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device. `--storage <folder>` puts the console's hard disk elsewhere than the user data folder. `BLACKOUT_VULKAN_VALIDATION=1` turns on the Vulkan validation layer where it is installed.
 
 ## License
 
