@@ -19,8 +19,9 @@
 
 namespace blackout::render
 {
-    // The Vulkan backend. Needs a Vulkan 1.3 device, for dynamic rendering,
-    // synchronization2, timeline semaphores and extended dynamic state. Records each frame
+    // The Vulkan backend. Needs a Vulkan 1.1 device with the extensions for dynamic
+    // rendering, synchronization2, timeline semaphores and extended dynamic state, which
+    // later versions made core. Records each frame
     // into one command buffer, after a second one that holds the frame's texture uploads,
     // and keeps up to FramesInFlight frames on the GPU. With a window, presents into its
     // swapchain, scaling the title's image to fit; without one, or where the device
@@ -186,6 +187,8 @@ namespace blackout::render
         // Opens the frame slot for the frame about to be recorded, if none is open, so that
         // resources can be uploaded between frames too.
         bool ensureFrame();
+        // Whether a device offers the extensions and features the renderer requires.
+        bool deviceHasRequirements(VkPhysicalDevice device) const;
         bool deviceCanPresent(VkPhysicalDevice device, std::uint32_t family) const;
         // Makes the swapchain fit the window. Returns false while there is nothing to
         // present into, such as while the window is minimized.

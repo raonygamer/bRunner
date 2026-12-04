@@ -10,6 +10,12 @@ namespace blackout::render
 {
     namespace
     {
+        VkCompareOp vulkanCompare(CompareOperation operation)
+        {
+            // The enumerations share their order.
+            return static_cast<VkCompareOp>(operation);
+        }
+
         VkStencilOp vulkanStencil(StencilOperation operation)
         {
             switch (operation)
@@ -211,8 +217,7 @@ namespace blackout::render
             resumeRendering();
         }
 
-        const VkPipeline drawPipeline = m_Pipelines->pipeline(call.Pipeline, call.State);
-        const bool fixedDepth = m_Pipelines->replacesDepth(call.Pipeline.FragmentShader);
+        const VkPipeline drawPipeline = m_Pipelines->pipeline(call.Pipeline);
         if (!drawPipeline)
         {
             return;
@@ -318,13 +323,9 @@ namespace blackout::render
         vk.vkCmdSetScissor(commands, 0, 1, &scissor);
         vk.vkCmdSetCullMode(commands, vulkanCull(state.Cull));
         vk.vkCmdSetFrontFace(commands, state.Front == FrontFace::Clockwise ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
-        // A pipeline that fixes its depth state has none of it dynamic.
-        if (!fixedDepth)
-        {
-            vk.vkCmdSetDepthTestEnable(commands, state.DepthTest ? VK_TRUE : VK_FALSE);
-            vk.vkCmdSetDepthWriteEnable(commands, state.DepthWrite ? VK_TRUE : VK_FALSE);
-            vk.vkCmdSetDepthCompareOp(commands, vulkanCompare(state.DepthCompare));
-        }
+        vk.vkCmdSetDepthTestEnable(commands, state.DepthTest ? VK_TRUE : VK_FALSE);
+        vk.vkCmdSetDepthWriteEnable(commands, state.DepthWrite ? VK_TRUE : VK_FALSE);
+        vk.vkCmdSetDepthCompareOp(commands, vulkanCompare(state.DepthCompare));
         vk.vkCmdSetDepthBiasEnable(commands, state.DepthBias ? VK_TRUE : VK_FALSE);
         vk.vkCmdSetDepthBias(commands, state.DepthBiasConstant, 0.0f, state.DepthBiasSlope);
         const StencilState& stencil = state.Stencil;

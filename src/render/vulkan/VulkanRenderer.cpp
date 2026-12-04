@@ -3,6 +3,7 @@
 #include "Log.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -14,7 +15,60 @@ namespace blackout::render
 {
     namespace
     {
-        constexpr std::uint32_t s_RequiredVersion = VK_API_VERSION_1_3;
+        constexpr std::uint32_t s_RequiredVersion = VK_API_VERSION_1_1;
+        // What the renderer uses beyond Vulkan 1.1 comes from extensions that 1.2 and 1.3
+        // made core, so that drivers short of those versions run it: dynamic rendering,
+        // with the extensions it needs on 1.1, synchronization2, timeline semaphores, and
+        // the extended dynamic state draws set.
+        constexpr std::array s_RequiredExtensions{
+            VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME,
+            VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,
+            VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
+            VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME,
+            VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME,
+            VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME,
+            VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME,
+        };
+
+        // The features of the required extensions, chained for a query or for the device.
+        struct RequiredFeatures
+        {
+            VkPhysicalDeviceDynamicRenderingFeaturesKHR DynamicRendering{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR };
+            VkPhysicalDeviceSynchronization2FeaturesKHR Synchronization2{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR };
+            VkPhysicalDeviceTimelineSemaphoreFeaturesKHR TimelineSemaphore{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES_KHR };
+            VkPhysicalDeviceExtendedDynamicStateFeaturesEXT DynamicState{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT };
+            VkPhysicalDeviceExtendedDynamicState2FeaturesEXT DynamicState2{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT };
+
+            RequiredFeatures(const RequiredFeatures&) = delete;
+            RequiredFeatures& operator=(const RequiredFeatures&) = delete;
+
+            // All set, for the device, or all clear, for a query.
+            explicit RequiredFeatures(bool enabled) noexcept
+            {
+                const VkBool32 value = enabled ? VK_TRUE : VK_FALSE;
+                DynamicRendering.dynamicRendering = value;
+                Synchronization2.synchronization2 = value;
+                TimelineSemaphore.timelineSemaphore = value;
+                DynamicState.extendedDynamicState = value;
+                DynamicState2.extendedDynamicState2 = value;
+                DynamicRendering.pNext = &Synchronization2;
+                Synchronization2.pNext = &TimelineSemaphore;
+                TimelineSemaphore.pNext = &DynamicState;
+                DynamicState.pNext = &DynamicState2;
+            }
+
+            void* chain(void* next) noexcept
+            {
+                DynamicState2.pNext = next;
+                return &DynamicRendering;
+            }
+
+            bool all() const noexcept
+            {
+                return DynamicRendering.dynamicRendering && Synchronization2.synchronization2 && TimelineSemaphore.timelineSemaphore && DynamicState.extendedDynamicState && DynamicState2.extendedDynamicState2;
+            }
+        };
+
         constexpr const char* s_ValidationLayer = "VK_LAYER_KHRONOS_validation";
 
         // Validation is for development runs: BLACKOUT_VULKAN_VALIDATION=1.
@@ -217,7 +271,7 @@ namespace blackout::render
         vk.vkEnumerateInstanceVersion(&version);
         if (version < s_RequiredVersion)
         {
-            failure = std::format("the Vulkan loader is version {}.{}, 1.3 is needed", VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
+            failure = std::format("the Vulkan loader is version {}.{}, 1.1 is needed", VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
             return false;
         }
 
@@ -321,7 +375,7 @@ namespace blackout::render
         {
             VkPhysicalDeviceProperties properties;
             vk.vkGetPhysicalDeviceProperties(device, &properties);
-            if (properties.apiVersion < s_RequiredVersion)
+            if (properties.apiVersion < s_RequiredVersion || !deviceHasRequirements(device))
             {
                 continue;
             }
@@ -363,7 +417,7 @@ namespace blackout::render
         }
         if (!m_PhysicalDevice)
         {
-            failure = "no Vulkan 1.3 device with a graphics queue";
+            failure = "no Vulkan 1.1 device with the required extensions and a graphics queue";
             return false;
         }
         vk.vkGetPhysicalDeviceMemoryProperties(m_PhysicalDevice, &m_MemoryProperties);
@@ -398,6 +452,30 @@ namespace blackout::render
         return true;
     }
 
+    bool VulkanRenderer::deviceHasRequirements(VkPhysicalDevice device) const
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        std::uint32_t count = 0;
+        vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
+        std::vector<VkExtensionProperties> extensions(count);
+        vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
+        const bool offered = std::ranges::all_of(s_RequiredExtensions, [&](const char* name)
+        {
+            return std::ranges::any_of(extensions, [&](const VkExtensionProperties& extension)
+            {
+                return std::strcmp(extension.extensionName, name) == 0;
+            });
+        });
+        if (!offered)
+        {
+            return false;
+        }
+        RequiredFeatures features(false);
+        VkPhysicalDeviceFeatures2 query{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = features.chain(nullptr) };
+        vk.vkGetPhysicalDeviceFeatures2(device, &query);
+        return features.all();
+    }
+
     bool VulkanRenderer::deviceCanPresent(VkPhysicalDevice device, std::uint32_t family) const
     {
         const VulkanLoader& vk = *m_Vulkan;
@@ -423,18 +501,8 @@ namespace blackout::render
     bool VulkanRenderer::createDevice(std::string& failure)
     {
         VulkanLoader& vk = *m_Vulkan;
-        // Dynamic rendering, synchronization2 and timeline semaphores are features every
-        // Vulkan 1.3 device has; they still have to be enabled.
-        VkPhysicalDeviceVulkan13Features features13{
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-            .synchronization2 = VK_TRUE,
-            .dynamicRendering = VK_TRUE,
-        };
-        VkPhysicalDeviceVulkan12Features features12{
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-            .pNext = &features13,
-            .timelineSemaphore = VK_TRUE,
-        };
+        // The required extensions' features, which selectDevice checked the device has.
+        RequiredFeatures required(true);
         // Block-compressed textures and depth clamping are used where the device has them.
         VkPhysicalDeviceFeatures2 available{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
         vk.vkGetPhysicalDeviceFeatures2(m_PhysicalDevice, &available);
@@ -442,7 +510,7 @@ namespace blackout::render
         m_Capabilities.DepthClamp = available.features.depthClamp == VK_TRUE;
         const VkPhysicalDeviceFeatures2 features{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-            .pNext = &features12,
+            .pNext = required.chain(nullptr),
             .features = {
                 .depthClamp = available.features.depthClamp,
                 .textureCompressionBC = available.features.textureCompressionBC,
@@ -455,14 +523,18 @@ namespace blackout::render
             .queueCount = 1,
             .pQueuePriorities = &priority,
         };
-        const char* const swapchain = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+        std::vector<const char*> extensions(s_RequiredExtensions.begin(), s_RequiredExtensions.end());
+        if (m_Surface)
+        {
+            extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        }
         const VkDeviceCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
             .pNext = &features,
             .queueCreateInfoCount = 1,
             .pQueueCreateInfos = &queue,
-            .enabledExtensionCount = m_Surface ? 1u : 0u,
-            .ppEnabledExtensionNames = m_Surface ? &swapchain : nullptr,
+            .enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
+            .ppEnabledExtensionNames = extensions.data(),
         };
         if (const VkResult result = vk.vkCreateDevice(m_PhysicalDevice, &info, nullptr, &m_Device); result != VK_SUCCESS)
         {

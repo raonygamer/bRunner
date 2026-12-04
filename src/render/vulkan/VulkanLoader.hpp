@@ -54,11 +54,8 @@
     X(vkAllocateCommandBuffers)             \
     X(vkBeginCommandBuffer)                 \
     X(vkEndCommandBuffer)                   \
-    X(vkQueueSubmit2)                       \
     X(vkCreateSemaphore)                    \
     X(vkDestroySemaphore)                   \
-    X(vkWaitSemaphores)                     \
-    X(vkGetSemaphoreCounterValue)           \
     X(vkCreateImage)                        \
     X(vkDestroyImage)                       \
     X(vkGetImageMemoryRequirements)         \
@@ -67,9 +64,6 @@
     X(vkBindImageMemory)                    \
     X(vkCreateImageView)                    \
     X(vkDestroyImageView)                   \
-    X(vkCmdPipelineBarrier2)                \
-    X(vkCmdBeginRendering)                  \
-    X(vkCmdEndRendering)                    \
     X(vkCmdClearAttachments)                \
     X(vkCmdClearColorImage)                 \
     X(vkCmdBlitImage)                       \
@@ -105,20 +99,30 @@
     X(vkCmdDrawIndexed)                     \
     X(vkCmdSetViewport)                     \
     X(vkCmdSetScissor)                      \
-    X(vkCmdSetCullMode)                     \
-    X(vkCmdSetFrontFace)                    \
-    X(vkCmdSetDepthTestEnable)              \
-    X(vkCmdSetDepthWriteEnable)             \
-    X(vkCmdSetDepthCompareOp)               \
-    X(vkCmdSetStencilTestEnable)            \
-    X(vkCmdSetStencilOp)                    \
     X(vkCmdSetStencilCompareMask)           \
     X(vkCmdSetStencilWriteMask)             \
     X(vkCmdSetStencilReference)             \
-    X(vkCmdSetDepthBiasEnable)              \
     X(vkCmdSetDepthBias)                    \
     X(vkCmdSetBlendConstants)               \
     X(vkCmdCopyBufferToImage)
+
+// Device functions of extensions the renderer requires, which Vulkan 1.2 and 1.3 made
+// core: a member under the core name, loaded under the extension's.
+#define BLACKOUT_VULKAN_EXTENSION_DEVICE_FUNCTIONS(X) \
+    X(vkQueueSubmit2, KHR)                            \
+    X(vkWaitSemaphores, KHR)                          \
+    X(vkGetSemaphoreCounterValue, KHR)                \
+    X(vkCmdPipelineBarrier2, KHR)                     \
+    X(vkCmdBeginRendering, KHR)                       \
+    X(vkCmdEndRendering, KHR)                         \
+    X(vkCmdSetCullMode, EXT)                          \
+    X(vkCmdSetFrontFace, EXT)                         \
+    X(vkCmdSetDepthTestEnable, EXT)                   \
+    X(vkCmdSetDepthWriteEnable, EXT)                  \
+    X(vkCmdSetDepthCompareOp, EXT)                    \
+    X(vkCmdSetStencilTestEnable, EXT)                 \
+    X(vkCmdSetStencilOp, EXT)                         \
+    X(vkCmdSetDepthBiasEnable, EXT)
 
 namespace blackout::render
 {
@@ -147,6 +151,9 @@ namespace blackout::render
         BLACKOUT_VULKAN_INSTANCE_FUNCTIONS(BLACKOUT_VULKAN_MEMBER)
         BLACKOUT_VULKAN_DEBUG_FUNCTIONS(BLACKOUT_VULKAN_MEMBER)
         BLACKOUT_VULKAN_DEVICE_FUNCTIONS(BLACKOUT_VULKAN_MEMBER)
+#define BLACKOUT_VULKAN_EXTENSION_MEMBER(name, suffix) PFN_##name name = nullptr;
+        BLACKOUT_VULKAN_EXTENSION_DEVICE_FUNCTIONS(BLACKOUT_VULKAN_EXTENSION_MEMBER)
+#undef BLACKOUT_VULKAN_EXTENSION_MEMBER
         BLACKOUT_VULKAN_SURFACE_FUNCTIONS(BLACKOUT_VULKAN_MEMBER)
         BLACKOUT_VULKAN_SWAPCHAIN_FUNCTIONS(BLACKOUT_VULKAN_MEMBER)
 #undef BLACKOUT_VULKAN_MEMBER

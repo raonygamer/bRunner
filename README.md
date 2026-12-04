@@ -10,7 +10,7 @@ Blackout is incomplete. On Linux, BLACK plays its videos and menus at full speed
 
 - Depth buffers the title reads back as textures, or reuses as color, are not shared between the two uses yet.
 - Shaders and pipelines no earlier run used compile when first drawn, without a fallback shader; those of earlier runs are made before their draws.
-- There is no OpenGL backend yet, so a system without Vulkan 1.3 runs the game without rendering.
+- There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
 - Windows builds compile, but bKRNL's Windows file backend is not implemented, so the game does not start there yet.
 
 ## Building
@@ -22,7 +22,7 @@ cmake --build --preset linux-release
 ctest --preset linux-release
 ```
 
-Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, safetyhook and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs a Vulkan 1.3 driver at run time, not the SDK.
+Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, safetyhook and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs, at run time and not the SDK, a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core.
 
 ## Running
 

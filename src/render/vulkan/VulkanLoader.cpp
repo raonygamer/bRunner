@@ -102,6 +102,11 @@ namespace blackout::render
     complete = complete && name;
         BLACKOUT_VULKAN_DEVICE_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
 #undef BLACKOUT_VULKAN_LOAD
+#define BLACKOUT_VULKAN_LOAD(name, suffix)                                           \
+    name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name #suffix)); \
+    complete = complete && name;
+        BLACKOUT_VULKAN_EXTENSION_DEVICE_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
+#undef BLACKOUT_VULKAN_LOAD
         return complete;
     }
 
