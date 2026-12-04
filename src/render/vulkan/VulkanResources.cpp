@@ -380,15 +380,15 @@ namespace blackout::render
             return {};
         }
         // Textures stay ready to sample outside their uploads.
-        transition(uploadCommands(texture), texture.Image, { VK_IMAGE_ASPECT_COLOR_BIT, 0, levels, 0, layers }, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        transition(uploadCommands(texture.SampledFrame), texture.Image, { VK_IMAGE_ASPECT_COLOR_BIT, 0, levels, 0, layers }, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         const TextureHandle handle{ m_NextHandle++ };
         m_Textures.emplace(handle.Value, texture);
         return handle;
     }
 
-    VkCommandBuffer VulkanRenderer::uploadCommands(const Texture& texture)
+    VkCommandBuffer VulkanRenderer::uploadCommands(std::uint64_t used)
     {
-        if (texture.SampledFrame == frameIndex())
+        if (used == frameIndex())
         {
             suspendRendering();
             return m_Frame->Commands;
@@ -438,7 +438,7 @@ namespace blackout::render
         }
         std::memcpy(staging.Pointer, texels.data(), size);
 
-        const VkCommandBuffer commands = uploadCommands(texture);
+        const VkCommandBuffer commands = uploadCommands(texture.SampledFrame);
         const VkImageSubresourceRange range{ VK_IMAGE_ASPECT_COLOR_BIT, level, 1, face, 1 };
         transition(commands, texture.Image, range, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         const VkBufferImageCopy copy{
@@ -487,6 +487,113 @@ namespace blackout::render
             vk.vkFreeMemory(m_Device, texture.Memory, nullptr);
         }
         texture = {};
+    }
+
+    BufferHandle VulkanRenderer::createBuffer(std::size_t size)
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        if (size == 0 || !ensureFrame())
+        {
+            return {};
+        }
+        Buffer buffer{ .Size = size };
+        const VkBufferCreateInfo info{
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .size = size,
+            .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        };
+        if (const VkResult result = vk.vkCreateBuffer(m_Device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
+        {
+            logLine("vulkan: vkCreateBuffer failed with {} for {} bytes", static_cast<int>(result), size);
+            return {};
+        }
+        VkMemoryRequirements requirements;
+        vk.vkGetBufferMemoryRequirements(m_Device, buffer.Handle, &requirements);
+        buffer.Memory = allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
+        if (!buffer.Memory || vk.vkBindBufferMemory(m_Device, buffer.Handle, buffer.Memory, 0) != VK_SUCCESS)
+        {
+            destroyBufferResources(buffer);
+            return {};
+        }
+        const BufferHandle handle{ m_NextHandle++ };
+        m_Buffers.emplace(handle.Value, buffer);
+        return handle;
+    }
+
+    void VulkanRenderer::updateBuffer(BufferHandle handle, std::size_t offset, std::span<const std::byte> bytes)
+    {
+        const auto it = m_Buffers.find(handle.Value);
+        if (it == m_Buffers.end() || bytes.empty() || offset + bytes.size() > it->second.Size || !ensureFrame())
+        {
+            return;
+        }
+        Buffer& buffer = it->second;
+        const StreamAllocation staging = stream(bytes.size(), 16);
+        if (!staging.Buffer)
+        {
+            return;
+        }
+        std::memcpy(staging.Pointer, bytes.data(), bytes.size());
+        // After the reads recorded and submitted before, and before those after.
+        const VkCommandBuffer commands = uploadCommands(buffer.ReadFrame);
+        const auto barrier = [&](VkPipelineStageFlags2 sourceStages, VkAccessFlags2 source, VkPipelineStageFlags2 destinationStages, VkAccessFlags2 destination)
+        {
+            const VkBufferMemoryBarrier2 range{
+                .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+                .srcStageMask = sourceStages,
+                .srcAccessMask = source,
+                .dstStageMask = destinationStages,
+                .dstAccessMask = destination,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .buffer = buffer.Handle,
+                .offset = offset,
+                .size = bytes.size(),
+            };
+            const VkDependencyInfo dependency{
+                .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                .bufferMemoryBarrierCount = 1,
+                .pBufferMemoryBarriers = &range,
+            };
+            m_Vulkan->vkCmdPipelineBarrier2(commands, &dependency);
+        };
+        barrier(VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        const VkBufferCopy copy{ .srcOffset = staging.Offset, .dstOffset = offset, .size = bytes.size() };
+        m_Vulkan->vkCmdCopyBuffer(commands, staging.Buffer, buffer.Handle, 1, &copy);
+        barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
+        if (commands == m_Frame->Commands)
+        {
+            resumeRendering();
+        }
+    }
+
+    void VulkanRenderer::destroyBuffer(BufferHandle handle)
+    {
+        const auto it = m_Buffers.find(handle.Value);
+        if (it == m_Buffers.end())
+        {
+            return;
+        }
+        defer([this, buffer = it->second]() mutable
+        {
+            destroyBufferResources(buffer);
+        });
+        m_Buffers.erase(it);
+    }
+
+    void VulkanRenderer::destroyBufferResources(Buffer& buffer)
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        if (buffer.Handle)
+        {
+            vk.vkDestroyBuffer(m_Device, buffer.Handle, nullptr);
+        }
+        if (buffer.Memory)
+        {
+            vk.vkFreeMemory(m_Device, buffer.Memory, nullptr);
+        }
+        buffer = {};
     }
 
     VkSampler VulkanRenderer::sampler(const SamplerDescription& description)

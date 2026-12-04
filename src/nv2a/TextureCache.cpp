@@ -33,8 +33,9 @@ namespace blackout::nv2a
         return static_cast<std::size_t>(mix(hash, stage.Palette));
     }
 
-    TextureCache::TextureCache(render::Renderer& renderer) :
-        m_Renderer(renderer)
+    TextureCache::TextureCache(render::Renderer& renderer, MemoryWatch& watch) :
+        m_Renderer(renderer),
+        m_Watch(watch)
     {
     }
 
@@ -129,6 +130,16 @@ namespace blackout::nv2a
         return hash;
     }
 
+    bool TextureCache::changed(const TextureStageState& stage, const Shape& shape, Entry& entry)
+    {
+        bool changed = m_Watch.changed(stage.Address, shape.TotalBytes, entry.Texels);
+        if (shape.Info.Encoding == TexelEncoding::I8)
+        {
+            changed |= m_Watch.changed(s_PhysicalWindow + (stage.Palette & ~0x3Fu), (256u >> (stage.Palette >> 2 & 3)) * 4, entry.Palette);
+        }
+        return changed;
+    }
+
     void TextureCache::upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture)
     {
         const auto* base = bjit::toPointer<const std::byte>(stage.Address);
@@ -180,6 +191,12 @@ namespace blackout::nv2a
             {
                 logLine("nv2a: texture format {:#x} at {:#010x} is not supported", stage.Format >> 8 & 0xFF, stage.Address);
             }
+            return entry.Result;
+        }
+        // The contents decide, read only where the watch saw the memory change: titles
+        // write what was there.
+        if (!changed(stage, *shape, entry) && !inserted)
+        {
             return entry.Result;
         }
         const std::uint64_t hash = hashContents(stage, *shape);

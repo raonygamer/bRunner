@@ -79,11 +79,13 @@ add_library(BlackoutCore STATIC
     src/nv2a/GPU.cpp
     src/nv2a/GPUDraw.cpp
     src/nv2a/Kelvin.cpp
+    src/nv2a/MemoryWatch.cpp
     src/nv2a/MethodDecoder.cpp
     src/nv2a/PrimitiveAssembly.cpp
     src/nv2a/ShaderCache.cpp
     src/nv2a/TextureCache.cpp
     src/nv2a/TextureFormat.cpp
+    src/nv2a/VertexCache.cpp
     src/platform/AudioOutput.cpp
     src/platform/Gamepads.cpp
     src/platform/Paths.cpp

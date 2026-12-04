@@ -164,6 +164,13 @@ int main(int argc, char** argv)
             std::println(stderr, "Blackout: {}", kernel.error().Message);
             return EXIT_FAILURE;
         }
+        // Once the kernel has laid out the console's memory. BLACKOUT_WRITE_TRACKING=0
+        // leaves it untracked, so that textures are checked by their contents and vertices
+        // streamed, as hosts without tracking do.
+        if (const char* tracking = std::getenv("BLACKOUT_WRITE_TRACKING"); !tracking || std::string_view(tracking) != "0")
+        {
+            gpu.watchWrites(recompiler);
+        }
         // Declared after the kernel, so that it stops the title before the kernel goes.
         blackout::d3d::Direct3D direct3D(recompiler, *kernel, gpu);
         blackout::dsound::DirectSound directSound(recompiler, *kernel, mixer);

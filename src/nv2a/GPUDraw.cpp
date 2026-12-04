@@ -715,6 +715,15 @@ namespace blackout::nv2a
                     const std::uint8_t binding = call.Pipeline.BindingCount++;
                     call.Pipeline.Bindings[binding] = { stride };
                     call.Vertices[binding] = { data, bytes };
+                    // The array from its first vertex, where a copy of it can stand in.
+                    const bjit::Address array = base - first * stride;
+                    if (array <= base && physical(array, base - array + bytes))
+                    {
+                        if (const auto cached = m_Vertices.buffer(array, base, bytes, m_Renderer.frameIndex()))
+                        {
+                            call.VertexBuffers[binding] = *cached;
+                        }
+                    }
                     for (; group < end; group++)
                     {
                         enabled[group].Base = base;

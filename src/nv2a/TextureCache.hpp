@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nv2a/MemoryWatch.hpp"
 #include "nv2a/TextureFormat.hpp"
 #include "render/Renderer.hpp"
 #include "shader/nv2a/FragmentShaderTranslator.hpp"
@@ -7,6 +8,7 @@
 #include <bjit/Memory.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -37,11 +39,12 @@ namespace blackout::nv2a
 
     // The renderer's copies of the title's textures, made when a draw first samples one
     // and made again when the title memory under it changes, which is checked at most once
-    // a frame. Textures no draw has used for a while are destroyed.
+    // a frame: by its contents, where the watch saw it change or cannot tell.
+    // Textures no draw has used for a while are destroyed.
     class TextureCache
     {
     public:
-        explicit TextureCache(render::Renderer& renderer);
+        TextureCache(render::Renderer& renderer, MemoryWatch& watch);
         ~TextureCache();
         TextureCache(const TextureCache&) = delete;
         TextureCache& operator=(const TextureCache&) = delete;
@@ -62,6 +65,10 @@ namespace blackout::nv2a
         struct Entry
         {
             CachedTexture Result;
+            // The texels' and palette's memory as last compared, and a hash of the contents,
+            // which decides where the watch saw changes that may have left them alone.
+            MemoryWatch::RangeState Texels;
+            MemoryWatch::RangeState Palette;
             std::uint64_t ContentHash = 0;
             std::uint64_t CheckedFrame = ~std::uint64_t{ 0 };
             std::uint64_t UsedFrame = 0;
@@ -84,9 +91,13 @@ namespace blackout::nv2a
 
         static std::optional<Shape> shapeOf(const TextureStageState& stage);
         std::uint64_t hashContents(const TextureStageState& stage, const Shape& shape) const;
+        // Whether the watch saw the texels or palette change since last asked; always
+        // without tracking.
+        bool changed(const TextureStageState& stage, const Shape& shape, Entry& entry);
         void upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture);
 
         render::Renderer& m_Renderer;
+        MemoryWatch& m_Watch;
         std::unordered_map<TextureStageState, Entry, StageHash> m_Entries;
         std::vector<std::uint32_t> m_Decoded;
         std::vector<std::uint32_t> m_Palette;

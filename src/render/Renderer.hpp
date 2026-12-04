@@ -43,6 +43,13 @@ namespace blackout::render
         // each rows × rowPitch bytes. Uploads may happen inside a pass.
         virtual void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) = 0;
         virtual void destroyTexture(TextureHandle texture) = 0;
+        // Buffers of vertex data live until destroyed, as textures do. An update replaces
+        // bytes from offset: draws recorded before it read the bytes it replaced, and draws
+        // after it the new ones. Updates may happen inside a pass. A renderer without
+        // buffers makes none, and draws give their vertices instead.
+        virtual BufferHandle createBuffer(std::size_t size) = 0;
+        virtual void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes) = 0;
+        virtual void destroyBuffer(BufferHandle buffer) = 0;
 
         void addObserver(PassObserver& observer);
         void removeObserver(PassObserver& observer);

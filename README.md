@@ -9,6 +9,7 @@ Blackout is built for Windows and Linux and renders with Vulkan. It replaces the
 Blackout is incomplete. On Linux, BLACK plays its videos and menus at full speed and renders its gameplay, with its render targets and post-processing, sound and controllers. Known gaps:
 
 - Z24S8 depth the title reads as A8R8G8B8 colors, or colors it reuses as depth, are converted on the GPU without the stencil, which reads as zero; 16-bit depth is not shared with color.
+- Vertex arrays and textures are copied to the GPU again only when bJIT reports writes to their pages, and vertex arrays that stay unchanged are kept in GPU buffers. Where the host cannot track writes, textures are hashed each time they are bound and vertices are streamed every draw. On Windows, write tracking protects title memory read-only; the kernel's file reads into it are retried after touching the pages, which is tested only under Wine so far.
 - Pipelines no earlier run used are built in the background while their draws use general shaders, which interpret the NV2A state at run time, linked from graphics pipeline libraries. On drivers without fast-linking graphics pipeline libraries, those draws wait for their pipelines instead. Pipelines of earlier runs are built before their draws.
 - There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
 - Windows builds compile, and bKRNL's Windows file backend passes its tests under Wine, but the game itself has not been run on Windows yet.
@@ -35,6 +36,7 @@ Use your own copy of the game. Without a path, it runs the `default.xbe` beside 
 For testing and profiling:
 - `BLACKOUT_SKIP_FILMS=1` skips the front end's films, all but the menus' backgrounds. It works the way pressing a button does, so a run reaches gameplay in under a minute.
 - `BLACKOUT_FALLBACK_SHADERS=always` draws everything with the general shaders, to check them against the specialized ones; `0` turns them off.
+- `BLACKOUT_WRITE_TRACKING=0` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `BLACKOUT_PERF_MAP=1` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
 
 ## License

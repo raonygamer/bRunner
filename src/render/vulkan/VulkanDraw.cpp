@@ -236,6 +236,16 @@ namespace blackout::render
         std::array<VkDeviceSize, binding::MaxVertexAttributes> vertexOffsets{};
         for (std::uint32_t i = 0; i < description.BindingCount; i++)
         {
+            if (const VertexBufferRange& range = call.VertexBuffers[i]; range.Buffer)
+            {
+                if (const auto it = m_Buffers.find(range.Buffer.Value); it != m_Buffers.end() && range.Offset < it->second.Size)
+                {
+                    it->second.ReadFrame = frameIndex();
+                    vertexBuffers[i] = it->second.Handle;
+                    vertexOffsets[i] = range.Offset;
+                    continue;
+                }
+            }
             const std::span<const std::byte> vertices = call.Vertices[i];
             // A binding without data reads zeros.
             const VkDeviceSize size = vertices.empty() ? 16 : vertices.size();

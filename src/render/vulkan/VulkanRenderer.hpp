@@ -60,6 +60,9 @@ namespace blackout::render
         TextureHandle createTexture(const TextureDescription& description) override;
         void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
         void destroyTexture(TextureHandle texture) override;
+        BufferHandle createBuffer(std::size_t size) override;
+        void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes) override;
+        void destroyBuffer(BufferHandle buffer) override;
 
     protected:
         void onFrameBegin(const FrameInfo& frame) override;
@@ -94,6 +97,15 @@ namespace blackout::render
             // The last frame a draw sampled it in. Updates after that, in the same frame,
             // are recorded in order with the draws rather than ahead of them.
             std::uint64_t SampledFrame = ~std::uint64_t{ 0 };
+        };
+
+        struct Buffer
+        {
+            VkBuffer Handle = VK_NULL_HANDLE;
+            VkDeviceMemory Memory = VK_NULL_HANDLE;
+            VkDeviceSize Size = 0;
+            // The last frame a draw read it in, as for textures.
+            std::uint64_t ReadFrame = ~std::uint64_t{ 0 };
         };
 
         // A persistently mapped buffer draws stream data through.
@@ -201,6 +213,7 @@ namespace blackout::render
         void recordPresentation(Target* source, const SwapchainImage& image);
         void destroyTargetResources(Target& target);
         void destroyTextureResources(Texture& texture);
+        void destroyBufferResources(Buffer& buffer);
         void defer(std::function<void()> destroy);
         void releaseFinished();
         void transition(Target& target, VkImageLayout layout);
@@ -217,9 +230,9 @@ namespace blackout::render
         VkDeviceMemory allocate(const VkMemoryRequirements& requirements, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags fallback);
         VkSampler sampler(const SamplerDescription& description);
         VkDescriptorSet descriptorSet(const DescriptorKey& key);
-        // Where the frame's uploads to a texture are recorded: ahead of the frame, or in
-        // order with its draws where one already sampled the texture.
-        VkCommandBuffer uploadCommands(const Texture& texture);
+        // Where the frame's uploads to a resource are recorded: ahead of the frame, or in
+        // order with its draws where one already read the resource, in frame used.
+        VkCommandBuffer uploadCommands(std::uint64_t used);
         VkFormat vulkanFormat(Format format) const;
         std::uint32_t memoryType(std::uint32_t allowed, VkMemoryPropertyFlags wanted) const;
         void fail(const char* operation, VkResult result);
@@ -242,6 +255,7 @@ namespace blackout::render
         std::vector<Deferred> m_Deferred;
         std::unordered_map<std::uint32_t, VkShaderModule> m_Shaders;
         std::unordered_map<std::uint32_t, Texture> m_Textures;
+        std::unordered_map<std::uint32_t, Buffer> m_Buffers;
         std::uint32_t m_NextHandle = 1;
         // Empty textures of each type, for slots a draw leaves empty.
         std::array<TextureHandle, 3> m_EmptyTextures{};

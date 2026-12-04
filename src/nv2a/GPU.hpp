@@ -1,11 +1,13 @@
 #pragma once
 
 #include "nv2a/Kelvin.hpp"
+#include "nv2a/MemoryWatch.hpp"
 #include "nv2a/MethodDecoder.hpp"
 #include "nv2a/PrimitiveAssembly.hpp"
 #include "nv2a/ShaderCache.hpp"
 #include "nv2a/Surface.hpp"
 #include "nv2a/TextureCache.hpp"
+#include "nv2a/VertexCache.hpp"
 #include "render/Renderer.hpp"
 #include "shader/nv2a/ShaderInterface.hpp"
 
@@ -58,6 +60,14 @@ namespace blackout::nv2a
         const Kelvin& kelvin() const noexcept
         {
             return m_Kelvin;
+        }
+
+        // Starts tracking the title's writes to the memory the layer copies, once the kernel
+        // has reserved it, so that copies are made again only when it changes. Without, the
+        // layer checks textures by their contents and streams vertices.
+        void watchWrites(bjit::Recompiler& recompiler)
+        {
+            m_Watch.attach(recompiler);
         }
 
         // Applies methods the title's Direct3D library wrote. Returns the words used; see
@@ -170,7 +180,9 @@ namespace blackout::nv2a
         render::Renderer& m_Renderer;
         Kelvin m_Kelvin;
         ShaderCache m_Shaders;
+        MemoryWatch m_Watch;
         TextureCache m_Textures;
+        VertexCache m_Vertices;
         ColorSurface m_Color;
         ZetaSurface m_Zeta;
         bjit::Address m_BackBuffer = 0;

@@ -46,7 +46,8 @@ namespace blackout::nv2a
     GPU::GPU(render::Renderer& renderer, const std::filesystem::path& cacheDirectory) :
         m_Renderer(renderer),
         m_Shaders(renderer, cacheDirectory.empty() ? std::filesystem::path() : cacheDirectory / "nv2a-shader-keys.bin"),
-        m_Textures(renderer)
+        m_Textures(renderer, m_Watch),
+        m_Vertices(renderer, m_Watch)
     {
     }
 
@@ -519,5 +520,6 @@ namespace blackout::nv2a
         }
         m_Renderer.present(shown, size);
         m_Textures.sweep(m_Renderer.frameIndex());
+        m_Vertices.sweep(m_Renderer.frameIndex());
     }
 }

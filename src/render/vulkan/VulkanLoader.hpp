@@ -105,7 +105,8 @@
     X(vkCmdSetStencilReference)             \
     X(vkCmdSetDepthBias)                    \
     X(vkCmdSetBlendConstants)               \
-    X(vkCmdCopyBufferToImage)
+    X(vkCmdCopyBufferToImage)               \
+    X(vkCmdCopyBuffer)
 
 // Device functions of extensions the renderer requires, which Vulkan 1.2 and 1.3 made
 // core: a member under the core name, loaded under the extension's.

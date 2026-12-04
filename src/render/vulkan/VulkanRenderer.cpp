@@ -199,6 +199,10 @@ namespace blackout::render
             {
                 destroyTextureResources(texture);
             }
+            for (auto& [handle, buffer] : m_Buffers)
+            {
+                destroyBufferResources(buffer);
+            }
             for (Deferred& deferred : m_Deferred)
             {
                 deferred.Destroy();

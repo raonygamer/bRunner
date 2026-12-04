@@ -55,6 +55,27 @@ namespace blackout::render
         friend bool operator==(const TextureHandle&, const TextureHandle&) = default;
     };
 
+    // A buffer of vertex data the backend owns, in the memory the GPU reads fastest. Zero
+    // is no buffer.
+    struct BufferHandle
+    {
+        std::uint32_t Value = 0;
+
+        explicit operator bool() const noexcept
+        {
+            return Value != 0;
+        }
+
+        friend bool operator==(const BufferHandle&, const BufferHandle&) = default;
+    };
+
+    // A binding's vertices in a buffer: the buffer, and where its first vertex starts.
+    struct VertexBufferRange
+    {
+        BufferHandle Buffer;
+        std::uint64_t Offset = 0;
+    };
+
     enum class TextureType : std::uint8_t
     {
         Texture2D,
@@ -322,8 +343,10 @@ namespace blackout::render
     {
         PipelineDescription Pipeline;
         DrawState State;
-        // Each binding's vertices; the backend copies them while recording.
+        // Each binding's vertices; the backend copies them while recording. A binding with a
+        // buffer in VertexBuffers reads that instead.
         std::array<std::span<const std::byte>, binding::MaxVertexAttributes> Vertices{};
+        std::array<VertexBufferRange, binding::MaxVertexAttributes> VertexBuffers{};
         // Indices into the vertices, 16 or 32 bits each; empty for a draw of Count vertices
         // in order.
         std::span<const std::byte> Indices;

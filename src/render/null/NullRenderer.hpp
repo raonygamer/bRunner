@@ -45,6 +45,19 @@ namespace blackout::render
         {
         }
 
+        BufferHandle createBuffer(std::size_t) override
+        {
+            return {};
+        }
+
+        void updateBuffer(BufferHandle, std::size_t, std::span<const std::byte>) override
+        {
+        }
+
+        void destroyBuffer(BufferHandle) override
+        {
+        }
+
     protected:
         void onFrameBegin(const FrameInfo&) override
         {
