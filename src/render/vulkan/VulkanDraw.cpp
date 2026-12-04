@@ -5,108 +5,11 @@
 #include <algorithm>
 #include <cstring>
 
-// The Vulkan backend's draws: pipelines, descriptor sets and the commands of a draw.
+// The Vulkan backend's draws: descriptor sets and the commands of a draw.
 namespace blackout::render
 {
     namespace
     {
-        VkFormat vertexFormat(VertexFormat format)
-        {
-            const std::uint32_t count = std::clamp<std::uint32_t>(format.Count, 1, 4) - 1;
-            switch (format.Type)
-            {
-            case VertexComponent::Float32:
-                return std::array{ VK_FORMAT_R32_SFLOAT, VK_FORMAT_R32G32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32B32A32_SFLOAT }[count];
-            case VertexComponent::UNorm8:
-                return std::array{ VK_FORMAT_R8_UNORM, VK_FORMAT_R8G8_UNORM, VK_FORMAT_R8G8B8_UNORM, VK_FORMAT_R8G8B8A8_UNORM }[count];
-            case VertexComponent::UNorm8BGRA:
-                return VK_FORMAT_B8G8R8A8_UNORM;
-            case VertexComponent::SNorm16:
-                return std::array{ VK_FORMAT_R16_SNORM, VK_FORMAT_R16G16_SNORM, VK_FORMAT_R16G16B16_SNORM, VK_FORMAT_R16G16B16A16_SNORM }[count];
-            case VertexComponent::SInt16:
-                return std::array{ VK_FORMAT_R16_SSCALED, VK_FORMAT_R16G16_SSCALED, VK_FORMAT_R16G16B16_SSCALED, VK_FORMAT_R16G16B16A16_SSCALED }[count];
-            case VertexComponent::UInt32:
-                return std::array{ VK_FORMAT_R32_UINT, VK_FORMAT_R32G32_UINT, VK_FORMAT_R32G32B32_UINT, VK_FORMAT_R32G32B32A32_UINT }[count];
-            }
-            return VK_FORMAT_UNDEFINED;
-        }
-
-        VkPrimitiveTopology vulkanTopology(Topology topology)
-        {
-            switch (topology)
-            {
-            case Topology::Points:
-                return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-            case Topology::Lines:
-                return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
-            case Topology::LineStrip:
-                return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
-            case Topology::Triangles:
-                return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-            case Topology::TriangleStrip:
-                return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-            case Topology::TriangleFan:
-                return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
-            }
-            return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        }
-
-        VkBlendFactor vulkanBlendFactor(BlendFactor factor)
-        {
-            switch (factor)
-            {
-            case BlendFactor::Zero:
-                return VK_BLEND_FACTOR_ZERO;
-            case BlendFactor::One:
-                return VK_BLEND_FACTOR_ONE;
-            case BlendFactor::SourceColor:
-                return VK_BLEND_FACTOR_SRC_COLOR;
-            case BlendFactor::InverseSourceColor:
-                return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-            case BlendFactor::SourceAlpha:
-                return VK_BLEND_FACTOR_SRC_ALPHA;
-            case BlendFactor::InverseSourceAlpha:
-                return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-            case BlendFactor::DestinationAlpha:
-                return VK_BLEND_FACTOR_DST_ALPHA;
-            case BlendFactor::InverseDestinationAlpha:
-                return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
-            case BlendFactor::DestinationColor:
-                return VK_BLEND_FACTOR_DST_COLOR;
-            case BlendFactor::InverseDestinationColor:
-                return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
-            case BlendFactor::SourceAlphaSaturate:
-                return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
-            case BlendFactor::ConstantColor:
-                return VK_BLEND_FACTOR_CONSTANT_COLOR;
-            case BlendFactor::InverseConstantColor:
-                return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
-            case BlendFactor::ConstantAlpha:
-                return VK_BLEND_FACTOR_CONSTANT_ALPHA;
-            case BlendFactor::InverseConstantAlpha:
-                return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA;
-            }
-            return VK_BLEND_FACTOR_ONE;
-        }
-
-        VkBlendOp vulkanBlendOperation(BlendOperation operation)
-        {
-            switch (operation)
-            {
-            case BlendOperation::Add:
-                return VK_BLEND_OP_ADD;
-            case BlendOperation::Subtract:
-                return VK_BLEND_OP_SUBTRACT;
-            case BlendOperation::ReverseSubtract:
-                return VK_BLEND_OP_REVERSE_SUBTRACT;
-            case BlendOperation::Minimum:
-                return VK_BLEND_OP_MIN;
-            case BlendOperation::Maximum:
-                return VK_BLEND_OP_MAX;
-            }
-            return VK_BLEND_OP_ADD;
-        }
-
         VkCompareOp vulkanCompare(CompareOperation operation)
         {
             // The enumerations share their order.
@@ -154,135 +57,6 @@ namespace blackout::render
         }
 
         static_assert(VK_COMPARE_OP_NEVER == static_cast<int>(CompareOperation::Never) && VK_COMPARE_OP_ALWAYS == static_cast<int>(CompareOperation::Always) && VK_COMPARE_OP_GREATER_OR_EQUAL == static_cast<int>(CompareOperation::GreaterEqual));
-    }
-
-    VkPipeline VulkanRenderer::pipeline(const PipelineDescription& description)
-    {
-        if (const auto it = m_Pipelines.find(description); it != m_Pipelines.end())
-        {
-            return it->second;
-        }
-        const auto vertex = m_Shaders.find(description.VertexShader.Value);
-        const auto fragment = m_Shaders.find(description.FragmentShader.Value);
-        if (vertex == m_Shaders.end() || fragment == m_Shaders.end())
-        {
-            return VK_NULL_HANDLE;
-        }
-        const std::array<VkPipelineShaderStageCreateInfo, 2> stages{ {
-            { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = vertex->second, .pName = "main" },
-            { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = fragment->second, .pName = "main" },
-        } };
-        std::array<VkVertexInputBindingDescription, binding::MaxVertexAttributes> bindings{};
-        std::array<VkVertexInputAttributeDescription, binding::MaxVertexAttributes> attributes{};
-        for (std::uint32_t i = 0; i < description.BindingCount; i++)
-        {
-            bindings[i] = { i, description.Bindings[i].Stride, VK_VERTEX_INPUT_RATE_VERTEX };
-        }
-        for (std::uint32_t i = 0; i < description.AttributeCount; i++)
-        {
-            const VertexAttribute& attribute = description.Attributes[i];
-            attributes[i] = { attribute.Location, attribute.Binding, vertexFormat(attribute.Format), attribute.Offset };
-        }
-        const VkPipelineVertexInputStateCreateInfo vertexInput{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-            .vertexBindingDescriptionCount = description.BindingCount,
-            .pVertexBindingDescriptions = bindings.data(),
-            .vertexAttributeDescriptionCount = description.AttributeCount,
-            .pVertexAttributeDescriptions = attributes.data(),
-        };
-        const VkPipelineInputAssemblyStateCreateInfo inputAssembly{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
-            .topology = vulkanTopology(description.PrimitiveTopology),
-        };
-        const VkPipelineViewportStateCreateInfo viewport{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
-            .viewportCount = 1,
-            .scissorCount = 1,
-        };
-        const VkPipelineRasterizationStateCreateInfo rasterization{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-            // The console clamps depth rather than clipping it at the near and far planes.
-            .depthClampEnable = m_Capabilities.DepthClamp ? VK_TRUE : VK_FALSE,
-            .polygonMode = VK_POLYGON_MODE_FILL,
-            .lineWidth = 1.0f,
-        };
-        const VkPipelineMultisampleStateCreateInfo multisample{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-            .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
-        };
-        const VkPipelineDepthStencilStateCreateInfo depthStencil{ .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-        const BlendState& blend = description.Blend;
-        const VkPipelineColorBlendAttachmentState attachment{
-            .blendEnable = blend.Enable ? VK_TRUE : VK_FALSE,
-            .srcColorBlendFactor = vulkanBlendFactor(blend.SourceColor),
-            .dstColorBlendFactor = vulkanBlendFactor(blend.DestinationColor),
-            .colorBlendOp = vulkanBlendOperation(blend.ColorOperation),
-            .srcAlphaBlendFactor = vulkanBlendFactor(blend.SourceAlpha),
-            .dstAlphaBlendFactor = vulkanBlendFactor(blend.DestinationAlpha),
-            .alphaBlendOp = vulkanBlendOperation(blend.AlphaOperation),
-            .colorWriteMask = blend.WriteMask,
-        };
-        const bool color = description.ColorFormat != Format::Unknown;
-        const VkPipelineColorBlendStateCreateInfo colorBlend{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-            .attachmentCount = color ? 1u : 0u,
-            .pAttachments = &attachment,
-        };
-        constexpr std::array dynamicStates{
-            VK_DYNAMIC_STATE_VIEWPORT,
-            VK_DYNAMIC_STATE_SCISSOR,
-            VK_DYNAMIC_STATE_BLEND_CONSTANTS,
-            VK_DYNAMIC_STATE_DEPTH_BIAS,
-            VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK,
-            VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
-            VK_DYNAMIC_STATE_STENCIL_REFERENCE,
-            VK_DYNAMIC_STATE_CULL_MODE,
-            VK_DYNAMIC_STATE_FRONT_FACE,
-            VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
-            VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
-            VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
-            VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
-            VK_DYNAMIC_STATE_STENCIL_OP,
-            VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
-        };
-        const VkPipelineDynamicStateCreateInfo dynamic{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-            .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()),
-            .pDynamicStates = dynamicStates.data(),
-        };
-        const VkFormat colorFormat = vulkanFormat(description.ColorFormat);
-        const VkFormat depthFormat = vulkanFormat(description.DepthFormat);
-        const VkPipelineRenderingCreateInfo rendering{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-            .colorAttachmentCount = color ? 1u : 0u,
-            .pColorAttachmentFormats = &colorFormat,
-            .depthAttachmentFormat = depthFormat,
-            .stencilAttachmentFormat = description.DepthFormat == Format::Depth24Stencil8 ? depthFormat : VK_FORMAT_UNDEFINED,
-        };
-        const VkGraphicsPipelineCreateInfo info{
-            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-            .pNext = &rendering,
-            .stageCount = static_cast<std::uint32_t>(stages.size()),
-            .pStages = stages.data(),
-            .pVertexInputState = &vertexInput,
-            .pInputAssemblyState = &inputAssembly,
-            .pViewportState = &viewport,
-            .pRasterizationState = &rasterization,
-            .pMultisampleState = &multisample,
-            .pDepthStencilState = &depthStencil,
-            .pColorBlendState = &colorBlend,
-            .pDynamicState = &dynamic,
-            .layout = m_PipelineLayout,
-        };
-        VkPipeline pipeline = VK_NULL_HANDLE;
-        if (const VkResult result = m_Vulkan->vkCreateGraphicsPipelines(m_Device, m_PipelineCache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
-        {
-            // Kept as a failure, so that draws needing it are skipped without retrying.
-            logLine("vulkan: vkCreateGraphicsPipelines failed with {}", static_cast<int>(result));
-            pipeline = VK_NULL_HANDLE;
-        }
-        m_Pipelines.emplace(description, pipeline);
-        return pipeline;
     }
 
     VkDescriptorSet VulkanRenderer::descriptorSet(const DescriptorKey& key)
@@ -443,7 +217,7 @@ namespace blackout::render
             resumeRendering();
         }
 
-        const VkPipeline drawPipeline = pipeline(call.Pipeline);
+        const VkPipeline drawPipeline = m_Pipelines->pipeline(call.Pipeline);
         if (!drawPipeline)
         {
             return;

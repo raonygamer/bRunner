@@ -159,7 +159,15 @@ namespace blackout::render
             failure = "creating the pipeline layout failed";
             return false;
         }
-        loadPipelineCache();
+        m_Pipelines = std::make_unique<VulkanPipelines>(vk, VulkanPipelines::Settings{
+                                                                .Device = m_Device,
+                                                                .Layout = m_PipelineLayout,
+                                                                .ColorFormat = vulkanFormat(Format::BGRA8),
+                                                                .Depth16Format = vulkanFormat(Format::Depth16),
+                                                                .Depth24Stencil8Format = vulkanFormat(Format::Depth24Stencil8),
+                                                                .DepthClamp = m_Capabilities.DepthClamp,
+                                                                .Directory = platform::cacheDirectory(),
+                                                            });
 
         // One transparent black texel of each type.
         const std::array<std::byte, 4> black{};
@@ -178,60 +186,6 @@ namespace blackout::render
             m_EmptyTextures[static_cast<std::size_t>(type)] = texture;
         }
         return true;
-    }
-
-    void VulkanRenderer::loadPipelineCache()
-    {
-        const std::filesystem::path directory = platform::cacheDirectory();
-        std::vector<char> data;
-        if (!directory.empty())
-        {
-            m_PipelineCachePath = directory / "vulkan-pipelines.bin";
-            std::ifstream file(m_PipelineCachePath, std::ios::binary);
-            data.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-        }
-        // The driver checks that the data is its own, and starts empty where it is not.
-        const VkPipelineCacheCreateInfo info{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
-            .initialDataSize = data.size(),
-            .pInitialData = data.empty() ? nullptr : data.data(),
-        };
-        if (m_Vulkan->vkCreatePipelineCache(m_Device, &info, nullptr, &m_PipelineCache) != VK_SUCCESS)
-        {
-            const VkPipelineCacheCreateInfo empty{ .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
-            m_Vulkan->vkCreatePipelineCache(m_Device, &empty, nullptr, &m_PipelineCache);
-        }
-    }
-
-    void VulkanRenderer::savePipelineCache()
-    {
-        if (!m_PipelineCache || m_PipelineCachePath.empty())
-        {
-            return;
-        }
-        std::size_t size = 0;
-        if (m_Vulkan->vkGetPipelineCacheData(m_Device, m_PipelineCache, &size, nullptr) != VK_SUCCESS || size == 0)
-        {
-            return;
-        }
-        std::vector<char> data(size);
-        if (m_Vulkan->vkGetPipelineCacheData(m_Device, m_PipelineCache, &size, data.data()) != VK_SUCCESS)
-        {
-            return;
-        }
-        // Written beside and renamed over, so that a crash leaves the old cache whole.
-        std::filesystem::path partial = m_PipelineCachePath;
-        partial += ".partial";
-        {
-            std::ofstream file(partial, std::ios::binary | std::ios::trunc);
-            file.write(data.data(), static_cast<std::streamsize>(size));
-            if (!file)
-            {
-                return;
-            }
-        }
-        std::error_code error;
-        std::filesystem::rename(partial, m_PipelineCachePath, error);
     }
 
     VkDeviceMemory VulkanRenderer::allocate(const VkMemoryRequirements& requirements, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags fallback)
@@ -332,6 +286,7 @@ namespace blackout::render
         }
         const ShaderHandle handle{ m_NextHandle++ };
         m_Shaders.emplace(handle.Value, shader);
+        m_Pipelines->addShader(handle, shader, module);
         return handle;
     }
 
@@ -343,19 +298,7 @@ namespace blackout::render
             return;
         }
         // Pipelines made from it go with it.
-        std::vector<VkPipeline> pipelines;
-        std::erase_if(m_Pipelines, [&](const auto& entry)
-        {
-            if (entry.first.VertexShader != handle && entry.first.FragmentShader != handle)
-            {
-                return false;
-            }
-            if (entry.second)
-            {
-                pipelines.push_back(entry.second);
-            }
-            return true;
-        });
+        std::vector<VkPipeline> pipelines = m_Pipelines->removeShader(handle);
         if (std::ranges::find(pipelines, m_BoundPipeline) != pipelines.end())
         {
             m_BoundPipeline = VK_NULL_HANDLE;

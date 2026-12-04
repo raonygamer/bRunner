@@ -129,7 +129,7 @@ int main(int argc, char** argv)
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = blackout::platform::Window::create("Blackout", { 1280, 960 });
         const auto renderer = blackout::render::createRenderer(window.get());
-        blackout::nv2a::GPU gpu(*renderer);
+        blackout::nv2a::GPU gpu(*renderer, blackout::platform::cacheDirectory());
         // The output opens first: the console's audio setting reports its speakers.
         blackout::apu::Mixer mixer;
         const auto audio = blackout::platform::AudioOutput::open(mixer);

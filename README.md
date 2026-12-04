@@ -9,7 +9,7 @@ Blackout is built for Windows and Linux and renders with Vulkan. It replaces the
 Blackout is incomplete. On Linux, BLACK plays its videos and menus at full speed and renders its gameplay, with its render targets and post-processing, sound and controllers. Known gaps:
 
 - Depth buffers the title reads back as textures, or reuses as color, are not shared between the two uses yet.
-- Shaders compile when first drawn, without a fallback, and only the Vulkan pipeline cache is kept on disk.
+- Shaders and pipelines no earlier run used compile when first drawn, without a fallback shader; those of earlier runs are made before their draws.
 - There is no OpenGL backend yet, so a system without Vulkan 1.3 runs the game without rendering.
 - Windows builds compile, but bKRNL's Windows file backend is not implemented, so the game does not start there yet.
 

@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -43,7 +44,8 @@ namespace blackout::nv2a
     public:
         static constexpr std::uint32_t GammaEntries = 256;
 
-        explicit GPU(render::Renderer& renderer);
+        // cacheDirectory keeps what the layer caches between runs; empty for nothing.
+        explicit GPU(render::Renderer& renderer, const std::filesystem::path& cacheDirectory = {});
         ~GPU();
         GPU(const GPU&) = delete;
         GPU& operator=(const GPU&) = delete;

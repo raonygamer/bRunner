@@ -73,6 +73,7 @@ add_library(BlackoutCore STATIC
     src/render/vulkan/VulkanLoader.cpp
     src/render/vulkan/VulkanDraw.cpp
     src/render/vulkan/VulkanRenderer.cpp
+    src/render/vulkan/VulkanPipelines.cpp
     src/render/vulkan/VulkanResources.cpp
     src/shader/nv2a/DisplayShaders.cpp
     src/shader/nv2a/FragmentShaderTranslator.cpp
@@ -91,7 +92,7 @@ target_link_libraries(BlackoutCore PUBLIC bJIT::bJIT bKRNL::bKRNL SDL3::SDL3-sta
 
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.
-    set_source_files_properties(src/render/vulkan/VulkanDraw.cpp src/render/vulkan/VulkanRenderer.cpp src/render/vulkan/VulkanResources.cpp PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
+    set_source_files_properties(src/render/vulkan/VulkanDraw.cpp src/render/vulkan/VulkanPipelines.cpp src/render/vulkan/VulkanRenderer.cpp src/render/vulkan/VulkanResources.cpp PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
 endif()
 
 add_executable(Blackout src/Main.cpp)

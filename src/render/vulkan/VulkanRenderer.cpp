@@ -134,7 +134,8 @@ namespace blackout::render
         if (m_Device)
         {
             vk.vkDeviceWaitIdle(m_Device);
-            savePipelineCache();
+            // Its workers stop, and its pipelines go, before the shaders they use.
+            m_Pipelines.reset();
             destroySwapchain();
             for (auto& [handle, target] : m_Targets)
             {
@@ -148,10 +149,6 @@ namespace blackout::render
             {
                 deferred.Destroy();
             }
-            for (auto& [description, pipeline] : m_Pipelines)
-            {
-                vk.vkDestroyPipeline(m_Device, pipeline, nullptr);
-            }
             for (auto& [handle, module] : m_Shaders)
             {
                 vk.vkDestroyShaderModule(m_Device, module, nullptr);
@@ -159,10 +156,6 @@ namespace blackout::render
             for (auto& [description, sampler] : m_Samplers)
             {
                 vk.vkDestroySampler(m_Device, sampler, nullptr);
-            }
-            if (m_PipelineCache)
-            {
-                vk.vkDestroyPipelineCache(m_Device, m_PipelineCache, nullptr);
             }
             if (m_PipelineLayout)
             {

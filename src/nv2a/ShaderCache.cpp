@@ -2,11 +2,152 @@
 
 #include "Log.hpp"
 
+#include <array>
+#include <cstring>
+#include <iterator>
+#include <span>
+#include <type_traits>
+
 namespace blackout::nv2a
 {
-    ShaderCache::ShaderCache(render::Renderer& renderer) :
-        m_Renderer(renderer)
+    namespace
     {
+        using shader::nv2a::FragmentShaderKey;
+        using shader::nv2a::VertexInstruction;
+        using shader::nv2a::VertexShaderKey;
+
+        // The file starts with these, so that keys of another layout are not read; a change
+        // to a key's fields that keeps its size must change the version.
+        constexpr std::uint32_t s_Magic = 0x4B534E42; // BNSK
+        constexpr std::uint32_t s_Version = 1;
+        using Header = std::array<std::uint32_t, 4>;
+        constexpr Header s_Header{ s_Magic, s_Version, sizeof(VertexShaderKey), sizeof(FragmentShaderKey) };
+
+        // Each key is its kind, its size and its fields.
+        enum class Kind : std::uint8_t
+        {
+            Vertex,
+            Fragment
+        };
+
+        static_assert(std::is_trivially_copyable_v<FragmentShaderKey>);
+        static_assert(std::is_trivially_copyable_v<VertexInstruction>);
+
+        class Writer
+        {
+        public:
+            template <typename Value>
+            void put(const Value& value)
+            {
+                static_assert(std::is_trivially_copyable_v<Value>);
+                const auto* bytes = reinterpret_cast<const char*>(&value);
+                m_Bytes.insert(m_Bytes.end(), bytes, bytes + sizeof(Value));
+            }
+
+            void put(std::span<const VertexInstruction> instructions)
+            {
+                put(static_cast<std::uint32_t>(instructions.size()));
+                const auto* bytes = reinterpret_cast<const char*>(instructions.data());
+                m_Bytes.insert(m_Bytes.end(), bytes, bytes + instructions.size_bytes());
+            }
+
+            // The entry: kind, size, then what was put.
+            std::vector<char> entry(Kind kind) const
+            {
+                Writer framed;
+                framed.put(kind);
+                framed.put(static_cast<std::uint32_t>(m_Bytes.size()));
+                framed.m_Bytes.insert(framed.m_Bytes.end(), m_Bytes.begin(), m_Bytes.end());
+                return framed.m_Bytes;
+            }
+
+        private:
+            std::vector<char> m_Bytes;
+        };
+
+        class Reader
+        {
+        public:
+            explicit Reader(std::span<const char> bytes) :
+                m_Bytes(bytes)
+            {
+            }
+
+            template <typename Value>
+            bool get(Value& value)
+            {
+                static_assert(std::is_trivially_copyable_v<Value>);
+                if (m_Bytes.size() < sizeof(Value))
+                {
+                    return false;
+                }
+                std::memcpy(&value, m_Bytes.data(), sizeof(Value));
+                m_Bytes = m_Bytes.subspan(sizeof(Value));
+                return true;
+            }
+
+            bool get(std::vector<VertexInstruction>& instructions)
+            {
+                std::uint32_t count = 0;
+                if (!get(count) || m_Bytes.size() / sizeof(VertexInstruction) < count)
+                {
+                    return false;
+                }
+                instructions.resize(count);
+                std::memcpy(instructions.data(), m_Bytes.data(), count * sizeof(VertexInstruction));
+                m_Bytes = m_Bytes.subspan(count * sizeof(VertexInstruction));
+                return true;
+            }
+
+            bool done() const noexcept
+            {
+                return m_Bytes.empty();
+            }
+
+        private:
+            std::span<const char> m_Bytes;
+        };
+
+        std::vector<char> entryOf(const VertexShaderKey& key)
+        {
+            Writer writer;
+            writer.put(key.Program);
+            writer.put(key.FlatShading);
+            writer.put(key.Fog);
+            writer.put(key.FogFrom);
+            writer.put(key.TextureMatrices);
+            writer.put(key.ArrayInputs);
+            writer.put(key.Decode);
+            writer.put(std::span<const VertexInstruction>(key.Instructions));
+            return writer.entry(Kind::Vertex);
+        }
+
+        bool read(Reader& reader, VertexShaderKey& key)
+        {
+            return reader.get(key.Program) && reader.get(key.FlatShading) && reader.get(key.Fog) && reader.get(key.FogFrom) && reader.get(key.TextureMatrices) && reader.get(key.ArrayInputs) && reader.get(key.Decode) && reader.get(key.Instructions) && reader.done();
+        }
+
+        std::vector<char> entryOf(const FragmentShaderKey& key)
+        {
+            Writer writer;
+            writer.put(key);
+            return writer.entry(Kind::Fragment);
+        }
+
+        bool read(Reader& reader, FragmentShaderKey& key)
+        {
+            return reader.get(key) && reader.done();
+        }
+    }
+
+    ShaderCache::ShaderCache(render::Renderer& renderer, std::filesystem::path file) :
+        m_Renderer(renderer),
+        m_File(std::move(file))
+    {
+        if (!m_File.empty())
+        {
+            load();
+        }
     }
 
     ShaderCache::~ShaderCache()
@@ -21,12 +162,30 @@ namespace blackout::nv2a
         }
     }
 
-    render::ShaderHandle ShaderCache::vertexShader(const shader::nv2a::VertexShaderKey& key)
+    render::ShaderHandle ShaderCache::vertexShader(const VertexShaderKey& key)
     {
         if (const auto it = m_Vertex.find(key); it != m_Vertex.end())
         {
             return it->second;
         }
+        const render::ShaderHandle shader = makeVertexShader(key);
+        append(entryOf(key));
+        return shader;
+    }
+
+    render::ShaderHandle ShaderCache::fragmentShader(const FragmentShaderKey& key)
+    {
+        if (const auto it = m_Fragment.find(key); it != m_Fragment.end())
+        {
+            return it->second;
+        }
+        const render::ShaderHandle shader = makeFragmentShader(key);
+        append(entryOf(key));
+        return shader;
+    }
+
+    render::ShaderHandle ShaderCache::makeVertexShader(const VertexShaderKey& key)
+    {
         // Failures are kept too, so that they are not retried at every draw.
         const render::ShaderHandle shader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::translateVertexShader(key));
         if (!shader)
@@ -37,12 +196,8 @@ namespace blackout::nv2a
         return shader;
     }
 
-    render::ShaderHandle ShaderCache::fragmentShader(const shader::nv2a::FragmentShaderKey& key)
+    render::ShaderHandle ShaderCache::makeFragmentShader(const FragmentShaderKey& key)
     {
-        if (const auto it = m_Fragment.find(key); it != m_Fragment.end())
-        {
-            return it->second;
-        }
         const render::ShaderHandle shader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::translateFragmentShader(key));
         if (!shader)
         {
@@ -50,5 +205,90 @@ namespace blackout::nv2a
         }
         m_Fragment.emplace(key, shader);
         return shader;
+    }
+
+    void ShaderCache::load()
+    {
+        std::vector<char> data;
+        {
+            std::ifstream in(m_File, std::ios::binary);
+            data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
+        Header header{};
+        Reader reader(data);
+        // The entries read whole; a file of another layout, or one cut short, keeps what
+        // came before.
+        std::size_t valid = 0;
+        if (reader.get(header) && header == s_Header)
+        {
+            valid = sizeof(Header);
+            while (valid < data.size())
+            {
+                Reader entry{ std::span<const char>(data).subspan(valid) };
+                Kind kind{};
+                std::uint32_t size = 0;
+                if (!entry.get(kind) || !entry.get(size) || data.size() - valid - sizeof(kind) - sizeof(size) < size)
+                {
+                    break;
+                }
+                Reader fields{ std::span<const char>(data).subspan(valid + sizeof(kind) + sizeof(size), size) };
+                if (kind == Kind::Vertex)
+                {
+                    VertexShaderKey key;
+                    if (!read(fields, key))
+                    {
+                        break;
+                    }
+                    if (!m_Vertex.contains(key))
+                    {
+                        makeVertexShader(key);
+                    }
+                }
+                else if (kind == Kind::Fragment)
+                {
+                    FragmentShaderKey key;
+                    if (!read(fields, key))
+                    {
+                        break;
+                    }
+                    if (!m_Fragment.contains(key))
+                    {
+                        makeFragmentShader(key);
+                    }
+                }
+                else
+                {
+                    break;
+                }
+                valid += sizeof(kind) + sizeof(size) + size;
+            }
+        }
+        if (valid == data.size() && valid != 0)
+        {
+            m_Out.open(m_File, std::ios::binary | std::ios::app);
+        }
+        else
+        {
+            // Started again, with the keys read so far.
+            m_Out.open(m_File, std::ios::binary | std::ios::trunc);
+            m_Out.write(reinterpret_cast<const char*>(s_Header.data()), sizeof(s_Header));
+            m_Out.write(data.data() + std::min(valid, sizeof(Header)), static_cast<std::streamsize>(valid - std::min(valid, sizeof(Header))));
+            m_Out.flush();
+        }
+        if (!m_Vertex.empty() || !m_Fragment.empty())
+        {
+            logLine("nv2a: made {} vertex and {} fragment shaders of earlier runs", m_Vertex.size(), m_Fragment.size());
+        }
+    }
+
+    void ShaderCache::append(const std::vector<char>& entry)
+    {
+        if (!m_Out.is_open())
+        {
+            return;
+        }
+        // Written as made, so that a run that ends abruptly keeps its keys.
+        m_Out.write(entry.data(), static_cast<std::streamsize>(entry.size()));
+        m_Out.flush();
     }
 }

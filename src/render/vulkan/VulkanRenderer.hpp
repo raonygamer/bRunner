@@ -3,6 +3,7 @@
 #include "platform/Window.hpp"
 #include "render/Renderer.hpp"
 #include "render/vulkan/VulkanLoader.hpp"
+#include "render/vulkan/VulkanPipelines.hpp"
 
 #include <array>
 #include <cstddef>
@@ -26,8 +27,8 @@ namespace blackout::render
     // cannot present to it, renders offscreen.
     //
     // Draws stream their vertices, indices and uniforms through a buffer each frame slot
-    // owns. Pipelines are made when a draw first needs them and kept, with a pipeline
-    // cache saved to disk; everything else a draw sets is dynamic state.
+    // owns. Pipelines are VulkanPipelines', made ahead of draws where earlier runs used
+    // them; everything else a draw sets is dynamic state.
     class VulkanRenderer final : public Renderer
     {
     public:
@@ -127,14 +128,6 @@ namespace blackout::render
             std::size_t operator()(const DescriptorKey& key) const noexcept;
         };
 
-        struct PipelineHash
-        {
-            std::size_t operator()(const PipelineDescription& description) const noexcept
-            {
-                return hashOf(description);
-            }
-        };
-
         struct SamplerHash
         {
             std::size_t operator()(const SamplerDescription& description) const noexcept;
@@ -216,15 +209,12 @@ namespace blackout::render
         Target* copyOf(Target& target);
         StreamAllocation stream(VkDeviceSize size, VkDeviceSize alignment);
         VkDeviceMemory allocate(const VkMemoryRequirements& requirements, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags fallback);
-        VkPipeline pipeline(const PipelineDescription& description);
         VkSampler sampler(const SamplerDescription& description);
         VkDescriptorSet descriptorSet(const DescriptorKey& key);
         // Where the frame's uploads to a texture are recorded: ahead of the frame, or in
         // order with its draws where one already sampled the texture.
         VkCommandBuffer uploadCommands(const Texture& texture);
         VkFormat vulkanFormat(Format format) const;
-        void loadPipelineCache();
-        void savePipelineCache();
         std::uint32_t memoryType(std::uint32_t allowed, VkMemoryPropertyFlags wanted) const;
         void fail(const char* operation, VkResult result);
 
@@ -251,9 +241,7 @@ namespace blackout::render
         std::array<TextureHandle, 3> m_EmptyTextures{};
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
-        VkPipelineCache m_PipelineCache = VK_NULL_HANDLE;
-        std::filesystem::path m_PipelineCachePath;
-        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_Pipelines;
+        std::unique_ptr<VulkanPipelines> m_Pipelines;
         std::unordered_map<SamplerDescription, VkSampler, SamplerHash> m_Samplers;
         VkFormat m_DepthStencilFormat = VK_FORMAT_UNDEFINED;
         VkDeviceSize m_UniformAlignment = 256;

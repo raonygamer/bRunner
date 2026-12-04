@@ -37,9 +37,9 @@ namespace blackout::nv2a
         return hash * 0x9E3779B97F4A7C15ull ^ key.Format;
     }
 
-    GPU::GPU(render::Renderer& renderer) :
+    GPU::GPU(render::Renderer& renderer, const std::filesystem::path& cacheDirectory) :
         m_Renderer(renderer),
-        m_Shaders(renderer),
+        m_Shaders(renderer, cacheDirectory.empty() ? std::filesystem::path() : cacheDirectory / "nv2a-shader-keys.bin"),
         m_Textures(renderer)
     {
     }
