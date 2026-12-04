@@ -44,6 +44,14 @@ namespace blackout::d3d
         // helpers that keep the device's bookkeeping through frame.
         void setRenderTarget(bjit::CallFrame& frame, bjit::Address target, bjit::Address depth);
 
+        // D3DDevice_DrawVertices, D3DDevice_DrawIndexedVertices and
+        // D3DDevice_DrawVerticesUP: push the state the draw needs through the library's
+        // helpers, called through frame, and hand the NV2A layer the draw, with its indices
+        // and vertices read from title memory rather than copied into the push buffer.
+        void drawVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t start, std::uint32_t count);
+        void drawIndexedVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address indices);
+        void drawVerticesUP(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address vertices, std::uint32_t stride);
+
         // D3DDevice_Swap's wait for the last frame shown to have had its presentation
         // interval of vertical blanks, as the library's flips wait on the display. Called by
         // the thread that swaps, without the replacement's lock, before swap.
@@ -66,6 +74,9 @@ namespace blackout::d3d
         // Pushes the state that follows from the surfaces bound: the depth buffer's control
         // bits, the depth and stencil tests, and a pending flip's stall.
         void pushSurfaceState(bjit::Address target, bjit::Address depth);
+        // Ends a draw that pushed its vertices, as the library does: clears the drawing
+        // flags, and sets the fence they asked for.
+        void finishDraw(bjit::CallFrame& frame);
         // Writes words at the push pointer, making room first when it is past the threshold.
         void push(std::initializer_list<std::uint32_t> words);
 
@@ -85,6 +96,8 @@ namespace blackout::d3d
         PushBuffer m_Push;
         bjit::Address m_GPUTime = 0;
         std::vector<bjit::Address> m_Surfaces;
+        // Packed vertices of D3DDevice_DrawVerticesUP, kept between draws.
+        std::vector<std::uint32_t> m_PackedVertices;
         bool m_Created = false;
         // The vertical blank the last frame was shown after.
         std::uint64_t m_ShownAt = 0;

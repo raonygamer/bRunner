@@ -261,6 +261,86 @@ namespace blackout::d3d
         completeWork();
     }
 
+    void Device::drawVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
+    {
+        if (!callWithRegisters(frame, symbols::CDevice_SetStateVB, {}, { layout::Device::Instance, 0 }))
+        {
+            return;
+        }
+        m_Push.execute(state().Push);
+        m_GPU.drawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
+    }
+
+    void Device::drawIndexedVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address indices)
+    {
+        if (!callWithRegisters(frame, symbols::CDevice_SetStateVB, {}, { layout::Device::Instance, state().IndexBase }))
+        {
+            return;
+        }
+        m_Push.execute(state().Push);
+        if (indices && count)
+        {
+            m_GPU.drawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::toPointer<const std::uint16_t>(indices), count));
+        }
+        finishDraw(frame);
+    }
+
+    void Device::drawVerticesUP(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address vertices, std::uint32_t stride)
+    {
+        if (!callWithRegisters(frame, symbols::CDevice_SetStateUP, { { bjit::Register::ESI, layout::Device::Instance } }))
+        {
+            return;
+        }
+        layout::Device& device = state();
+        m_Push.execute(device.Push);
+        const std::uint32_t spans = std::min(device.UPSpanCount, layout::UPSpan::Limit);
+        std::uint32_t words = 0;
+        for (std::uint32_t span = 0; span < spans; span++)
+        {
+            words += device.UPSpans[span].Words;
+        }
+        if (vertices && count && words)
+        {
+            device.UPSpans[spans - 1].Skip = device.UPSkip + static_cast<std::int32_t>(stride);
+            const auto* source = bjit::toPointer<const std::byte>(vertices + device.UPOffset);
+            const std::size_t bytes = std::size_t{ count } * words * 4;
+            if (spans == 1 && device.UPSpans[0].Skip == 0)
+            {
+                // The title's vertices are packed already.
+                m_GPU.drawInline(static_cast<nv2a::Primitive>(primitive), std::span(source, bytes));
+            }
+            else
+            {
+                m_PackedVertices.resize(bytes / 4);
+                auto* packed = reinterpret_cast<std::byte*>(m_PackedVertices.data());
+                for (std::uint32_t vertex = 0; vertex < count; vertex++)
+                {
+                    for (std::uint32_t span = 0; span < spans; span++)
+                    {
+                        const std::uint32_t spanBytes = device.UPSpans[span].Words * 4;
+                        std::memcpy(packed, source, spanBytes);
+                        packed += spanBytes;
+                        // Skips go back where the inputs are out of order.
+                        source += std::ptrdiff_t{ spanBytes } + device.UPSpans[span].Skip;
+                    }
+                }
+                m_GPU.drawInline(static_cast<nv2a::Primitive>(primitive), std::as_bytes(std::span(m_PackedVertices)));
+            }
+        }
+        finishDraw(frame);
+    }
+
+    void Device::finishDraw(bjit::CallFrame& frame)
+    {
+        layout::Device& device = state();
+        const std::uint32_t flags = device.Flags;
+        device.Flags = flags & ~(layout::Device::Drawing | layout::Device::FenceAfterDraw);
+        if (flags & layout::Device::FenceAfterDraw)
+        {
+            static_cast<void>(callWithRegisters(frame, symbols::D3D_SetFence, {}, { 1 }));
+        }
+    }
+
     void Device::waitToSwap()
     {
         const std::uint32_t blanks = m_Created ? verticalBlanksOf(bjit::load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;

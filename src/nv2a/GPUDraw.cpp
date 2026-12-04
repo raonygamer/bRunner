@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstring>
 
 // The GPU's draws: gathering a primitive's vertices from the methods, and translating the
 // Kelvin state into the renderer's draw call.
@@ -281,6 +282,43 @@ namespace blackout::nv2a
         draw();
         m_Primitive = Primitive::None;
         m_Source = VertexSource::None;
+    }
+
+    void GPU::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
+    {
+        if (count == 0)
+        {
+            return;
+        }
+        beginPrimitive(primitive);
+        m_Source = VertexSource::Arrays;
+        m_Ranges.push_back({ first, count });
+        endPrimitive();
+    }
+
+    void GPU::drawElements(Primitive primitive, std::span<const std::uint16_t> elements)
+    {
+        if (elements.empty())
+        {
+            return;
+        }
+        beginPrimitive(primitive);
+        m_Source = VertexSource::Arrays;
+        m_Elements.assign(elements.begin(), elements.end());
+        endPrimitive();
+    }
+
+    void GPU::drawInline(Primitive primitive, std::span<const std::byte> vertices)
+    {
+        if (vertices.empty())
+        {
+            return;
+        }
+        beginPrimitive(primitive);
+        m_Source = VertexSource::Inline;
+        m_InlineVertices = vertices;
+        endPrimitive();
+        m_InlineVertices = {};
     }
 
     void GPU::addImmediateVertex()
@@ -563,7 +601,8 @@ namespace blackout::nv2a
             if (!m_Elements.empty())
             {
                 indexed = true;
-                m_Sequence.assign(m_Elements.begin(), m_Elements.end());
+                // The elements are gathered again for the next primitive.
+                m_Sequence.swap(m_Elements);
             }
             else if (m_Ranges.size() == 1 && !indexed)
             {
@@ -633,9 +672,34 @@ namespace blackout::nv2a
             {
                 return;
             }
-            const std::uint32_t vertices = static_cast<std::uint32_t>(m_InlineWords.size() * 4 / stride);
-            // A word past the end, for attributes read wider than they are.
-            m_InlineWords.push_back(0);
+            // Attributes read wider than they are read past the last vertex.
+            std::uint32_t overrun = 0;
+            for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
+            {
+                if (layouts[attribute].Enabled && offsets[attribute] + layouts[attribute].ReadBytes > stride)
+                {
+                    overrun = std::max(overrun, offsets[attribute] + layouts[attribute].ReadBytes - stride);
+                }
+            }
+            std::span<const std::byte> data = m_InlineVertices;
+            std::size_t bytes = data.size();
+            if (data.empty() || overrun)
+            {
+                // The words, with room past the last vertex: title memory there may not
+                // be there to read.
+                if (!data.empty())
+                {
+                    m_InlineWords.resize((bytes + 3) / 4);
+                    std::memcpy(m_InlineWords.data(), data.data(), bytes);
+                }
+                else
+                {
+                    bytes = m_InlineWords.size() * 4;
+                }
+                m_InlineWords.resize((bytes + overrun + 3) / 4);
+                data = std::as_bytes(std::span(m_InlineWords)).first(bytes + overrun);
+            }
+            const std::uint32_t vertices = static_cast<std::uint32_t>(bytes / stride);
             for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
             {
                 if (layouts[attribute].Enabled && (inputs >> attribute & 1))
@@ -647,7 +711,7 @@ namespace blackout::nv2a
             }
             call.Pipeline.BindingCount = 1;
             call.Pipeline.Bindings[0] = { stride };
-            call.Vertices[0] = std::as_bytes(std::span(m_InlineWords));
+            call.Vertices[0] = data;
             call.Count = vertices;
         }
         else

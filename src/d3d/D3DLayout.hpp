@@ -78,6 +78,16 @@ namespace blackout::d3d::layout
 
     static_assert(sizeof(GammaRamp) == 0x300);
 
+    // A run of a vertex D3DDevice_DrawVerticesUP copies.
+    struct UPSpan
+    {
+        // At most one per vertex shader input (0x270D00).
+        static constexpr std::uint32_t Limit = 16;
+
+        std::uint32_t Words;
+        std::int32_t Skip;
+    };
+
     // The library's static device, CDevice. Offsets are shown by BLACK's code at the
     // addresses given; the rest of the device is padding until a replacement needs it.
     struct Device
@@ -105,7 +115,17 @@ namespace blackout::d3d::layout
         // Set while a flip waits to be stalled on, which D3DDevice_SetRenderTarget pushes
         // and clears when the back buffer becomes the target again (0x26A6CB to 0x26A6E7).
         static constexpr std::uint32_t FlipStallPending = 0x100;
-        std::array<std::uint8_t, 0x18> Unknown0C;
+        // Set while D3DDevice_DrawIndexedVertices and D3DDevice_DrawVerticesUP push their
+        // vertices (0x269F34, 0x269CE8); both clear it and the next bit when done
+        // (0x26A1C2, 0x269E14).
+        static constexpr std::uint32_t Drawing = 0x800;
+        // Asks for a fence after the next such draw, which they set (0x26A1C8 to 0x26A1D6).
+        static constexpr std::uint32_t FenceAfterDraw = 0x1000;
+        std::array<std::uint8_t, 0x1C - 0x0C> Unknown0C;
+        // The base vertex index of D3DDevice_SetIndices, inlined in the title, which
+        // D3DDevice_DrawIndexedVertices hands CDevice_SetStateVB (0x269F1E).
+        std::uint32_t IndexBase;
+        std::array<std::uint8_t, 0x4> Unknown20;
         // The push buffer (D3D_MakeRequestedSpace 0x26CE4E and 0x26CE17).
         Address PushBase;
         Address PushLimit;
@@ -142,7 +162,19 @@ namespace blackout::d3d::layout
         // target (0x26EE9B, 0x26EEA1 to 0x26F099).
         float BackBufferScaleX;
         float BackBufferScaleY;
-        std::array<std::uint8_t, 0x1A04 - 0x974> Unknown974;
+        std::array<std::uint8_t, 0xBC8 - 0x974> Unknown974;
+        // How D3DDevice_DrawVerticesUP packs a vertex of the title's for the GPU, which
+        // CDevice_SetStateUP works out from the vertex shader's inputs (0x270C70 to
+        // 0x270D31): the words a packed vertex has, the offset of the first input in the
+        // title's vertex, and the spans to copy in order, each some words then a skip in
+        // bytes. The last span's skip is UPSkip plus the title's stride, which the draw
+        // stores (0x269CF0 to 0x269D0D).
+        std::uint32_t UPVertexWords;
+        std::uint32_t UPOffset;
+        std::int32_t UPSkip;
+        std::array<UPSpan, UPSpan::Limit> UPSpans;
+        std::uint32_t UPSpanCount;
+        std::array<std::uint8_t, 0x1A04 - 0xC58> UnknownC58;
         // The surfaces D3DDevice_GetRenderTarget2 (0x26AA65) and
         // D3DDevice_GetDepthStencilSurface2 (0x26AAA5) return.
         Address RenderTarget;
@@ -195,11 +227,15 @@ namespace blackout::d3d::layout
     static_assert(offsetof(Device, PushBase) == 0x24);
     static_assert(offsetof(Device, Time) == 0x2C);
     static_assert(offsetof(Device, GPUTime) == 0x30);
+    static_assert(offsetof(Device, IndexBase) == 0x1C);
     static_assert(offsetof(Device, VertexShader) == 0x794);
     static_assert(offsetof(Device, DepthScale) == 0x948);
     static_assert(offsetof(Device, TargetWidth) == 0x954);
     static_assert(offsetof(Device, SampleScaleY) == 0x960);
     static_assert(offsetof(Device, BackBufferScaleY) == 0x970);
+    static_assert(offsetof(Device, UPVertexWords) == 0xBC8);
+    static_assert(offsetof(Device, UPSpans) == 0xBD4);
+    static_assert(offsetof(Device, UPSpanCount) == 0xC54);
     static_assert(offsetof(Device, RenderTarget) == 0x1A04);
     static_assert(offsetof(Device, DepthStencil) == 0x1A08);
     static_assert(offsetof(Device, SurfaceFormat) == 0x1A0C);

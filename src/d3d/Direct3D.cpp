@@ -51,6 +51,18 @@ namespace blackout::d3d
         {
             m_Device.setRenderTarget(frame, frame.argument(0), frame.argument(1));
         });
+        bind(symbols::D3DDevice_DrawVertices, CallingConvention::Stdcall, 3, [this](CallFrame& frame)
+        {
+            m_Device.drawVertices(frame, frame.argument(0), frame.argument(1), frame.argument(2));
+        });
+        bind(symbols::D3DDevice_DrawIndexedVertices, CallingConvention::Stdcall, 3, [this](CallFrame& frame)
+        {
+            m_Device.drawIndexedVertices(frame, frame.argument(0), frame.argument(1), frame.argument(2));
+        });
+        bind(symbols::D3DDevice_DrawVerticesUP, CallingConvention::Stdcall, 4, [this](CallFrame& frame)
+        {
+            m_Device.drawVerticesUP(frame, frame.argument(0), frame.argument(1), frame.argument(2), frame.argument(3));
+        });
         // The wait for the display is outside the lock, so that other threads' calls go on.
         m_Recompiler.bindFunction(symbols::D3DDevice_Swap, [this](CallFrame& frame)
         {

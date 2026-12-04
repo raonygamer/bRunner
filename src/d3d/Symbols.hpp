@@ -65,6 +65,36 @@ namespace blackout::d3d::symbols
     // pushes it when the render target's format needs it (0x26E077 to 0x26E0CD).
     constexpr Address D3DDevice_SetRenderState_Dxt1NoiseEnable = 0x0026E060;
 
+    // void stdcall (Device, IndexBase), ret 8 at 0x270B65 and 0x270BDE. Pushes the state
+    // the device's dirty flags at 0x27C000 mark (0x270A61) and the vertex arrays from the
+    // streams, offset by IndexBase vertices, before a draw from vertex buffers.
+    constexpr Address CDevice_SetStateVB = 0x00270A40;
+
+    // ESI the device, no stack arguments. Pushes the dirty state (0x270BFF) and the vertex
+    // shader's inputs as inline vertices take them (0x270C57), and works out how a vertex
+    // of the title's is packed into them (0x270C70 to 0x270D31).
+    constexpr Address CDevice_SetStateUP = 0x00270BF0;
+
+    // void stdcall (Flags), ret 4 at 0x26C9DF. Pushes a fence and advances the device's time
+    // (0x26C927 to 0x26C9BF).
+    constexpr Address D3D_SetFence = 0x0026C920;
+
+    // void stdcall (PrimitiveType, StartVertex, VertexCount), ret 0xC at 0x269F0C. Calls
+    // CDevice_SetStateVB with no base (0x269E49 to 0x269E4C) and pushes NV097_DRAW_ARRAYS
+    // in runs of 256 between NV097_SET_BEGIN_END (0x269EA3 to 0x269EF6).
+    constexpr Address D3DDevice_DrawVertices = 0x00269E40;
+
+    // void stdcall (PrimitiveType, VertexCount, pIndexData), ret 0xC at 0x26A1DE. Calls
+    // CDevice_SetStateVB with the index base (0x269F1E to 0x269F26) and pushes the 16-bit
+    // indices as NV097_ARRAY_ELEMENT16 pairs, an odd last one as NV097_ARRAY_ELEMENT32
+    // (0x269FB1, 0x26A19E).
+    constexpr Address D3DDevice_DrawIndexedVertices = 0x00269F10;
+
+    // void stdcall (PrimitiveType, VertexCount, pVertexStreamZeroData,
+    // VertexStreamZeroStride), ret 0x10 at 0x269E2F. Calls CDevice_SetStateUP (0x269CA2)
+    // and copies the vertices into NV097_INLINE_ARRAY (0x269D88 to 0x269DE1).
+    constexpr Address D3DDevice_DrawVerticesUP = 0x00269C90;
+
     // DWORD stdcall (Flags), ret 4 at 0x277480. Shows the back buffer: pushes the flip
     // (0x276E80) and hands it to the GPU miniport, which changes display mode through the
     // GPU's registers (0x277130). Returns the swap count [D3D_pDevice + 0x2478] (0x277479).

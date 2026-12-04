@@ -77,6 +77,14 @@ namespace blackout::nv2a
         }
 
         void clear(const ClearRequest& request);
+        // Draws the Direct3D replacement records without methods, as a primitive of
+        // NV097_DRAW_ARRAYS, NV097_ARRAY_ELEMENT16 or NV097_INLINE_ARRAY between
+        // NV097_SET_BEGIN_END would: count vertices of the arrays from first; the arrays'
+        // vertices elements name; or vertices packed as inline arrays are, each enabled
+        // attribute in order. The spans are read before the call returns.
+        void drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count);
+        void drawElements(Primitive primitive, std::span<const std::uint16_t> elements);
+        void drawInline(Primitive primitive, std::span<const std::byte> vertices);
         // The display's gamma ramp, which maps each channel of what present shows. It
         // starts as the identity.
         void setGammaRamp(std::span<const std::uint8_t, GammaEntries> red, std::span<const std::uint8_t, GammaEntries> green, std::span<const std::uint8_t, GammaEntries> blue);
@@ -156,6 +164,8 @@ namespace blackout::nv2a
         std::vector<ArrayRange> m_Ranges;
         std::vector<std::uint32_t> m_Elements;
         std::vector<std::uint32_t> m_InlineWords;
+        // Inline vertices drawInline gives, read in place of the words.
+        std::span<const std::byte> m_InlineVertices;
         std::vector<Kelvin::Vector> m_ImmediateVertices;
 
         // Scratch kept between draws, so that draws do not allocate.
