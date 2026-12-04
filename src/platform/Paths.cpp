@@ -3,7 +3,12 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
 
+#include <format>
 #include <system_error>
+
+#ifdef __linux__
+#include <unistd.h>
+#endif
 
 namespace blackout::platform
 {
@@ -33,5 +38,14 @@ namespace blackout::platform
         std::error_code error;
         std::filesystem::create_directories(cache, error);
         return error ? std::filesystem::path() : cache;
+    }
+
+    std::filesystem::path perfMapPath()
+    {
+#ifdef __linux__
+        return std::format("/tmp/perf-{}.map", getpid());
+#else
+        return {};
+#endif
     }
 }

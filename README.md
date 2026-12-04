@@ -22,7 +22,7 @@ cmake --build --preset linux-release
 ctest --preset linux-release
 ```
 
-Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3 and the Khronos headers are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs a Vulkan 1.3 driver at run time, not the SDK.
+Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, safetyhook and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs a Vulkan 1.3 driver at run time, not the SDK.
 
 ## Running
 
@@ -32,8 +32,12 @@ out/build/linux-release/bin/blackout [path to BLACK's default.xbe]
 
 Use your own copy of the game. Without a path, it runs the `default.xbe` beside the executable, with the disc's files around it. It opens a window, or renders offscreen where there is no display. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device. `--storage <folder>` puts the console's hard disk elsewhere than the user data folder. `BLACKOUT_VULKAN_VALIDATION=1` turns on the Vulkan validation layer where it is installed.
 
+For testing and profiling:
+- `BLACKOUT_SKIP_FILMS=1` skips the front end's films, all but the menus' backgrounds. It works the way pressing a button does, so a run reaches gameplay in under a minute.
+- `BLACKOUT_PERF_MAP=1` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
+
 ## License
 
-GPLv3, see [LICENSE](LICENSE). bJIT and bKRNL are MIT licensed, SDL3 is zlib licensed, and the Khronos headers are Apache-2.0 or MIT.
+GPLv3, see [LICENSE](LICENSE). bJIT, bKRNL and libhat are MIT licensed, SDL3 is zlib licensed, safetyhook is under the Boost Software License, and the Khronos headers are Apache-2.0 or MIT.
 
 Read [AGENTS.md](AGENTS.md) and [CONVENTIONS.md](CONVENTIONS.md) before contributing.

@@ -12,4 +12,8 @@ namespace blackout::platform
     // user's own data folder, or beside the executable where the system has none. Empty
     // where no folder can be made.
     std::filesystem::path cacheDirectory();
+
+    // Where profilers look for the names of code generated at run time: perf's
+    // /tmp/perf-<pid>.map on Linux, empty elsewhere.
+    std::filesystem::path perfMapPath();
 }

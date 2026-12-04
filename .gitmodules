@@ -13,3 +13,9 @@
 [submodule "vendor/SDL"]
 	path = vendor/SDL
 	url = https://github.com/libsdl-org/SDL.git
+[submodule "vendor/safetyhook"]
+	path = vendor/safetyhook
+	url = https://github.com/cursey/safetyhook.git
+[submodule "vendor/libhat"]
+	path = vendor/libhat
+	url = https://github.com/BasedInc/libhat.git

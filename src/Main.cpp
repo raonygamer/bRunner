@@ -1,6 +1,8 @@
 #include "apu/Mixer.hpp"
 #include "d3d/Direct3D.hpp"
 #include "dsound/DirectSound.hpp"
+#include "frontend/FilmSkip.hpp"
+#include "hooks/MidHooks.hpp"
 #include "nv2a/GPU.hpp"
 #include "platform/AudioOutput.hpp"
 #include "platform/Gamepads.hpp"
@@ -125,6 +127,22 @@ int main(int argc, char** argv)
         {
             std::println(stderr, "Blackout: {}", loaded.error().Message);
             return EXIT_FAILURE;
+        }
+        // For profiling: BLACKOUT_PERF_MAP=1 names the title's translated code where
+        // profilers look for it.
+        if (const char* perfMap = std::getenv("BLACKOUT_PERF_MAP"); perfMap && std::string_view(perfMap) == "1" && !blackout::platform::perfMapPath().empty())
+        {
+            if (auto described = recompiler.setCodeMap(blackout::platform::perfMapPath()); !described)
+            {
+                std::println(stderr, "Blackout: {}", described.error().Message);
+            }
+        }
+        // Declared before the kernel, so that the title has stopped when the hooks go.
+        blackout::hooks::MidHooks hooks(recompiler);
+        // For test runs: BLACKOUT_SKIP_FILMS=1 skips the front end's films.
+        if (const char* skip = std::getenv("BLACKOUT_SKIP_FILMS"); skip && std::string_view(skip) == "1")
+        {
+            blackout::frontend::skipFilms(hooks);
         }
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = blackout::platform::Window::create("Blackout", { 1280, 960 });
