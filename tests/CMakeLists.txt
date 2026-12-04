@@ -19,8 +19,11 @@ else()
     target_compile_options(BlackoutTests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# Generated modules are checked with the SPIR-V validator where one is installed.
-find_program(BLACKOUT_SPIRV_VAL NAMES spirv-val)
+# Generated modules are checked with the SPIR-V validator where one is installed, except in
+# builds for another system, which cannot run the build machine's.
+if(NOT CMAKE_CROSSCOMPILING)
+    find_program(BLACKOUT_SPIRV_VAL NAMES spirv-val)
+endif()
 if(BLACKOUT_SPIRV_VAL)
     target_compile_definitions(BlackoutTests PRIVATE BLACKOUT_SPIRV_VAL="${BLACKOUT_SPIRV_VAL}")
 endif()

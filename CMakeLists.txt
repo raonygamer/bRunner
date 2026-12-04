@@ -7,6 +7,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# Binaries load bJIT and bKRNL from their own folder, wherever it is copied to.
+set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
+set(CMAKE_BUILD_RPATH "$ORIGIN")
 
 # Executables must be position independent so that they load above the title's addresses.
 include(CheckPIESupported)
@@ -17,7 +20,13 @@ foreach(submodule bJIT bKRNL)
         message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
     endif()
 endforeach()
-# bJIT comes first, so that bKRNL builds on the same recompiler instead of its own copy.
+# bJIT comes first, so that bKRNL builds on the same recompiler instead of its own copy. Both
+# are linked as shared libraries, which Blackout's binaries find beside them.
+set(BJIT_BUILD_SHARED ON CACHE BOOL "" FORCE)
+set(BJIT_BUILD_RUNNER OFF CACHE BOOL "" FORCE)
+set(BJIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(BKRNL_BUILD_SHARED ON CACHE BOOL "" FORCE)
+set(BKRNL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/bJIT EXCLUDE_FROM_ALL)
 add_subdirectory(vendor/bKRNL EXCLUDE_FROM_ALL)
 
@@ -113,7 +122,7 @@ target_include_directories(BlackoutCore SYSTEM PUBLIC
     vendor/Vulkan-Headers/include
     vendor/SPIRV-Headers/include
 )
-target_link_libraries(BlackoutCore PUBLIC bJIT::bJIT bKRNL::bKRNL SDL3::SDL3-static safetyhook::safetyhook libhat::libhat ${CMAKE_DL_LIBS})
+target_link_libraries(BlackoutCore PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static safetyhook::safetyhook libhat::libhat ${CMAKE_DL_LIBS})
 
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.

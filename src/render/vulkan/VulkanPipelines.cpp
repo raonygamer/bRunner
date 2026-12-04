@@ -675,7 +675,8 @@ namespace blackout::render
         const VkGraphicsPipelineLibraryCreateInfoEXT part{
             .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
             .pNext = &parts.Rendering,
-            .flags = vertex ? VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT : VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT,
+            // Enumerators are signed where the compiler follows the Microsoft ABI.
+            .flags = static_cast<VkGraphicsPipelineLibraryFlagsEXT>(vertex ? VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT : VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT),
         };
         const VkPipelineDynamicStateCreateInfo dynamic = vertex ? Parts::dynamic(Parts::PreRasterizationDynamic) : Parts::dynamic(Parts::FragmentDynamic);
         const VkGraphicsPipelineCreateInfo info{

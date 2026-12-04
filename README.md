@@ -12,7 +12,7 @@ Blackout is incomplete. On Linux, BLACK plays its videos and menus at full speed
 - Vertex arrays and textures are copied to the GPU again only when bJIT reports writes to their pages, and vertex arrays that stay unchanged are kept in GPU buffers. Where the host cannot track writes, textures are hashed each time they are bound and vertices are streamed every draw. On Windows, write tracking protects title memory read-only; the kernel's file reads into it are retried after touching the pages, which is tested only under Wine so far.
 - Pipelines no earlier run used are built in the background while their draws use general shaders, which interpret the NV2A state at run time, linked from graphics pipeline libraries. On drivers without fast-linking graphics pipeline libraries, those draws wait for their pipelines instead. Pipelines of earlier runs are built before their draws.
 - There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
-- Windows builds compile, and bKRNL's Windows file backend passes its tests under Wine, but the game itself has not been run on Windows yet.
+- The Windows build, cross-compiled from Linux, runs the game under Wine, which serves only as a test harness; it has not been run on Windows itself yet.
 
 ## Building
 
@@ -22,6 +22,16 @@ cmake --preset linux-release
 cmake --build --preset linux-release
 ctest --preset linux-release
 ```
+
+To build for Windows from Linux, with clang-cl, lld-link and the Windows SDK and CRT that [xwin](https://github.com/Jake-Shadle/xwin) splats, where `ctest` runs the tests under Wine when it is installed:
+
+```sh
+XWIN_ROOT=<xwin splat output> cmake --preset windows-cross
+cmake --build --preset windows-cross
+ctest --preset windows-cross
+```
+
+bJIT and bKRNL are built as shared libraries, `libbjit.so` and `libbkrnl.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which Blackout loads from its own folder: copy them with it.
 
 Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, safetyhook and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs, at run time and not the SDK, a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. It uses graphics pipeline libraries with fast linking where the driver has them.
 

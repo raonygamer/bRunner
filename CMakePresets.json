@@ -13,14 +13,20 @@
          "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug"}},
         {"name": "linux-release", "displayName": "Linux Release", "inherits": "base",
          "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
-         "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}}
+         "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}},
+        {"name": "windows-cross", "displayName": "Linux to Windows (xwin)", "inherits": "base",
+         "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
+         "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"},
+         "toolchainFile": "${sourceDir}/cmake/toolchains/xwin.cmake"}
     ],
     "buildPresets": [
         {"name": "linux-debug", "configurePreset": "linux-debug"},
-        {"name": "linux-release", "configurePreset": "linux-release"}
+        {"name": "linux-release", "configurePreset": "linux-release"},
+        {"name": "windows-cross", "configurePreset": "windows-cross"}
     ],
     "testPresets": [
         {"name": "linux-debug", "configurePreset": "linux-debug", "output": {"outputOnFailure": true}},
-        {"name": "linux-release", "configurePreset": "linux-release", "output": {"outputOnFailure": true}}
+        {"name": "linux-release", "configurePreset": "linux-release", "output": {"outputOnFailure": true}},
+        {"name": "windows-cross", "configurePreset": "windows-cross", "output": {"outputOnFailure": true}}
     ]
 }
