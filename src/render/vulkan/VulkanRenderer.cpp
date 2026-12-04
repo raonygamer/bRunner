@@ -652,12 +652,17 @@ namespace blackout::render
         {
             return;
         }
+        const TargetHandle copy = it->second.Copy;
         // The frame being recorded, and those in flight, may still use it.
         defer([this, target = it->second]() mutable
         {
             destroyTargetResources(target);
         });
         m_Targets.erase(it);
+        if (copy)
+        {
+            destroyTarget(copy);
+        }
     }
 
     void VulkanRenderer::destroyTargetResources(Target& target)
@@ -877,6 +882,32 @@ namespace blackout::render
         {
             beginRendering();
         }
+    }
+
+    VulkanRenderer::Target* VulkanRenderer::copyOf(Target& target)
+    {
+        if (!target.Copy)
+        {
+            target.Copy = createTarget(target.Description);
+        }
+        const auto it = m_Targets.find(target.Copy.Value);
+        if (it == m_Targets.end())
+        {
+            return nullptr;
+        }
+        Target& copy = it->second;
+        suspendRendering();
+        transition(target, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        transition(copy, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        const VkImageSubresourceLayers layers{ aspects(target.Description.PixelFormat), 0, 0, 1 };
+        const VkImageCopy region{
+            .srcSubresource = layers,
+            .dstSubresource = layers,
+            .extent = { target.Description.Size.Width, target.Description.Size.Height, 1 },
+        };
+        m_Vulkan->vkCmdCopyImage(m_Frame->Commands, target.Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copy.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        transition(copy, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        return &copy;
     }
 
     void VulkanRenderer::onClear(const PassInfo& pass, const ClearValues& values)

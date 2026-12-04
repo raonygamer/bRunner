@@ -32,6 +32,39 @@ namespace blackout::d3d::symbols
     // passes Time (0x26CC17 to 0x26CC2E, the wait loop at 0x26CD80).
     constexpr Address D3D_BlockOnTime = 0x0026CC10;
 
+    // void stdcall (pRenderTarget, pNewZStencil), ret 8 at 0x26A71E. Keeps the surfaces at
+    // [D3D_pDevice + 0x1A04] and [+ 0x1A08] (0x26A499, 0x26A4C1) and pushes their offsets
+    // and pitches (0x26A548 to 0x26A61F); a null render target keeps the current one
+    // (0x26A435).
+    constexpr Address D3DDevice_SetRenderTarget = 0x0026A420;
+
+    // ESI the resource, no stack arguments. Drops one of the library's internal references
+    // (0x26C460), a surface's last one also its parent texture's (0x26C42F to 0x26C445),
+    // and destroys what no reference holds any more (0x26C449, 0x26C459).
+    constexpr Address D3D_InternalRelease = 0x0026C410;
+
+    // ECX the depth surface, EAX where to store. Stores the depth buffer's largest value as
+    // a float, from the table at 0x26D4AC by the surface's format (0x26D480 to 0x26D487).
+    constexpr Address D3D_StoreDepthScale = 0x0026D480;
+
+    // ESI the surface; returns its pitch in EAX (0x26A240), which
+    // D3DDevice_SetRenderTarget stores as the depth pitch (0x26A507).
+    constexpr Address D3D_SurfacePitch = 0x0026A240;
+
+    // ECX the render target, ESI the depth surface or null; returns the value of
+    // NV097_SET_SURFACE_FORMAT for them in EAX (0x26D370), which D3DDevice_SetRenderTarget
+    // keeps at [D3D_pDevice + 0x1A0C] (0x26A6FA).
+    constexpr Address D3D_SurfaceFormat = 0x0026D370;
+
+    // EAX the device, one stack argument: the viewport to set. Computes the render target's
+    // shape at [device + 0x954] to [+ 0x960] (0x26F08F to 0x26F0A7), pushes the surface
+    // format (0x26F0DE) and ends in D3DDevice_SetViewport with the viewport (0x26F196).
+    constexpr Address D3D_UpdateTargetShape = 0x0026EE80;
+
+    // void stdcall (Value), ret 4 at 0x26E0DE. Keeps render state 0x9F (0x26E0D7), and
+    // pushes it when the render target's format needs it (0x26E077 to 0x26E0CD).
+    constexpr Address D3DDevice_SetRenderState_Dxt1NoiseEnable = 0x0026E060;
+
     // DWORD stdcall (Flags), ret 4 at 0x277480. Shows the back buffer: pushes the flip
     // (0x276E80) and hands it to the GPU miniport, which changes display mode through the
     // GPU's registers (0x277130). Returns the swap count [D3D_pDevice + 0x2478] (0x277479).

@@ -1,10 +1,16 @@
 #include "d3d/Device.hpp"
 
 #include "Log.hpp"
+#include "d3d/Symbols.hpp"
+#include "nv2a/KelvinMethods.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstring>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace blackout::d3d
 {
@@ -51,6 +57,43 @@ namespace blackout::d3d
         constexpr std::uint32_t s_SwapDefault = 0x5;
         constexpr std::uint32_t s_SwapFinish = 0x4;
 
+        // A method of the 3D class with one value, as the library pushes it: subchannel 0.
+        constexpr std::uint32_t methodHeader(std::uint32_t method)
+        {
+            return 0x00040000 | method;
+        }
+
+        bool isFloatDepth(Format format)
+        {
+            return format == Format::F24S8 || format == Format::F16 || format == Format::LIN_F24S8 || format == Format::LIN_F16;
+        }
+
+        // Calls a library function that takes its arguments in registers, and gives the
+        // caller back its registers as they were. Returns EAX, or nothing when the title did
+        // not return from the call.
+        std::optional<std::uint32_t> callWithRegisters(bjit::CallFrame& frame, bjit::Address function, std::initializer_list<std::pair<bjit::Register, std::uint32_t>> registers, std::initializer_list<std::uint32_t> arguments = {})
+        {
+            std::array<std::uint32_t, 8> saved;
+            for (std::size_t i = 0; i < saved.size(); i++)
+            {
+                saved[i] = frame.registerValue(static_cast<bjit::Register>(i));
+            }
+            for (const auto& [reg, value] : registers)
+            {
+                frame.registerValue(reg) = value;
+            }
+            const bjit::TitleCallResult result = frame.call(function, std::span(arguments.begin(), arguments.size()));
+            if (result.Status != bjit::TitleCallStatus::Returned)
+            {
+                return std::nullopt;
+            }
+            for (std::size_t i = 0; i < saved.size(); i++)
+            {
+                frame.registerValue(static_cast<bjit::Register>(i)) = saved[i];
+            }
+            return result.EAX;
+        }
+
         struct SurfaceShape
         {
             std::uint32_t Width;
@@ -60,6 +103,14 @@ namespace blackout::d3d
 
         SurfaceShape shapeOf(const layout::Surface& surface)
         {
+            if (surface.Size == 0)
+            {
+                // A swizzled surface, such as a level of a swizzled texture: rows are as
+                // wide as the surface.
+                const std::uint32_t width = 1u << (surface.Format >> 20 & 0xF);
+                const std::uint32_t height = 1u << (surface.Format >> 24 & 0xF);
+                return { width, height, width * bytesPerPixel(static_cast<Format>(surface.Format >> 8 & 0xFF)) };
+            }
             return {
                 (surface.Size & 0xFFF) + 1,
                 (surface.Size >> 12 & 0xFFF) + 1,
@@ -152,6 +203,8 @@ namespace blackout::d3d
         device.TargetHeight = height;
         device.SampleScaleX = 1.0f;
         device.SampleScaleY = 1.0f;
+        device.BackBufferScaleX = 1.0f;
+        device.BackBufferScaleY = 1.0f;
         if (depth)
         {
             const nv2a::ZetaSurface zeta = zetaSurface(depth);
@@ -291,6 +344,126 @@ namespace blackout::d3d
                                    .WaitListFlink = list,
                                    .WaitListBlink = list,
                                });
+        }
+    }
+
+    void Device::setRenderTarget(bjit::CallFrame& frame, bjit::Address target, bjit::Address depth)
+    {
+        using bjit::Register;
+        layout::Device& device = state();
+        if (!target)
+        {
+            target = device.RenderTarget;
+        }
+        // What the title drew before goes to the surfaces it drew into.
+        kickOff();
+
+        // In the library's order (0x26A443 to 0x26A4EB): the new target's reference first, so
+        // that setting the same target again does not destroy it.
+        addInternalReference(target);
+        releaseInternalReference(frame, device.RenderTarget);
+        device.RenderTarget = target;
+        releaseInternalReference(frame, device.DepthStencil);
+        device.DepthStencil = depth;
+        if (depth)
+        {
+            addInternalReference(depth);
+            const bjit::Address depthScale = layout::Device::Instance + offsetof(layout::Device, DepthScale);
+            if (!callWithRegisters(frame, symbols::D3D_StoreDepthScale, { { Register::ECX, depth }, { Register::EAX, depthScale } }))
+            {
+                return;
+            }
+            const std::optional<std::uint32_t> pitch = callWithRegisters(frame, symbols::D3D_SurfacePitch, { { Register::ESI, depth } });
+            if (!pitch)
+            {
+                return;
+            }
+            device.DepthPitch = *pitch;
+        }
+        pushSurfaceState(target, depth);
+        const std::optional<std::uint32_t> format = callWithRegisters(frame, symbols::D3D_SurfaceFormat, { { Register::ECX, target }, { Register::ESI, depth } });
+        if (!format)
+        {
+            return;
+        }
+        device.SurfaceFormat = *format;
+        // The shape the viewport and scissors read, and the viewport reset to the whole target.
+        if (!callWithRegisters(frame, symbols::D3D_UpdateTargetShape, { { Register::EAX, layout::Device::Instance } }, { layout::Viewport::WholeTarget }))
+        {
+            return;
+        }
+        if (!callWithRegisters(frame, symbols::D3DDevice_SetRenderState_Dxt1NoiseEnable, {}, { bjit::load<std::uint32_t>(layout::RenderState::Dxt1NoiseEnable) }))
+        {
+            return;
+        }
+        m_GPU.setSurfaces(colorSurface(target), zetaSurface(depth));
+    }
+
+    void Device::addInternalReference(bjit::Address resource)
+    {
+        const std::uint32_t common = bjit::load<std::uint32_t>(resource);
+        const auto parent = bjit::load<bjit::Address>(resource + offsetof(layout::Surface, Parent));
+        if ((common & layout::Surface::DeviceReferenceMask) == 0 && (common & layout::Surface::TypeMask) == layout::Surface::TypeSurface && parent)
+        {
+            bjit::store(parent, bjit::load<std::uint32_t>(parent) + layout::Surface::DeviceReference);
+        }
+        bjit::store(resource, common + layout::Surface::DeviceReference);
+    }
+
+    void Device::releaseInternalReference(bjit::CallFrame& frame, bjit::Address resource)
+    {
+        if (!resource)
+        {
+            return;
+        }
+        // A surface of a texture marks the texture (0x26A477 to 0x26A483).
+        const auto parent = bjit::load<bjit::Address>(resource + offsetof(layout::Surface, Parent));
+        const bjit::Address owner = parent ? parent : resource;
+        bjit::store(owner + offsetof(layout::Surface, Lock), state().Time);
+        callWithRegisters(frame, symbols::D3D_InternalRelease, { { bjit::Register::ESI, resource } });
+    }
+
+    void Device::pushSurfaceState(bjit::Address target, bjit::Address depth)
+    {
+        using namespace nv2a::kelvin;
+        layout::Device& device = state();
+        // 0x26A629 to 0x26A6BB.
+        std::uint32_t control0 = Control0PerspectiveDepth | Control0StencilWrite;
+        if (bjit::load<std::uint32_t>(layout::RenderState::YuvEnable))
+        {
+            control0 |= Control0ColorSpaceConvert;
+        }
+        const std::uint32_t zEnable = bjit::load<std::uint32_t>(layout::RenderState::ZEnable);
+        if (zEnable == layout::RenderState::UseW)
+        {
+            control0 |= Control0WBuffer;
+        }
+        if (depth && isFloatDepth(static_cast<Format>(bjit::load<layout::Surface>(depth).Format >> 8 & 0xFF)))
+        {
+            control0 |= Control0FloatDepth;
+        }
+        const bool stencil = bjit::load<std::uint32_t>(layout::RenderState::StencilEnable) != 0;
+        push({ methodHeader(SetControl0), control0, methodHeader(SetDepthTestEnable), zEnable != 0 && depth, methodHeader(SetStencilTestEnable), stencil && depth });
+        // 0x26A6C5 to 0x26A6EA.
+        if ((device.Flags & layout::Device::FlipStallPending) && target == device.BackBuffer)
+        {
+            device.Flags &= ~layout::Device::FlipStallPending;
+            push({ methodHeader(FlipStall), 0 });
+        }
+    }
+
+    void Device::push(std::initializer_list<std::uint32_t> words)
+    {
+        layout::Device& device = state();
+        const auto bytes = static_cast<std::uint32_t>(words.size() * 4);
+        if (device.Push >= device.PushThreshold)
+        {
+            makeSpace(bytes);
+        }
+        for (const std::uint32_t word : words)
+        {
+            bjit::store(device.Push, word);
+            device.Push += 4;
         }
     }
 

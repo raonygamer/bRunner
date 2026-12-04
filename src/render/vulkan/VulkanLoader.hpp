@@ -73,6 +73,7 @@
     X(vkCmdClearAttachments)                \
     X(vkCmdClearColorImage)                 \
     X(vkCmdBlitImage)                       \
+    X(vkCmdCopyImage)                       \
     X(vkCreateBuffer)                       \
     X(vkDestroyBuffer)                      \
     X(vkGetBufferMemoryRequirements)        \

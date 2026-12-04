@@ -384,6 +384,10 @@ namespace blackout::render
         DescriptorKey key;
         std::array<Target*, binding::TextureSlots> readTargets{};
         bool barriers = false;
+        // The NV2A reads the surface a draw writes as it was before the draw; an attachment
+        // cannot be sampled, so such draws read a copy, made once for all their stages.
+        Target* attachmentCopy = nullptr;
+        TargetHandle copiedAttachment;
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)
         {
             const TextureBinding& slot = call.Textures[i];
@@ -396,13 +400,27 @@ namespace blackout::render
                     it->second.SampledFrame = frameIndex();
                 }
             }
-            else if (slot.Target && slot.Target != pass.Color && slot.Target != pass.Depth && slot.Type == TextureType::Texture2D)
+            else if (slot.Target && slot.Type == TextureType::Texture2D)
             {
                 if (const auto it = m_Targets.find(slot.Target.Value); it != m_Targets.end())
                 {
-                    view = it->second.SampleView;
-                    readTargets[i] = &it->second;
-                    barriers |= it->second.Layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                    Target* read = &it->second;
+                    if (slot.Target == pass.Color || slot.Target == pass.Depth)
+                    {
+                        if (copiedAttachment != slot.Target)
+                        {
+                            attachmentCopy = copyOf(it->second);
+                            copiedAttachment = slot.Target;
+                            barriers = true;
+                        }
+                        read = attachmentCopy;
+                    }
+                    if (read)
+                    {
+                        view = read->SampleView;
+                        readTargets[i] = read;
+                        barriers |= read->Layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                    }
                 }
             }
             if (!view)

@@ -10,6 +10,8 @@ namespace blackout::nv2a::kelvin
     constexpr std::uint32_t MethodSpace = 0x2000;
 
     constexpr std::uint32_t NoOperation = 0x0100;
+    // Waits for the pending flip before rendering goes on.
+    constexpr std::uint32_t FlipStall = 0x0130;
 
     // Surfaces: the clip rectangle's x and width, y and height (16 bits each); the
     // formats; the pitches (color low, zeta high); the offsets into their DMA contexts.
@@ -19,6 +21,15 @@ namespace blackout::nv2a::kelvin
     constexpr std::uint32_t SetSurfacePitch = 0x020C;
     constexpr std::uint32_t SetSurfaceColorOffset = 0x0210;
     constexpr std::uint32_t SetSurfaceZetaOffset = 0x0214;
+
+    // Stencil writes (bit 0), a floating-point depth buffer (12), perspective-correct
+    // depth, a W buffer (16), and color space conversion (28 to 31).
+    constexpr std::uint32_t SetControl0 = 0x0290;
+    constexpr std::uint32_t Control0StencilWrite = 0x00000001;
+    constexpr std::uint32_t Control0FloatDepth = 0x00001000;
+    constexpr std::uint32_t Control0WBuffer = 0x00010000;
+    constexpr std::uint32_t Control0PerspectiveDepth = 0x00100000;
+    constexpr std::uint32_t Control0ColorSpaceConvert = 0x10000000;
 
     // Register combiners.
     constexpr std::uint32_t SetCombinerAlphaInput = 0x0260;

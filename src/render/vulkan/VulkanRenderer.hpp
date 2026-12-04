@@ -77,6 +77,9 @@ namespace blackout::render
             VkImageView SampleView = VK_NULL_HANDLE;
             VkDeviceMemory Memory = VK_NULL_HANDLE;
             VkImageLayout Layout = VK_IMAGE_LAYOUT_UNDEFINED;
+            // A target of the same shape that draws sampling this one, while it is their
+            // own attachment, read; made the first time one does.
+            TargetHandle Copy;
         };
 
         struct Texture
@@ -208,6 +211,9 @@ namespace blackout::render
         void beginRendering();
         void suspendRendering();
         void resumeRendering();
+        // Copies a target into its copy, outside the pass's rendering, and returns the copy
+        // ready to be sampled; nullptr when the copy cannot be made.
+        Target* copyOf(Target& target);
         StreamAllocation stream(VkDeviceSize size, VkDeviceSize alignment);
         VkDeviceMemory allocate(const VkMemoryRequirements& requirements, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags fallback);
         VkPipeline pipeline(const PipelineDescription& description);

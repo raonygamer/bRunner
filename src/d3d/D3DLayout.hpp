@@ -46,6 +46,24 @@ namespace blackout::d3d::layout
         // D3DRS_PRESENTATIONINTERVAL, 0x7F: the device's initialization sets it from
         // D3DPRESENT_PARAMETERS (0x27297F), and each swap reads it (0x276E40).
         static constexpr Address PresentationInterval = Base + 0x7F * 4;
+        // D3DRS_ZENABLE and D3DRS_STENCILENABLE, which D3DDevice_SetRenderTarget turns into
+        // the depth and stencil tests for a target with a depth buffer (0x26A67B, 0x26A6A2).
+        static constexpr Address ZEnable = Base + 0x8F * 4;
+        static constexpr Address StencilEnable = Base + 0x90 * 4;
+        // D3DRS_DXT1NOISEENABLE (D3DDevice_SetRenderState_Dxt1NoiseEnable 0x26E0D7).
+        static constexpr Address Dxt1NoiseEnable = Base + 0x9F * 4;
+        // D3DRS_YUVENABLE (D3DDevice_SetRenderState_YuvEnable 0x26E0FB).
+        static constexpr Address YuvEnable = Base + 0xA0 * 4;
+        // D3DZB_USEW, the value of D3DRS_ZENABLE for a W buffer.
+        static constexpr std::uint32_t UseW = 2;
+    };
+
+    // The viewports the library sets.
+    struct Viewport
+    {
+        // The whole render target, which D3DDevice_SetRenderTarget resets the viewport to
+        // (0x26A700).
+        static constexpr Address WholeTarget = 0x0027860C;
     };
 
     // The library's static device, CDevice. Offsets are shown by BLACK's code at the
@@ -72,6 +90,9 @@ namespace blackout::d3d::layout
         Address PushThreshold;
         // Direct3D_CreateDevice ors BehaviorFlags & 0x10 into it (0x26C656 to 0x26C672).
         std::uint32_t Flags;
+        // Set while a flip waits to be stalled on, which D3DDevice_SetRenderTarget pushes
+        // and clears when the back buffer becomes the target again (0x26A6CB to 0x26A6E7).
+        static constexpr std::uint32_t FlipStallPending = 0x100;
         std::array<std::uint8_t, 0x18> Unknown0C;
         // The push buffer (D3D_MakeRequestedSpace 0x26CE4E and 0x26CE17).
         Address PushBase;
@@ -103,12 +124,20 @@ namespace blackout::d3d::layout
         // scales the viewport by them (0x26AD01, 0x26AD55).
         float SampleScaleX;
         float SampleScaleY;
-        std::array<std::uint8_t, 0x1A04 - 0x964> Unknown964;
+        std::array<std::uint8_t, 0x96C - 0x964> Unknown964;
+        // How many samples a pixel of the back buffer spans across and down, which
+        // D3D_UpdateTargetShape makes the sample scale while the back buffer is the render
+        // target (0x26EE9B, 0x26EEA1 to 0x26F099).
+        float BackBufferScaleX;
+        float BackBufferScaleY;
+        std::array<std::uint8_t, 0x1A04 - 0x974> Unknown974;
         // The surfaces D3DDevice_GetRenderTarget2 (0x26AA65) and
         // D3DDevice_GetDepthStencilSurface2 (0x26AAA5) return.
         Address RenderTarget;
         Address DepthStencil;
-        std::array<std::uint8_t, 0x8> Unknown1A0C;
+        // NV097_SET_SURFACE_FORMAT's value for them (D3DDevice_SetRenderTarget 0x26A6FA).
+        std::uint32_t SurfaceFormat;
+        std::array<std::uint8_t, 0x4> Unknown1A10;
         // The back buffer and the front buffer (XDK 5849 D3DDevice_GetBackBuffer2).
         Address BackBuffer;
         Address FrontBuffer;
@@ -148,8 +177,10 @@ namespace blackout::d3d::layout
     static_assert(offsetof(Device, DepthScale) == 0x948);
     static_assert(offsetof(Device, TargetWidth) == 0x954);
     static_assert(offsetof(Device, SampleScaleY) == 0x960);
+    static_assert(offsetof(Device, BackBufferScaleY) == 0x970);
     static_assert(offsetof(Device, RenderTarget) == 0x1A04);
     static_assert(offsetof(Device, DepthStencil) == 0x1A08);
+    static_assert(offsetof(Device, SurfaceFormat) == 0x1A0C);
     static_assert(offsetof(Device, BackBuffer) == 0x1A14);
     static_assert(offsetof(Device, FrontBuffer) == 0x1A18);
     static_assert(offsetof(Device, AutoDepth) == 0x1A20);
@@ -196,14 +227,19 @@ namespace blackout::d3d::layout
         // The physical address of the pixels.
         std::uint32_t Data;
         std::uint32_t Lock;
-        // NV2A texture format: DMA context, dimensions, D3DFORMAT in bits 8 to 15, levels.
+        // NV2A texture format: DMA context, dimensions, D3DFORMAT in bits 8 to 15, levels,
+        // and for swizzled surfaces log2 of the width in bits 20 to 23 and of the height in
+        // 24 to 27.
         std::uint32_t Format;
-        // Width - 1 in bits 0 to 11, height - 1 in 12 to 23, pitch / 64 - 1 in 24 to 31.
+        // Width - 1 in bits 0 to 11, height - 1 in 12 to 23, pitch / 64 - 1 in 24 to 31;
+        // 0 for swizzled surfaces, whose shape is in Format.
         std::uint32_t Size;
         Address Parent;
 
+        static constexpr std::uint32_t TypeMask = 0x00070000;
         static constexpr std::uint32_t TypeSurface = 0x00050000;
         static constexpr std::uint32_t DeviceReference = 0x00080000;
+        static constexpr std::uint32_t DeviceReferenceMask = 0x00780000;
         // Made by the library itself, as the device's frame buffers are: the library's own
         // device initialization gives its depth buffer one reference and this flag, 0x1050001
         // (0x272E07), so that it outlives the device setting another depth buffer.

@@ -6,10 +6,12 @@
 #include "d3d/VerticalBlank.hpp"
 #include "nv2a/GPU.hpp"
 
+#include <bjit/HostCall.hpp>
 #include <bjit/Memory.hpp>
 #include <bkrnl/Kernel.hpp>
 
 #include <cstdint>
+#include <initializer_list>
 #include <vector>
 
 namespace blackout::d3d
@@ -37,6 +39,11 @@ namespace blackout::d3d
         // CDevice_KickOff and D3D_BlockOnTime: run what the title pushed.
         void kickOff();
 
+        // D3DDevice_SetRenderTarget: later draws and clears go to target, or the current
+        // render target where it is null, and depth, which may be null. Calls the library's
+        // helpers that keep the device's bookkeeping through frame.
+        void setRenderTarget(bjit::CallFrame& frame, bjit::Address target, bjit::Address depth);
+
         // D3DDevice_Swap's wait for the last frame shown to have had its presentation
         // interval of vertical blanks, as the library's flips wait on the display. Called by
         // the thread that swaps, without the replacement's lock, before swap.
@@ -49,6 +56,18 @@ namespace blackout::d3d
         {
             return *bjit::toPointer<layout::Device>(layout::Device::Instance);
         }
+
+        // Takes one of the library's internal references to a resource, as the library does,
+        // with one to a surface's parent texture too when it is the surface's first.
+        void addInternalReference(bjit::Address resource);
+        // Hands a resource the device is done with back to the library, marked as used up to
+        // the device's time.
+        void releaseInternalReference(bjit::CallFrame& frame, bjit::Address resource);
+        // Pushes the state that follows from the surfaces bound: the depth buffer's control
+        // bits, the depth and stencil tests, and a pending flip's stall.
+        void pushSurfaceState(bjit::Address target, bjit::Address depth);
+        // Writes words at the push pointer, making room first when it is past the threshold.
+        void push(std::initializer_list<std::uint32_t> words);
 
         // The GPU has reached the device's time.
         void completeWork() noexcept;

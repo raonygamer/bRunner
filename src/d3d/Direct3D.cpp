@@ -47,6 +47,10 @@ namespace blackout::d3d
         {
             m_Device.kickOff();
         });
+        bind(symbols::D3DDevice_SetRenderTarget, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
+        {
+            m_Device.setRenderTarget(frame, frame.argument(0), frame.argument(1));
+        });
         // The wait for the display is outside the lock, so that other threads' calls go on.
         m_Recompiler.bindFunction(symbols::D3DDevice_Swap, [this](CallFrame& frame)
         {
