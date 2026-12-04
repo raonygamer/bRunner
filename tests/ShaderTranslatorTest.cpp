@@ -1,6 +1,7 @@
 #include "Check.hpp"
 #include "SPIRVValidation.hpp"
 
+#include "shader/nv2a/DisplayShaders.hpp"
 #include "shader/nv2a/FragmentShaderTranslator.hpp"
 #include "shader/nv2a/VertexShaderTranslator.hpp"
 
@@ -118,6 +119,12 @@ namespace blackout::tests
                                                                                                                                                     : TextureKind::Normalized2D;
                 BLACKOUT_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
             }
+        });
+
+        const TestCase s_Display("The display's shaders are valid", []
+        {
+            BLACKOUT_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
+            BLACKOUT_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
         });
     }
 }

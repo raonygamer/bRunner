@@ -74,6 +74,7 @@ add_library(BlackoutCore STATIC
     src/render/vulkan/VulkanDraw.cpp
     src/render/vulkan/VulkanRenderer.cpp
     src/render/vulkan/VulkanResources.cpp
+    src/shader/nv2a/DisplayShaders.cpp
     src/shader/nv2a/FragmentShaderTranslator.cpp
     src/shader/nv2a/VertexShaderTranslator.cpp
     src/shader/spirv/SPIRVBuilder.cpp

@@ -205,6 +205,14 @@ namespace blackout::d3d
         device.SampleScaleY = 1.0f;
         device.BackBufferScaleX = 1.0f;
         device.BackBufferScaleY = 1.0f;
+        // Both gamma ramps start as identities, as the miniport makes them (0x273223).
+        for (layout::GammaRamp& ramp : device.GammaRamps)
+        {
+            for (std::uint32_t entry = 0; entry < layout::GammaRamp::Entries; entry++)
+            {
+                ramp.Red[entry] = ramp.Green[entry] = ramp.Blue[entry] = static_cast<std::uint8_t>(entry);
+            }
+        }
         if (depth)
         {
             const nv2a::ZetaSurface zeta = zetaSurface(depth);
@@ -272,6 +280,15 @@ namespace blackout::d3d
         kickOff();
         if (flags & s_SwapFinish)
         {
+            // The vertical blank that shows the swap loads the ramp the title set for it
+            // (0x273BC1 to 0x273BEF).
+            const std::uint32_t parity = device.SwapCount & 1;
+            if (device.GammaRampPending[parity])
+            {
+                const layout::GammaRamp& ramp = device.GammaRamps[parity];
+                m_GPU.setGammaRamp(ramp.Red, ramp.Green, ramp.Blue);
+                device.GammaRampPending[parity] = 0;
+            }
             // One back buffer, drawn into again once shown: the renderer has copied it by then.
             m_GPU.present(colorSurface(device.BackBuffer));
             device.SwapCount++;

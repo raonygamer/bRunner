@@ -41,6 +41,8 @@ namespace blackout::nv2a
     class GPU final : public MethodSink
     {
     public:
+        static constexpr std::uint32_t GammaEntries = 256;
+
         explicit GPU(render::Renderer& renderer);
         ~GPU();
         GPU(const GPU&) = delete;
@@ -75,7 +77,10 @@ namespace blackout::nv2a
         }
 
         void clear(const ClearRequest& request);
-        // Ends the frame, showing source.
+        // The display's gamma ramp, which maps each channel of what present shows. It
+        // starts as the identity.
+        void setGammaRamp(std::span<const std::uint8_t, GammaEntries> red, std::span<const std::uint8_t, GammaEntries> green, std::span<const std::uint8_t, GammaEntries> blue);
+        // Ends the frame, showing source through the gamma ramp.
         void present(const ColorSurface& source);
 
     private:
@@ -128,6 +133,9 @@ namespace blackout::nv2a
         // Fills the call's textures and the fragment shader key's texture kinds.
         void bindTextures(render::DrawCall& call, shader::nv2a::FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants);
         void fillState(render::DrawCall& call) const;
+        // Draws source through the gamma ramp into the display target, returning it, or
+        // nothing where the renderer cannot.
+        render::TargetHandle applyGamma(render::TargetHandle source, render::Extent size);
         shader::nv2a::FragmentShaderKey fragmentKey() const;
         void fillFragmentConstants(shader::nv2a::FragmentConstants& constants) const;
         void fillVertexConstants(shader::nv2a::VertexConstants& constants) const;
@@ -157,6 +165,17 @@ namespace blackout::nv2a
         shader::nv2a::FragmentConstants m_FragmentConstants{};
         std::uint64_t m_VertexConstantsVersion = 0;
         std::uint64_t m_PassGeneration = 1;
+        // The gamma ramp's texels, blue, green, red and alpha as BGRA8 lays them out, and
+        // what draws through it, made when a ramp other than the identity is first shown.
+        std::array<std::uint8_t, GammaEntries * 4> m_GammaTexels{};
+        bool m_GammaIdentity = true;
+        bool m_GammaChanged = false;
+        bool m_GammaFailed = false;
+        render::TextureHandle m_GammaTexture;
+        render::ShaderHandle m_DisplayVertexShader;
+        render::ShaderHandle m_GammaFragmentShader;
+        render::TargetHandle m_DisplayTarget;
+        render::Extent m_DisplaySize;
         // The open pass's targets and size.
         render::TargetHandle m_PassColor;
         render::TargetHandle m_PassDepth;

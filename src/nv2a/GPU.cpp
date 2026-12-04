@@ -1,6 +1,7 @@
 #include "nv2a/GPU.hpp"
 
 #include "Log.hpp"
+#include "shader/nv2a/DisplayShaders.hpp"
 
 #include <algorithm>
 
@@ -46,6 +47,21 @@ namespace blackout::nv2a
     GPU::~GPU()
     {
         m_Renderer.endPass();
+        if (m_DisplayTarget)
+        {
+            m_Renderer.destroyTarget(m_DisplayTarget);
+        }
+        if (m_GammaTexture)
+        {
+            m_Renderer.destroyTexture(m_GammaTexture);
+        }
+        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader })
+        {
+            if (shader)
+            {
+                m_Renderer.destroyShader(shader);
+            }
+        }
         for (const auto& [key, handle] : m_Targets)
         {
             m_Renderer.destroyTarget(handle);
@@ -281,9 +297,109 @@ namespace blackout::nv2a
         });
     }
 
+    void GPU::setGammaRamp(std::span<const std::uint8_t, GammaEntries> red, std::span<const std::uint8_t, GammaEntries> green, std::span<const std::uint8_t, GammaEntries> blue)
+    {
+        static_assert(GammaEntries == shader::nv2a::DisplayRampEntries);
+        std::array<std::uint8_t, GammaEntries * 4> texels;
+        bool identity = true;
+        for (std::uint32_t entry = 0; entry < GammaEntries; entry++)
+        {
+            texels[entry * 4 + 0] = blue[entry];
+            texels[entry * 4 + 1] = green[entry];
+            texels[entry * 4 + 2] = red[entry];
+            texels[entry * 4 + 3] = 0xFF;
+            identity = identity && red[entry] == entry && green[entry] == entry && blue[entry] == entry;
+        }
+        if (texels == m_GammaTexels && identity == m_GammaIdentity)
+        {
+            return;
+        }
+        m_GammaTexels = texels;
+        m_GammaIdentity = identity;
+        m_GammaChanged = true;
+    }
+
+    render::TargetHandle GPU::applyGamma(render::TargetHandle source, render::Extent size)
+    {
+        if (m_GammaFailed)
+        {
+            return {};
+        }
+        if (!m_GammaTexture)
+        {
+            m_DisplayVertexShader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
+            m_GammaFragmentShader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeGammaFragmentShader());
+            m_GammaTexture = m_Renderer.createTexture({ .Size = { GammaEntries, 1 } });
+            if (!m_DisplayVertexShader || !m_GammaFragmentShader || !m_GammaTexture)
+            {
+                // The frame is still shown, without its ramp.
+                logLine("nv2a: the renderer cannot apply the gamma ramp");
+                m_GammaFailed = true;
+                return {};
+            }
+            m_GammaChanged = true;
+        }
+        if (m_GammaChanged)
+        {
+            m_Renderer.updateTexture(m_GammaTexture, 0, 0, std::as_bytes(std::span(m_GammaTexels)), GammaEntries * 4);
+            m_GammaChanged = false;
+        }
+        if (!m_DisplayTarget || m_DisplaySize != size)
+        {
+            if (m_DisplayTarget)
+            {
+                m_Renderer.destroyTarget(m_DisplayTarget);
+            }
+            m_DisplaySize = size;
+            m_DisplayTarget = m_Renderer.createTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
+            if (!m_DisplayTarget)
+            {
+                logLine("nv2a: no display target ({}x{}) for the gamma ramp", size.Width, size.Height);
+                m_GammaFailed = true;
+                return {};
+            }
+        }
+
+        render::DrawCall call;
+        call.Pipeline.VertexShader = m_DisplayVertexShader;
+        call.Pipeline.FragmentShader = m_GammaFragmentShader;
+        call.Pipeline.ColorFormat = render::Format::BGRA8;
+        call.State.Viewport = { 0, 0, size.Width, size.Height };
+        call.State.Scissor = call.State.Viewport;
+        call.Count = 3;
+        // The source is shown pixel for pixel, and the ramp looked up entry by entry.
+        const render::SamplerDescription exact{
+            .Minify = render::Filter::Nearest,
+            .Magnify = render::Filter::Nearest,
+            .U = render::AddressMode::ClampToEdge,
+            .V = render::AddressMode::ClampToEdge,
+            .W = render::AddressMode::ClampToEdge,
+        };
+        render::TextureBinding& shownSlot = call.Textures[shader::nv2a::DisplaySourceBinding - render::binding::FirstTexture];
+        shownSlot.Target = source;
+        shownSlot.Sampler = exact;
+        render::TextureBinding& rampSlot = call.Textures[shader::nv2a::DisplayRampBinding - render::binding::FirstTexture];
+        rampSlot.Texture = m_GammaTexture;
+        rampSlot.Sampler = exact;
+        m_Renderer.beginPass(m_DisplayTarget, {}, size, false);
+        m_Renderer.draw(call);
+        m_Renderer.endPass();
+        return m_DisplayTarget;
+    }
+
     void GPU::present(const ColorSurface& source)
     {
-        m_Renderer.present(colorTarget(source), { source.Memory.Width, source.Memory.Height });
+        const render::Extent size{ source.Memory.Width, source.Memory.Height };
+        render::TargetHandle shown = colorTarget(source);
+        if (shown && !m_GammaIdentity)
+        {
+            m_Renderer.endPass();
+            if (const render::TargetHandle corrected = applyGamma(shown, size))
+            {
+                shown = corrected;
+            }
+        }
+        m_Renderer.present(shown, size);
         m_Textures.sweep(m_Renderer.frameIndex());
     }
 }

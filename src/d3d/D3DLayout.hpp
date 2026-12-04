@@ -66,6 +66,18 @@ namespace blackout::d3d::layout
         static constexpr Address WholeTarget = 0x0027860C;
     };
 
+    // D3DGAMMARAMP: what the display maps each channel's value to.
+    struct GammaRamp
+    {
+        static constexpr std::uint32_t Entries = 256;
+
+        std::array<std::uint8_t, Entries> Red;
+        std::array<std::uint8_t, Entries> Green;
+        std::array<std::uint8_t, Entries> Blue;
+    };
+
+    static_assert(sizeof(GammaRamp) == 0x300);
+
     // The library's static device, CDevice. Offsets are shown by BLACK's code at the
     // addresses given; the rest of the device is padding until a replacement needs it.
     struct Device
@@ -164,7 +176,17 @@ namespace blackout::d3d::layout
         // Vertical blanks so far (0x273C66 to 0x273C73), which
         // D3DDevice_GetDisplayFieldStatus returns (0x26B615).
         std::uint32_t VerticalBlankCount;
-        std::array<std::uint8_t, 0x2478 - 0x1DEC> Unknown1DEC;
+        std::array<std::uint8_t, 0x1E04 - 0x1DEC> Unknown1DEC;
+        // Two gamma ramps, one per swap parity: the title's D3DDevice_SetGammaRamp,
+        // inlined at 0x17643F, copies its ramp into the one of the swap being drawn when
+        // it differs from the current one, makes it current and marks it pending. The
+        // vertical blank interrupt loads a pending ramp into the display when that swap
+        // shows (0x273BC1 to 0x273BEF). The miniport's start makes both identities
+        // (0x27315A, 0x273223).
+        std::array<GammaRamp, 2> GammaRamps;
+        std::array<std::uint32_t, 2> GammaRampPending;
+        std::uint32_t CurrentGammaRamp;
+        std::array<std::uint8_t, 0x2478 - 0x2410> Unknown2410;
         // Swaps so far, which D3DDevice_Swap counts and returns (0x277400, 0x277479).
         std::uint32_t SwapCount;
         std::array<std::uint8_t, Size - 0x247C> Unknown247C;
@@ -189,6 +211,9 @@ namespace blackout::d3d::layout
     static_assert(offsetof(Device, MiniportEvent) == 0x1C28 + 0x1A4);
     static_assert(offsetof(Device, FlipCount) == 0x1C28 + 0x1BC);
     static_assert(offsetof(Device, VerticalBlankCount) == 0x1C28 + 0x1C0);
+    static_assert(offsetof(Device, GammaRamps) == 0x1C28 + 0x1DC);
+    static_assert(offsetof(Device, GammaRampPending) == 0x2404);
+    static_assert(offsetof(Device, CurrentGammaRamp) == 0x240C);
     static_assert(offsetof(Device, SwapCount) == 0x2478);
     static_assert(sizeof(Device) == Device::Size);
 
