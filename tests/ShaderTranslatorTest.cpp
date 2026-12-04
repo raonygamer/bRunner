@@ -3,6 +3,7 @@
 
 #include "shader/nv2a/DisplayShaders.hpp"
 #include "shader/nv2a/FragmentShaderTranslator.hpp"
+#include "shader/nv2a/GeneralShaders.hpp"
 #include "shader/nv2a/SurfaceShaders.hpp"
 #include "shader/nv2a/VertexShaderTranslator.hpp"
 
@@ -119,6 +120,19 @@ namespace blackout::tests
                 modes.Textures[stage] = mode == 0x2 || mode == 0xD ? TextureKind::Volume : mode == 0x3 || mode == 0xB || mode == 0xC || mode == 0xE ? TextureKind::Cube
                                                                                                                                                     : TextureKind::Normalized2D;
                 BLACKOUT_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
+            }
+        });
+
+        const TestCase s_General("The general shaders of every variant are valid", []
+        {
+            BLACKOUT_CHECK(valid(writeGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
+            BLACKOUT_CHECK(valid(writeGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
+            for (const TextureKind kind : { TextureKind::Normalized2D, TextureKind::Cube, TextureKind::Volume })
+            {
+                GeneralFragmentVariant variant{ .FlatShading = kind == TextureKind::Cube };
+                variant.Dimensions.fill(TextureKind::Normalized2D);
+                variant.Dimensions[3] = kind;
+                BLACKOUT_CHECK(valid(writeGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
             }
         });
 

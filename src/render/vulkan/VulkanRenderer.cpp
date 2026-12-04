@@ -476,6 +476,33 @@ namespace blackout::render
         return features.all();
     }
 
+    bool VulkanRenderer::deviceLinksQuickly(VkPhysicalDevice device) const
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        std::uint32_t count = 0;
+        vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
+        std::vector<VkExtensionProperties> extensions(count);
+        vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
+        const auto offered = [&](const char* name)
+        {
+            return std::ranges::any_of(extensions, [&](const VkExtensionProperties& extension)
+            {
+                return std::strcmp(extension.extensionName, name) == 0;
+            });
+        };
+        if (!offered(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME) || !offered(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME))
+        {
+            return false;
+        }
+        VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT feature{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT };
+        VkPhysicalDeviceFeatures2 features{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &feature };
+        vk.vkGetPhysicalDeviceFeatures2(device, &features);
+        VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT property{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT };
+        VkPhysicalDeviceProperties2 properties{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &property };
+        vk.vkGetPhysicalDeviceProperties2(device, &properties);
+        return feature.graphicsPipelineLibrary && property.graphicsPipelineLibraryFastLinking;
+    }
+
     bool VulkanRenderer::deviceCanPresent(VkPhysicalDevice device, std::uint32_t family) const
     {
         const VulkanLoader& vk = *m_Vulkan;
@@ -508,9 +535,19 @@ namespace blackout::render
         vk.vkGetPhysicalDeviceFeatures2(m_PhysicalDevice, &available);
         m_Capabilities.BlockCompression = available.features.textureCompressionBC == VK_TRUE;
         m_Capabilities.DepthClamp = available.features.depthClamp == VK_TRUE;
+        // Fallback shaders stand in for pipelines still being built where the device links
+        // pipelines from libraries quickly; elsewhere draws wait for their pipelines.
+        // BLACKOUT_FALLBACK_SHADERS=0 turns them off.
+        const char* fallbackSetting = std::getenv("BLACKOUT_FALLBACK_SHADERS");
+        m_Capabilities.FallbackShaders = !(fallbackSetting && std::string_view(fallbackSetting) == "0") && deviceLinksQuickly(m_PhysicalDevice);
+        m_FallbackAlways = m_Capabilities.FallbackShaders && fallbackSetting && std::string_view(fallbackSetting) == "always";
+        VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraries{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT,
+            .graphicsPipelineLibrary = VK_TRUE,
+        };
         const VkPhysicalDeviceFeatures2 features{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-            .pNext = required.chain(nullptr),
+            .pNext = required.chain(m_Capabilities.FallbackShaders ? &libraries : nullptr),
             .features = {
                 .depthClamp = available.features.depthClamp,
                 .textureCompressionBC = available.features.textureCompressionBC,
@@ -527,6 +564,11 @@ namespace blackout::render
         if (m_Surface)
         {
             extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        }
+        if (m_Capabilities.FallbackShaders)
+        {
+            extensions.push_back(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
+            extensions.push_back(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
         }
         const VkDeviceCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,

@@ -116,6 +116,42 @@ namespace blackout::nv2a
             return layout;
         }
 
+        // The general shaders' pipeline for a draw: the draw's own, but for the shaders, and
+        // for vertex inputs, which the general vertex shader reads all of, as floats.
+        void fillFallback(render::DrawCall& call, const ShaderCache::Shaders& vertex, const ShaderCache::Shaders& fragment)
+        {
+            render::PipelineDescription& fallback = call.Fallback;
+            fallback = call.Pipeline;
+            fallback.VertexShader = vertex.General;
+            fallback.FragmentShader = fragment.General;
+            std::uint32_t provided = 0;
+            for (std::uint32_t i = 0; i < fallback.AttributeCount; i++)
+            {
+                render::VertexAttribute& attribute = fallback.Attributes[i];
+                // Packed normals reach the general shader as a float's bits.
+                if (attribute.Format.Type == render::VertexComponent::UInt32)
+                {
+                    attribute.Format.Type = render::VertexComponent::Float32;
+                }
+                provided |= 1u << attribute.Location;
+            }
+            // The inputs the draw does not supply read a byte of its first binding, or of
+            // one of zeros; the general shader takes their inline values instead.
+            if (fallback.BindingCount == 0)
+            {
+                fallback.Bindings[fallback.BindingCount++] = { 0 };
+            }
+            for (std::uint32_t location = 0; location < kelvin::Attributes; location++)
+            {
+                if (!(provided >> location & 1))
+                {
+                    fallback.Attributes[fallback.AttributeCount++] = { static_cast<std::uint8_t>(location), 0, { render::VertexComponent::UNorm8, 1 }, 0 };
+                }
+            }
+            call.FallbackVertexData = vertex.GeneralData;
+            call.FallbackFragmentData = fragment.GeneralData;
+        }
+
         // Title memory in the physical window, where all of it is.
         const std::byte* physical(bjit::Address address, std::size_t bytes)
         {
@@ -653,19 +689,20 @@ namespace blackout::nv2a
                     arrays[arrayCount++] = { .Attribute = attribute, .Layout = layout, .Start = layout.Address + first * layout.Stride, .Base = 0, .Binding = std::nullopt };
                 }
             }
-            std::sort(arrays.begin(), arrays.begin() + arrayCount, [](const ArrayAttribute& a, const ArrayAttribute& b)
+            const std::span<ArrayAttribute> enabled = std::span(arrays).first(arrayCount);
+            std::sort(enabled.begin(), enabled.end(), [](const ArrayAttribute& a, const ArrayAttribute& b)
             {
                 return a.Start < b.Start;
             });
-            for (std::uint32_t group = 0; group < arrayCount;)
+            for (std::uint32_t group = 0; group < enabled.size();)
             {
-                const bjit::Address base = arrays[group].Start;
-                const std::uint32_t stride = arrays[group].Layout.Stride;
+                const bjit::Address base = enabled[group].Start;
+                const std::uint32_t stride = enabled[group].Layout.Stride;
                 std::uint32_t end = group;
                 std::size_t bytes = 0;
-                for (; end < arrayCount; end++)
+                for (; end < enabled.size(); end++)
                 {
-                    const ArrayAttribute& member = arrays[end];
+                    const ArrayAttribute& member = enabled[end];
                     const bjit::Address offset = member.Start - base;
                     if (end != group && (member.Layout.Stride != stride || offset >= stride))
                     {
@@ -680,13 +717,13 @@ namespace blackout::nv2a
                     call.Vertices[binding] = { data, bytes };
                     for (; group < end; group++)
                     {
-                        arrays[group].Base = base;
-                        arrays[group].Binding = binding;
+                        enabled[group].Base = base;
+                        enabled[group].Binding = binding;
                     }
                 }
                 group = end;
             }
-            for (const ArrayAttribute& array : std::span(arrays).first(arrayCount))
+            for (const ArrayAttribute& array : enabled)
             {
                 if (array.Binding)
                 {
@@ -811,13 +848,19 @@ namespace blackout::nv2a
         {
             return;
         }
-        call.Pipeline.VertexShader = m_Shaders.vertexShader(vertexKey);
-        call.Pipeline.FragmentShader = m_Shaders.fragmentShader(fragmentKey);
+        const ShaderCache::Shaders vertexShaders = m_Shaders.vertexShader(vertexKey);
+        const ShaderCache::Shaders fragmentShaders = m_Shaders.fragmentShader(fragmentKey);
+        call.Pipeline.VertexShader = vertexShaders.Specialized;
+        call.Pipeline.FragmentShader = fragmentShaders.Specialized;
         if (!call.Pipeline.VertexShader || !call.Pipeline.FragmentShader)
         {
             return;
         }
         fillState(call);
+        if (vertexShaders.General && fragmentShaders.General)
+        {
+            fillFallback(call, vertexShaders, fragmentShaders);
+        }
         const std::uint64_t version = mix(m_Kelvin.vertexUniformGeneration(), m_PassGeneration);
         if (version != m_VertexConstantsVersion)
         {

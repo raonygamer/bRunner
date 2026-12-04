@@ -34,6 +34,9 @@ namespace blackout::render
         // SPIR-V module whose entry point is main.
         virtual ShaderHandle createShader(ShaderStage stage, std::span<const std::uint32_t> module) = 0;
         virtual void destroyShader(ShaderHandle shader) = 0;
+        // Readies a shader that draws give as a fallback, ahead of the first of them, where
+        // the renderer reports Capabilities::FallbackShaders.
+        virtual void prepareFallback(ShaderHandle shader) = 0;
         virtual TextureHandle createTexture(const TextureDescription& description) = 0;
         // Replaces one level of one face or slice range with texels laid out as the texture's
         // format is, rows rowPitch bytes apart. A volume's level takes all of its slices,

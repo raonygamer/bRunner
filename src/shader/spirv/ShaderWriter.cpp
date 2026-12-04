@@ -132,11 +132,17 @@ namespace blackout::shader
 
     ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name)
     {
-        const ID vec4 = type(ScalarKind::Float, 4);
+        return uniformBlock(binding, vec4ArrayLengths, {}, name);
+    }
+
+    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name)
+    {
         std::vector<ID> members;
-        for (const std::uint32_t length : vec4ArrayLengths)
+        for (std::size_t i = 0; i < vec4ArrayLengths.size(); i++)
         {
-            // Arrays of one length are one type, whose stride is decorated once.
+            const std::uint32_t length = vec4ArrayLengths[i];
+            const ID vec4 = type(i < kinds.size() ? kinds[i] : ScalarKind::Float, 4);
+            // Arrays of one type and length are one type, whose stride is decorated once.
             const ID array = m_Builder.typeArray(vec4, m_Builder.constantUInt(length));
             if (std::ranges::find(m_StridedArrays, array) == m_StridedArrays.end())
             {
@@ -157,14 +163,26 @@ namespace blackout::shader
         m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { 0 });
         m_Builder.decorate(variable, spv::Decoration::Binding, { binding });
         m_Builder.name(variable, name);
+        if (!kinds.empty())
+        {
+            m_BlockKinds.emplace_back(variable, std::vector<ScalarKind>(kinds.begin(), kinds.end()));
+        }
         return variable;
     }
 
     ShaderValue ShaderWriter::member(ID block, std::uint32_t memberIndex, ShaderValue index)
     {
-        const ID vec4 = type(ScalarKind::Float, 4);
+        ScalarKind kind = ScalarKind::Float;
+        for (const auto& [variable, kinds] : m_BlockKinds)
+        {
+            if (variable == block && memberIndex < kinds.size())
+            {
+                kind = kinds[memberIndex];
+            }
+        }
+        const ID vec4 = type(kind, 4);
         const ID pointer = m_Builder.op(spv::Op::OpAccessChain, pointerType(spv::StorageClass::Uniform, vec4), { block, m_Builder.constantInt(static_cast<std::int32_t>(memberIndex)), index.ID });
-        return value(m_Builder.op(spv::Op::OpLoad, vec4, { pointer }), ScalarKind::Float, 4);
+        return value(m_Builder.op(spv::Op::OpLoad, vec4, { pointer }), kind, 4);
     }
 
     ShaderValue ShaderWriter::member(ID block, std::uint32_t memberIndex, std::uint32_t index)
@@ -208,6 +226,21 @@ namespace blackout::shader
         return pointer;
     }
 
+    ShaderWriter::ID ShaderWriter::arrayVariable(std::uint32_t count, ShaderValue initial)
+    {
+        const ID vec4 = type(ScalarKind::Float, 4);
+        const ID arrayType = m_Builder.typeArray(vec4, m_Builder.constantUInt(count));
+        const ID pointer = m_Builder.functionVariable(pointerType(spv::StorageClass::Function, arrayType));
+        const std::vector<std::uint32_t> elements(count, initial.ID);
+        m_Builder.opVoid(spv::Op::OpStore, { pointer, m_Builder.op(spv::Op::OpCompositeConstruct, arrayType, elements) });
+        return pointer;
+    }
+
+    ShaderWriter::ID ShaderWriter::element(ID array, ShaderValue index)
+    {
+        return m_Builder.op(spv::Op::OpAccessChain, pointerType(spv::StorageClass::Function, type(ScalarKind::Float, 4)), { array, index.ID });
+    }
+
     ShaderValue ShaderWriter::load(ID pointer, ScalarKind kind, std::uint32_t components)
     {
         return value(m_Builder.op(spv::Op::OpLoad, type(kind, components), { pointer }), kind, components);
@@ -238,6 +271,15 @@ namespace blackout::shader
             operands[2 + i] = (mask >> (3 - i) & 1) ? i : 4 + i;
         }
         store(pointer, value(m_Builder.op(spv::Op::OpVectorShuffle, type(ScalarKind::Float, 4), operands), ScalarKind::Float, 4));
+    }
+
+    ShaderValue ShaderWriter::componentAt(ShaderValue source, ShaderValue index)
+    {
+        if (source.Components == 1)
+        {
+            return source;
+        }
+        return value(m_Builder.op(spv::Op::OpVectorExtractDynamic, type(source.Kind, 1), { source.ID, index.ID }), source.Kind, 1);
     }
 
     ShaderValue ShaderWriter::swizzle(ShaderValue source, std::span<const std::uint32_t> components)
@@ -485,6 +527,66 @@ namespace blackout::shader
     ShaderValue ShaderWriter::integer(spv::Op opcode, ShaderValue a, ShaderValue b)
     {
         return binary(opcode, a, b);
+    }
+
+    ShaderValue ShaderWriter::bits(ShaderValue source, std::uint32_t bit, std::uint32_t length)
+    {
+        return bits(source, constantUInt(bit), length);
+    }
+
+    ShaderValue ShaderWriter::bits(ShaderValue source, ShaderValue bit, std::uint32_t length)
+    {
+        const ShaderValue count = source.Kind == ScalarKind::Int ? constantInt(static_cast<std::int32_t>(length)) : constantUInt(length);
+        const spv::Op opcode = source.Kind == ScalarKind::Int ? spv::Op::OpBitFieldSExtract : spv::Op::OpBitFieldUExtract;
+        return value(m_Builder.op(opcode, type(source.Kind, source.Components), { source.ID, bit.ID, count.ID }), source.Kind, source.Components);
+    }
+
+    ShaderValue ShaderWriter::bitSet(ShaderValue source, std::uint32_t bit)
+    {
+        const ShaderValue one = source.Kind == ScalarKind::Int ? constantInt(1) : constantUInt(1);
+        return compare(spv::Op::OpIEqual, bits(source, bit, 1), one);
+    }
+
+    ShaderValue ShaderWriter::equals(ShaderValue source, std::uint32_t number)
+    {
+        const ShaderValue other = source.Kind == ScalarKind::Int ? constantInt(static_cast<std::int32_t>(number)) : constantUInt(number);
+        return compare(spv::Op::OpIEqual, source, other);
+    }
+
+    ShaderWriter::ID ShaderWriter::beginSelection(ShaderValue condition, ID body)
+    {
+        const ID merge = m_Builder.reserve();
+        m_Builder.opVoid(spv::Op::OpSelectionMerge, { merge, word(spv::SelectionControlMask::MaskNone) });
+        m_Builder.opVoid(spv::Op::OpBranchConditional, { condition.ID, body, merge });
+        return merge;
+    }
+
+    void ShaderWriter::endSelection(ID merge)
+    {
+        m_Builder.opVoid(spv::Op::OpBranch, { merge });
+        m_Builder.block(merge);
+    }
+
+    ShaderWriter::Loop ShaderWriter::beginLoop(ID counter, ShaderValue count)
+    {
+        const Loop blocks{ m_Builder.reserve(), m_Builder.reserve(), m_Builder.reserve() };
+        const ID body = m_Builder.reserve();
+        m_Builder.opVoid(spv::Op::OpBranch, { blocks.Header });
+        m_Builder.block(blocks.Header);
+        const ShaderValue running = compare(spv::Op::OpSLessThan, load(counter, ScalarKind::Int, 1), count);
+        m_Builder.opVoid(spv::Op::OpLoopMerge, { blocks.Merge, blocks.Continue, word(spv::LoopControlMask::MaskNone) });
+        m_Builder.opVoid(spv::Op::OpBranchConditional, { running.ID, body, blocks.Merge });
+        m_Builder.block(body);
+        return blocks;
+    }
+
+    void ShaderWriter::endLoop(const Loop& blocks, ID counter)
+    {
+        m_Builder.opVoid(spv::Op::OpBranch, { blocks.Continue });
+        m_Builder.block(blocks.Continue);
+        store(counter, add(load(counter, ScalarKind::Int, 1), constantInt(1)));
+        m_Builder.opVoid(spv::Op::OpBranch, { blocks.Header });
+        m_Builder.block(blocks.Merge);
     }
 
     void ShaderWriter::discardIf(ShaderValue condition)

@@ -2,10 +2,14 @@
 
 #include "render/Renderer.hpp"
 #include "shader/nv2a/FragmentShaderTranslator.hpp"
+#include "shader/nv2a/GeneralShaders.hpp"
 #include "shader/nv2a/VertexShaderTranslator.hpp"
 
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <span>
 #include <unordered_map>
 
 namespace blackout::nv2a
@@ -17,29 +21,63 @@ namespace blackout::nv2a
     // made when the cache is: before the title draws, so that the renderer can make what
     // it needs for them ahead of the draws. The keys, not the translations, are kept, so
     // that a newer translator's code replaces an older one's.
+    //
+    // Where the renderer has fallback shaders, each shader comes with the general shader
+    // that stands in for it and the data that general shader reads in place of its code.
     class ShaderCache
     {
     public:
+        // A specialized shader, and where the renderer has them, its general stand-in and
+        // the stand-in's data.
+        struct Shaders
+        {
+            render::ShaderHandle Specialized;
+            render::ShaderHandle General;
+            std::span<const std::byte> GeneralData;
+        };
+
         // file keeps the keys; empty for none.
         explicit ShaderCache(render::Renderer& renderer, std::filesystem::path file = {});
         ~ShaderCache();
         ShaderCache(const ShaderCache&) = delete;
         ShaderCache& operator=(const ShaderCache&) = delete;
 
-        render::ShaderHandle vertexShader(const shader::nv2a::VertexShaderKey& key);
-        render::ShaderHandle fragmentShader(const shader::nv2a::FragmentShaderKey& key);
+        Shaders vertexShader(const shader::nv2a::VertexShaderKey& key);
+        Shaders fragmentShader(const shader::nv2a::FragmentShaderKey& key);
 
     private:
-        render::ShaderHandle makeVertexShader(const shader::nv2a::VertexShaderKey& key);
-        render::ShaderHandle makeFragmentShader(const shader::nv2a::FragmentShaderKey& key);
+        struct VertexEntry
+        {
+            render::ShaderHandle Shader;
+            std::unique_ptr<shader::nv2a::GeneralVertexData> General;
+        };
+
+        struct FragmentEntry
+        {
+            render::ShaderHandle Shader;
+            std::unique_ptr<shader::nv2a::GeneralFragmentData> General;
+        };
+
+        Shaders shadersOf(const shader::nv2a::VertexShaderKey& key, const VertexEntry& entry);
+        Shaders shadersOf(const shader::nv2a::FragmentShaderKey& key, const FragmentEntry& entry);
+        const VertexEntry& makeVertexShader(const shader::nv2a::VertexShaderKey& key);
+        const FragmentEntry& makeFragmentShader(const shader::nv2a::FragmentShaderKey& key);
+        // The general shaders of a variant, made and readied on first use.
+        render::ShaderHandle generalShader(const shader::nv2a::GeneralVertexVariant& variant);
+        render::ShaderHandle generalShader(const shader::nv2a::GeneralFragmentVariant& variant);
         // Makes the shaders of the keys in the file, and opens it for the keys to come.
         void load();
         void append(const std::vector<char>& entry);
 
         render::Renderer& m_Renderer;
+        bool m_Fallbacks = false;
         std::filesystem::path m_File;
         std::ofstream m_Out;
-        std::unordered_map<shader::nv2a::VertexShaderKey, render::ShaderHandle, shader::nv2a::VertexShaderKeyHash> m_Vertex;
-        std::unordered_map<shader::nv2a::FragmentShaderKey, render::ShaderHandle, shader::nv2a::FragmentShaderKeyHash> m_Fragment;
+        std::unordered_map<shader::nv2a::VertexShaderKey, VertexEntry, shader::nv2a::VertexShaderKeyHash> m_Vertex;
+        std::unordered_map<shader::nv2a::FragmentShaderKey, FragmentEntry, shader::nv2a::FragmentShaderKeyHash> m_Fragment;
+        // General shaders by variant: flat shading for vertex shaders, variantIndex for
+        // fragment shaders.
+        std::array<render::ShaderHandle, 2> m_GeneralVertex{};
+        std::unordered_map<std::uint32_t, render::ShaderHandle> m_GeneralFragment;
     };
 }

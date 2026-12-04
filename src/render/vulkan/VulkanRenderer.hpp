@@ -56,6 +56,7 @@ namespace blackout::render
         void destroyTarget(TargetHandle target) override;
         ShaderHandle createShader(ShaderStage stage, std::span<const std::uint32_t> module) override;
         void destroyShader(ShaderHandle shader) override;
+        void prepareFallback(ShaderHandle shader) override;
         TextureHandle createTexture(const TextureDescription& description) override;
         void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
         void destroyTexture(TextureHandle texture) override;
@@ -189,6 +190,8 @@ namespace blackout::render
         bool ensureFrame();
         // Whether a device offers the extensions and features the renderer requires.
         bool deviceHasRequirements(VkPhysicalDevice device) const;
+        // Whether the device links pipelines from graphics pipeline libraries quickly.
+        bool deviceLinksQuickly(VkPhysicalDevice device) const;
         bool deviceCanPresent(VkPhysicalDevice device, std::uint32_t family) const;
         // Makes the swapchain fit the window. Returns false while there is nothing to
         // present into, such as while the window is minimized.
@@ -245,6 +248,9 @@ namespace blackout::render
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
         std::unique_ptr<VulkanPipelines> m_Pipelines;
+        // Every draw with fallback shaders draws with them, to check them against the
+        // specialized ones: BLACKOUT_FALLBACK_SHADERS=always.
+        bool m_FallbackAlways = false;
         std::unordered_map<SamplerDescription, VkSampler, SamplerHash> m_Samplers;
         VkFormat m_DepthStencilFormat = VK_FORMAT_UNDEFINED;
         VkDeviceSize m_UniformAlignment = 256;

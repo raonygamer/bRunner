@@ -217,16 +217,24 @@ namespace blackout::render
             resumeRendering();
         }
 
-        const VkPipeline drawPipeline = m_Pipelines->pipeline(call.Pipeline);
+        // The draw's pipeline, or while it is being built, its fallback's.
+        const bool fallbackGiven = m_Pipelines->libraries() && call.Fallback.VertexShader && call.Fallback.FragmentShader;
+        VkPipeline drawPipeline = fallbackGiven && m_FallbackAlways ? VK_NULL_HANDLE : m_Pipelines->pipeline(call.Pipeline, !fallbackGiven);
+        const bool fallback = !drawPipeline && fallbackGiven;
+        if (fallback)
+        {
+            drawPipeline = m_Pipelines->linked(call.Fallback);
+        }
         if (!drawPipeline)
         {
             return;
         }
+        const PipelineDescription& description = fallback ? call.Fallback : call.Pipeline;
 
         // The draw's data, streamed into this frame's buffers.
         std::array<VkBuffer, binding::MaxVertexAttributes> vertexBuffers{};
         std::array<VkDeviceSize, binding::MaxVertexAttributes> vertexOffsets{};
-        for (std::uint32_t i = 0; i < call.Pipeline.BindingCount; i++)
+        for (std::uint32_t i = 0; i < description.BindingCount; i++)
         {
             const std::span<const std::byte> vertices = call.Vertices[i];
             // A binding without data reads zeros.
@@ -257,10 +265,12 @@ namespace blackout::render
             }
             std::memcpy(indices.Pointer, call.Indices.data(), call.Indices.size());
         }
-        const auto streamUniforms = [&](const UniformData& data, StreamedUniforms& last) -> bool
+        // A fallback's shaders read their data after the draw's uniforms.
+        const auto streamUniforms = [&](const UniformData& data, std::span<const std::byte> extra, StreamedUniforms& last) -> bool
         {
-            const VkDeviceSize size = std::max<VkDeviceSize>(data.Bytes.size(), 16);
-            if (data.Version != 0 && data.Version == last.Version && size == last.Size && last.Buffer)
+            const VkDeviceSize size = std::max<VkDeviceSize>(data.Bytes.size() + extra.size(), 16);
+            const std::uint64_t version = extra.empty() ? data.Version : 0;
+            if (version != 0 && version == last.Version && size == last.Size && last.Buffer)
             {
                 return true;
             }
@@ -271,10 +281,16 @@ namespace blackout::render
             }
             std::memset(allocation.Pointer, 0, size);
             std::memcpy(allocation.Pointer, data.Bytes.data(), data.Bytes.size());
-            last = { data.Version, allocation.Buffer, allocation.Offset, size };
+            if (!extra.empty())
+            {
+                std::memcpy(allocation.Pointer + data.Bytes.size(), extra.data(), extra.size());
+            }
+            last = { version, allocation.Buffer, allocation.Offset, size };
             return true;
         };
-        if (!streamUniforms(call.VertexUniforms, m_VertexUniforms) || !streamUniforms(call.FragmentUniforms, m_FragmentUniforms))
+        const std::span<const std::byte> vertexExtra = fallback ? call.FallbackVertexData : std::span<const std::byte>();
+        const std::span<const std::byte> fragmentExtra = fallback ? call.FallbackFragmentData : std::span<const std::byte>();
+        if (!streamUniforms(call.VertexUniforms, vertexExtra, m_VertexUniforms) || !streamUniforms(call.FragmentUniforms, fragmentExtra, m_FragmentUniforms))
         {
             return;
         }
@@ -296,9 +312,9 @@ namespace blackout::render
         }
         const std::array<std::uint32_t, 2> uniformOffsets{ static_cast<std::uint32_t>(m_VertexUniforms.Offset), static_cast<std::uint32_t>(m_FragmentUniforms.Offset) };
         vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &set, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
-        if (call.Pipeline.BindingCount)
+        if (description.BindingCount)
         {
-            vk.vkCmdBindVertexBuffers(commands, 0, call.Pipeline.BindingCount, vertexBuffers.data(), vertexOffsets.data());
+            vk.vkCmdBindVertexBuffers(commands, 0, description.BindingCount, vertexBuffers.data(), vertexOffsets.data());
         }
 
         const DrawState& state = call.State;

@@ -332,5 +332,12 @@ namespace blackout::render
         UniformData VertexUniforms;
         UniformData FragmentUniforms;
         std::array<TextureBinding, binding::TextureSlots> Textures{};
+        // Where the renderer reports Capabilities::FallbackShaders: the pipeline to draw
+        // with until Pipeline is built, and what its shaders read after the draw's own
+        // uniforms in each block. Its bindings are Pipeline's, and any more read zeros.
+        // A draw without fallback shaders waits for its pipeline.
+        PipelineDescription Fallback;
+        std::span<const std::byte> FallbackVertexData;
+        std::span<const std::byte> FallbackFragmentData;
     };
 }

@@ -192,6 +192,28 @@ namespace blackout::render
                 m_Vulkan.vkDestroyPipeline(m_Settings.Device, entry->Pipeline, nullptr);
             }
         }
+        if (!m_Linked.empty())
+        {
+            logLine("vulkan: {} pipelines were linked for draws with fallback shaders", m_Linked.size());
+        }
+        // Linked pipelines go before the libraries they were linked from.
+        for (const auto* pipelines : { &m_Linked, &m_InputLibraries, &m_OutputLibraries })
+        {
+            for (const auto& [description, pipeline] : *pipelines)
+            {
+                if (pipeline)
+                {
+                    m_Vulkan.vkDestroyPipeline(m_Settings.Device, pipeline, nullptr);
+                }
+            }
+        }
+        for (const auto& [shader, library] : m_Libraries)
+        {
+            if (library->Pipeline)
+            {
+                m_Vulkan.vkDestroyPipeline(m_Settings.Device, library->Pipeline, nullptr);
+            }
+        }
         saveCache();
         saveRecords();
         if (m_Cache)
@@ -200,10 +222,10 @@ namespace blackout::render
         }
     }
 
-    void VulkanPipelines::addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code)
+    void VulkanPipelines::addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code, ShaderStage stage)
     {
         const std::uint64_t hash = contentHash(code);
-        m_Shaders[shader.Value] = { module, hash };
+        m_Shaders[shader.Value] = { module, hash, stage };
         m_ShadersByHash[hash] = shader;
 
         // The recorded pipelines this shader completes, made in the background.
@@ -221,7 +243,7 @@ namespace blackout::render
         {
             return;
         }
-        std::vector<Entry*> queued;
+        std::vector<Job> queued;
         for (const Record& record : ready)
         {
             // Each record waits under both of its shaders.
@@ -245,7 +267,7 @@ namespace blackout::render
             {
                 if (Entry* entry = addEntry(description, Progress::Queued))
                 {
-                    queued.push_back(entry);
+                    queued.push_back({ .Pipeline = entry });
                 }
             }
         }
@@ -254,6 +276,25 @@ namespace blackout::render
             m_Queue.insert(m_Queue.end(), queued.begin(), queued.end());
         }
         m_QueueChanged.notify_all();
+    }
+
+    void VulkanPipelines::prepareFallback(ShaderHandle shader)
+    {
+        const auto it = m_Shaders.find(shader.Value);
+        if (!m_Settings.Libraries || it == m_Shaders.end() || m_Libraries.contains(shader.Value))
+        {
+            return;
+        }
+        auto library = std::make_unique<Library>();
+        library->Module = it->second.Module;
+        library->Stage = it->second.Stage;
+        Library* added = library.get();
+        m_Libraries.emplace(shader.Value, std::move(library));
+        {
+            std::scoped_lock lock(m_QueueMutex);
+            m_Queue.push_front({ .ShaderLibrary = added });
+        }
+        m_QueueChanged.notify_one();
     }
 
     std::vector<VkPipeline> VulkanPipelines::removeShader(ShaderHandle shader)
@@ -270,12 +311,38 @@ namespace blackout::render
         };
         // Queued entries leave the queue, and entries a worker is making are waited for,
         // before the module goes.
+        const auto library = m_Libraries.find(shader.Value);
         {
             std::scoped_lock lock(m_QueueMutex);
-            std::erase_if(m_Queue, [&](const Entry* entry)
+            std::erase_if(m_Queue, [&](const Job& job)
             {
-                return uses(entry->Description);
+                return job.Pipeline ? uses(job.Pipeline->Description) : library != m_Libraries.end() && job.ShaderLibrary == library->second.get();
             });
+        }
+        std::erase_if(m_Linked, [&](const auto& item)
+        {
+            if (!uses(item.first))
+            {
+                return false;
+            }
+            if (item.second)
+            {
+                pipelines.push_back(item.second);
+            }
+            return true;
+        });
+        if (library != m_Libraries.end())
+        {
+            Progress queued = Progress::Queued;
+            if (!library->second->State.compare_exchange_strong(queued, Progress::Made))
+            {
+                library->second->State.wait(Progress::Making);
+            }
+            if (library->second->Pipeline)
+            {
+                pipelines.push_back(library->second->Pipeline);
+            }
+            m_Libraries.erase(library);
         }
         std::erase_if(m_Entries, [&](const auto& item)
         {
@@ -303,24 +370,26 @@ namespace blackout::render
         return pipelines;
     }
 
-    VkPipeline VulkanPipelines::pipeline(const PipelineDescription& description)
+    VkPipeline VulkanPipelines::pipeline(const PipelineDescription& description, bool wait)
     {
         if (const auto it = m_Entries.find(description); it != m_Entries.end())
         {
             Entry& entry = *it->second;
             if (entry.State.load(std::memory_order_acquire) != Progress::Made)
             {
+                if (!wait)
+                {
+                    return VK_NULL_HANDLE;
+                }
                 finish(entry);
             }
             return entry.Pipeline;
         }
-        Entry* entry = addEntry(description, Progress::Making);
+        Entry* entry = addEntry(description, wait ? Progress::Making : Progress::Queued);
         if (!entry)
         {
             return VK_NULL_HANDLE;
         }
-        make(*entry);
-        entry->State.store(Progress::Made, std::memory_order_release);
         // Recorded for later runs, failures too: a description the driver refuses is
         // refused again.
         Record record{
@@ -331,6 +400,18 @@ namespace blackout::render
         record.Description.VertexShader = {};
         record.Description.FragmentShader = {};
         m_Records[record] = true;
+        if (!wait)
+        {
+            // Ahead of the records of earlier runs: a draw is waiting for this one.
+            {
+                std::scoped_lock lock(m_QueueMutex);
+                m_Queue.push_front({ .Pipeline = entry });
+            }
+            m_QueueChanged.notify_one();
+            return VK_NULL_HANDLE;
+        }
+        make(*entry);
+        entry->State.store(Progress::Made, std::memory_order_release);
         return entry->Pipeline;
     }
 
@@ -352,19 +433,20 @@ namespace blackout::render
         return added;
     }
 
-    void VulkanPipelines::finish(Entry& entry) const
+    template <typename Work>
+    void VulkanPipelines::finish(Work& work) const
     {
         Progress queued = Progress::Queued;
-        if (entry.State.compare_exchange_strong(queued, Progress::Making, std::memory_order_acquire))
+        if (work.State.compare_exchange_strong(queued, Progress::Making, std::memory_order_acquire))
         {
-            make(entry);
-            entry.State.store(Progress::Made, std::memory_order_release);
-            entry.State.notify_all();
+            make(work);
+            work.State.store(Progress::Made, std::memory_order_release);
+            work.State.notify_all();
             return;
         }
-        while (entry.State.load(std::memory_order_acquire) == Progress::Making)
+        while (work.State.load(std::memory_order_acquire) == Progress::Making)
         {
-            entry.State.wait(Progress::Making, std::memory_order_acquire);
+            work.State.wait(Progress::Making, std::memory_order_acquire);
         }
     }
 
@@ -372,7 +454,7 @@ namespace blackout::render
     {
         while (true)
         {
-            Entry* entry = nullptr;
+            Job job;
             {
                 std::unique_lock lock(m_QueueMutex);
                 if (!m_QueueChanged.wait(lock, stop, [&]
@@ -382,152 +464,335 @@ namespace blackout::render
                 {
                     return;
                 }
-                entry = m_Queue.front();
+                job = m_Queue.front();
                 m_Queue.pop_front();
-                // Taken under the lock, so that removeShader sees every entry either queued
-                // or being made.
+                // Taken under the lock, so that removeShader sees every job either queued
+                // or being done.
                 Progress queued = Progress::Queued;
-                if (!entry->State.compare_exchange_strong(queued, Progress::Making, std::memory_order_acquire))
+                std::atomic<Progress>& state = job.Pipeline ? job.Pipeline->State : job.ShaderLibrary->State;
+                if (!state.compare_exchange_strong(queued, Progress::Making, std::memory_order_acquire))
                 {
                     continue;
                 }
             }
-            make(*entry);
-            entry->State.store(Progress::Made, std::memory_order_release);
-            entry->State.notify_all();
+            const auto run = [](const VulkanPipelines& pipelines, auto& work)
+            {
+                pipelines.make(work);
+                work.State.store(Progress::Made, std::memory_order_release);
+                work.State.notify_all();
+            };
+            if (job.Pipeline)
+            {
+                run(*this, *job.Pipeline);
+            }
+            else
+            {
+                run(*this, *job.ShaderLibrary);
+            }
         }
     }
 
-    void VulkanPipelines::make(Entry& entry) const
+    // The state of a pipeline for description, for a whole pipeline or for its libraries.
+    // It points into itself, so it stays where it is made.
+    struct VulkanPipelines::Parts
     {
-        const PipelineDescription& description = entry.Description;
-        const auto format = [&](Format pixels)
+        Parts(const PipelineDescription& description, const Settings& settings, VkShaderModule vertex, VkShaderModule fragment)
         {
-            switch (pixels)
+            const auto format = [&](Format pixels)
             {
-            case Format::BGRA8:
-                return m_Settings.ColorFormat;
-            case Format::Depth16:
-                return m_Settings.Depth16Format;
-            case Format::Depth24Stencil8:
-                return m_Settings.Depth24Stencil8Format;
-            default:
-                return VK_FORMAT_UNDEFINED;
+                switch (pixels)
+                {
+                case Format::BGRA8:
+                    return settings.ColorFormat;
+                case Format::Depth16:
+                    return settings.Depth16Format;
+                case Format::Depth24Stencil8:
+                    return settings.Depth24Stencil8Format;
+                default:
+                    return VK_FORMAT_UNDEFINED;
+                }
+            };
+            VertexStage = { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = vertex, .pName = "main" };
+            FragmentStage = { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = fragment, .pName = "main" };
+            for (std::uint32_t i = 0; i < description.BindingCount; i++)
+            {
+                Bindings[i] = { i, description.Bindings[i].Stride, VK_VERTEX_INPUT_RATE_VERTEX };
             }
-        };
-        const std::array<VkPipelineShaderStageCreateInfo, 2> stages{ {
-            { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = entry.VertexModule, .pName = "main" },
-            { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = entry.FragmentModule, .pName = "main" },
-        } };
-        std::array<VkVertexInputBindingDescription, binding::MaxVertexAttributes> bindings{};
-        std::array<VkVertexInputAttributeDescription, binding::MaxVertexAttributes> attributes{};
-        for (std::uint32_t i = 0; i < description.BindingCount; i++)
-        {
-            bindings[i] = { i, description.Bindings[i].Stride, VK_VERTEX_INPUT_RATE_VERTEX };
+            for (std::uint32_t i = 0; i < description.AttributeCount; i++)
+            {
+                const VertexAttribute& attribute = description.Attributes[i];
+                Attributes[i] = { attribute.Location, attribute.Binding, vertexFormat(attribute.Format), attribute.Offset };
+            }
+            VertexInput = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+                .vertexBindingDescriptionCount = description.BindingCount,
+                .pVertexBindingDescriptions = Bindings.data(),
+                .vertexAttributeDescriptionCount = description.AttributeCount,
+                .pVertexAttributeDescriptions = Attributes.data(),
+            };
+            InputAssembly = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+                .topology = vulkanTopology(description.PrimitiveTopology),
+            };
+            Viewport = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+                .viewportCount = 1,
+                .scissorCount = 1,
+            };
+            Rasterization = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+                // The console clamps depth rather than clipping it at the near and far planes.
+                .depthClampEnable = settings.DepthClamp ? VK_TRUE : VK_FALSE,
+                .polygonMode = VK_POLYGON_MODE_FILL,
+                .lineWidth = 1.0f,
+            };
+            Multisample = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+                .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+            };
+            DepthStencil = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+            const BlendState& blend = description.Blend;
+            Attachment = {
+                .blendEnable = blend.Enable ? VK_TRUE : VK_FALSE,
+                .srcColorBlendFactor = vulkanBlendFactor(blend.SourceColor),
+                .dstColorBlendFactor = vulkanBlendFactor(blend.DestinationColor),
+                .colorBlendOp = vulkanBlendOperation(blend.ColorOperation),
+                .srcAlphaBlendFactor = vulkanBlendFactor(blend.SourceAlpha),
+                .dstAlphaBlendFactor = vulkanBlendFactor(blend.DestinationAlpha),
+                .alphaBlendOp = vulkanBlendOperation(blend.AlphaOperation),
+                .colorWriteMask = blend.WriteMask,
+            };
+            const bool color = description.ColorFormat != Format::Unknown;
+            ColorBlend = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+                .attachmentCount = color ? 1u : 0u,
+                .pAttachments = &Attachment,
+            };
+            ColorFormat = format(description.ColorFormat);
+            const VkFormat depthFormat = format(description.DepthFormat);
+            Rendering = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+                .colorAttachmentCount = color ? 1u : 0u,
+                .pColorAttachmentFormats = &ColorFormat,
+                .depthAttachmentFormat = depthFormat,
+                .stencilAttachmentFormat = description.DepthFormat == Format::Depth24Stencil8 ? depthFormat : VK_FORMAT_UNDEFINED,
+            };
         }
-        for (std::uint32_t i = 0; i < description.AttributeCount; i++)
-        {
-            const VertexAttribute& attribute = description.Attributes[i];
-            attributes[i] = { attribute.Location, attribute.Binding, vertexFormat(attribute.Format), attribute.Offset };
-        }
-        const VkPipelineVertexInputStateCreateInfo vertexInput{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-            .vertexBindingDescriptionCount = description.BindingCount,
-            .pVertexBindingDescriptions = bindings.data(),
-            .vertexAttributeDescriptionCount = description.AttributeCount,
-            .pVertexAttributeDescriptions = attributes.data(),
-        };
-        const VkPipelineInputAssemblyStateCreateInfo inputAssembly{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
-            .topology = vulkanTopology(description.PrimitiveTopology),
-        };
-        const VkPipelineViewportStateCreateInfo viewport{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
-            .viewportCount = 1,
-            .scissorCount = 1,
-        };
-        const VkPipelineRasterizationStateCreateInfo rasterization{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-            // The console clamps depth rather than clipping it at the near and far planes.
-            .depthClampEnable = m_Settings.DepthClamp ? VK_TRUE : VK_FALSE,
-            .polygonMode = VK_POLYGON_MODE_FILL,
-            .lineWidth = 1.0f,
-        };
-        const VkPipelineMultisampleStateCreateInfo multisample{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-            .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
-        };
-        const VkPipelineDepthStencilStateCreateInfo depthStencil{ .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-        const BlendState& blend = description.Blend;
-        const VkPipelineColorBlendAttachmentState attachment{
-            .blendEnable = blend.Enable ? VK_TRUE : VK_FALSE,
-            .srcColorBlendFactor = vulkanBlendFactor(blend.SourceColor),
-            .dstColorBlendFactor = vulkanBlendFactor(blend.DestinationColor),
-            .colorBlendOp = vulkanBlendOperation(blend.ColorOperation),
-            .srcAlphaBlendFactor = vulkanBlendFactor(blend.SourceAlpha),
-            .dstAlphaBlendFactor = vulkanBlendFactor(blend.DestinationAlpha),
-            .alphaBlendOp = vulkanBlendOperation(blend.AlphaOperation),
-            .colorWriteMask = blend.WriteMask,
-        };
-        const bool color = description.ColorFormat != Format::Unknown;
-        const VkPipelineColorBlendStateCreateInfo colorBlend{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-            .attachmentCount = color ? 1u : 0u,
-            .pAttachments = &attachment,
-        };
-        constexpr std::array dynamicStates{
+
+        Parts(const Parts&) = delete;
+        Parts& operator=(const Parts&) = delete;
+
+        // The dynamic states of each part of a pipeline, as graphics pipeline libraries
+        // divide it: pre-rasterization, fragment shader and fragment output state.
+        static constexpr std::array PreRasterizationDynamic{
             VK_DYNAMIC_STATE_VIEWPORT,
             VK_DYNAMIC_STATE_SCISSOR,
-            VK_DYNAMIC_STATE_BLEND_CONSTANTS,
             VK_DYNAMIC_STATE_DEPTH_BIAS,
+            VK_DYNAMIC_STATE_CULL_MODE,
+            VK_DYNAMIC_STATE_FRONT_FACE,
+            VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
+        };
+        static constexpr std::array FragmentDynamic{
             VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK,
             VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
             VK_DYNAMIC_STATE_STENCIL_REFERENCE,
-            VK_DYNAMIC_STATE_CULL_MODE,
-            VK_DYNAMIC_STATE_FRONT_FACE,
             VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
             VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
             VK_DYNAMIC_STATE_DEPTH_COMPARE_OP,
             VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
             VK_DYNAMIC_STATE_STENCIL_OP,
-            VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
         };
-        const VkPipelineDynamicStateCreateInfo dynamic{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-            .dynamicStateCount = static_cast<std::uint32_t>(dynamicStates.size()),
-            .pDynamicStates = dynamicStates.data(),
-        };
-        const VkFormat colorFormat = format(description.ColorFormat);
-        const VkFormat depthFormat = format(description.DepthFormat);
-        const VkPipelineRenderingCreateInfo rendering{
-            .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-            .colorAttachmentCount = color ? 1u : 0u,
-            .pColorAttachmentFormats = &colorFormat,
-            .depthAttachmentFormat = depthFormat,
-            .stencilAttachmentFormat = description.DepthFormat == Format::Depth24Stencil8 ? depthFormat : VK_FORMAT_UNDEFINED,
-        };
-        const VkGraphicsPipelineCreateInfo info{
-            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-            .pNext = &rendering,
-            .stageCount = static_cast<std::uint32_t>(stages.size()),
-            .pStages = stages.data(),
-            .pVertexInputState = &vertexInput,
-            .pInputAssemblyState = &inputAssembly,
-            .pViewportState = &viewport,
-            .pRasterizationState = &rasterization,
-            .pMultisampleState = &multisample,
-            .pDepthStencilState = &depthStencil,
-            .pColorBlendState = &colorBlend,
-            .pDynamicState = &dynamic,
-            .layout = m_Settings.Layout,
-        };
+        static constexpr std::array OutputDynamic{ VK_DYNAMIC_STATE_BLEND_CONSTANTS };
+
+        static VkPipelineDynamicStateCreateInfo dynamic(std::span<const VkDynamicState> states)
+        {
+            return {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+                .dynamicStateCount = static_cast<std::uint32_t>(states.size()),
+                .pDynamicStates = states.data(),
+            };
+        }
+
+        VkPipelineShaderStageCreateInfo VertexStage{};
+        VkPipelineShaderStageCreateInfo FragmentStage{};
+        std::array<VkVertexInputBindingDescription, binding::MaxVertexAttributes> Bindings{};
+        std::array<VkVertexInputAttributeDescription, binding::MaxVertexAttributes> Attributes{};
+        VkPipelineVertexInputStateCreateInfo VertexInput{};
+        VkPipelineInputAssemblyStateCreateInfo InputAssembly{};
+        VkPipelineViewportStateCreateInfo Viewport{};
+        VkPipelineRasterizationStateCreateInfo Rasterization{};
+        VkPipelineMultisampleStateCreateInfo Multisample{};
+        VkPipelineDepthStencilStateCreateInfo DepthStencil{};
+        VkPipelineColorBlendAttachmentState Attachment{};
+        VkPipelineColorBlendStateCreateInfo ColorBlend{};
+        VkFormat ColorFormat = VK_FORMAT_UNDEFINED;
+        VkPipelineRenderingCreateInfo Rendering{};
+    };
+
+    VkPipeline VulkanPipelines::create(const VkGraphicsPipelineCreateInfo& info, const char* what) const
+    {
         VkPipeline pipeline = VK_NULL_HANDLE;
         if (const VkResult result = m_Vulkan.vkCreateGraphicsPipelines(m_Settings.Device, m_Cache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
         {
-            logLine("vulkan: vkCreateGraphicsPipelines failed with {}", static_cast<int>(result));
-            pipeline = VK_NULL_HANDLE;
+            logLine("vulkan: making {} failed with {}", what, static_cast<int>(result));
+            return VK_NULL_HANDLE;
         }
-        entry.Pipeline = pipeline;
+        return pipeline;
+    }
+
+    void VulkanPipelines::make(Entry& entry) const
+    {
+        Parts parts(entry.Description, m_Settings, entry.VertexModule, entry.FragmentModule);
+        const std::array stages{ parts.VertexStage, parts.FragmentStage };
+        std::vector<VkDynamicState> states(Parts::PreRasterizationDynamic.begin(), Parts::PreRasterizationDynamic.end());
+        states.insert(states.end(), Parts::FragmentDynamic.begin(), Parts::FragmentDynamic.end());
+        states.insert(states.end(), Parts::OutputDynamic.begin(), Parts::OutputDynamic.end());
+        const VkPipelineDynamicStateCreateInfo dynamic = Parts::dynamic(states);
+        const VkGraphicsPipelineCreateInfo info{
+            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+            .pNext = &parts.Rendering,
+            .stageCount = static_cast<std::uint32_t>(stages.size()),
+            .pStages = stages.data(),
+            .pVertexInputState = &parts.VertexInput,
+            .pInputAssemblyState = &parts.InputAssembly,
+            .pViewportState = &parts.Viewport,
+            .pRasterizationState = &parts.Rasterization,
+            .pMultisampleState = &parts.Multisample,
+            .pDepthStencilState = &parts.DepthStencil,
+            .pColorBlendState = &parts.ColorBlend,
+            .pDynamicState = &dynamic,
+            .layout = m_Settings.Layout,
+        };
+        entry.Pipeline = create(info, "a pipeline");
+    }
+
+    void VulkanPipelines::make(Library& library) const
+    {
+        // A shader's state does not depend on the rest of the description.
+        const PipelineDescription none;
+        const bool vertex = library.Stage == ShaderStage::Vertex;
+        Parts parts(none, m_Settings, library.Module, library.Module);
+        const VkGraphicsPipelineLibraryCreateInfoEXT part{
+            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
+            .pNext = &parts.Rendering,
+            .flags = vertex ? VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT : VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT,
+        };
+        const VkPipelineDynamicStateCreateInfo dynamic = vertex ? Parts::dynamic(Parts::PreRasterizationDynamic) : Parts::dynamic(Parts::FragmentDynamic);
+        const VkGraphicsPipelineCreateInfo info{
+            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+            .pNext = &part,
+            .flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR,
+            .stageCount = 1,
+            .pStages = vertex ? &parts.VertexStage : &parts.FragmentStage,
+            .pViewportState = vertex ? &parts.Viewport : nullptr,
+            .pRasterizationState = vertex ? &parts.Rasterization : nullptr,
+            .pMultisampleState = vertex ? nullptr : &parts.Multisample,
+            .pDepthStencilState = vertex ? nullptr : &parts.DepthStencil,
+            .pDynamicState = &dynamic,
+            .layout = m_Settings.Layout,
+        };
+        library.Pipeline = create(info, "a shader library");
+    }
+
+    VkPipeline VulkanPipelines::inputLibrary(const PipelineDescription& description)
+    {
+        // Keyed on the vertex input state alone.
+        PipelineDescription key;
+        key.PrimitiveTopology = description.PrimitiveTopology;
+        key.AttributeCount = description.AttributeCount;
+        key.BindingCount = description.BindingCount;
+        std::copy_n(description.Attributes.begin(), description.AttributeCount, key.Attributes.begin());
+        std::copy_n(description.Bindings.begin(), description.BindingCount, key.Bindings.begin());
+        const auto [it, inserted] = m_InputLibraries.try_emplace(key);
+        if (inserted)
+        {
+            Parts parts(key, m_Settings, VK_NULL_HANDLE, VK_NULL_HANDLE);
+            const VkGraphicsPipelineLibraryCreateInfoEXT part{
+                .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
+                .flags = VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT,
+            };
+            const VkGraphicsPipelineCreateInfo info{
+                .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+                .pNext = &part,
+                .flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR,
+                .pVertexInputState = &parts.VertexInput,
+                .pInputAssemblyState = &parts.InputAssembly,
+            };
+            it->second = create(info, "a vertex input library");
+        }
+        return it->second;
+    }
+
+    VkPipeline VulkanPipelines::outputLibrary(const PipelineDescription& description)
+    {
+        // Keyed on the output state alone.
+        PipelineDescription key;
+        key.Blend = description.Blend;
+        key.ColorFormat = description.ColorFormat;
+        key.DepthFormat = description.DepthFormat;
+        const auto [it, inserted] = m_OutputLibraries.try_emplace(key);
+        if (inserted)
+        {
+            Parts parts(key, m_Settings, VK_NULL_HANDLE, VK_NULL_HANDLE);
+            const VkGraphicsPipelineLibraryCreateInfoEXT part{
+                .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
+                .pNext = &parts.Rendering,
+                .flags = VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT,
+            };
+            const VkPipelineDynamicStateCreateInfo dynamic = Parts::dynamic(Parts::OutputDynamic);
+            const VkGraphicsPipelineCreateInfo info{
+                .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+                .pNext = &part,
+                .flags = VK_PIPELINE_CREATE_LIBRARY_BIT_KHR,
+                .pMultisampleState = &parts.Multisample,
+                .pColorBlendState = &parts.ColorBlend,
+                .pDynamicState = &dynamic,
+            };
+            it->second = create(info, "an output library");
+        }
+        return it->second;
+    }
+
+    VkPipeline VulkanPipelines::linked(const PipelineDescription& description)
+    {
+        if (!m_Settings.Libraries)
+        {
+            return VK_NULL_HANDLE;
+        }
+        if (const auto it = m_Linked.find(description); it != m_Linked.end())
+        {
+            return it->second;
+        }
+        const auto vertex = m_Libraries.find(description.VertexShader.Value);
+        const auto fragment = m_Libraries.find(description.FragmentShader.Value);
+        if (vertex == m_Libraries.end() || fragment == m_Libraries.end())
+        {
+            return VK_NULL_HANDLE;
+        }
+        // Made ahead on the workers; only the first draws can find them unfinished.
+        finish(*vertex->second);
+        finish(*fragment->second);
+        const std::array libraries{ inputLibrary(description), vertex->second->Pipeline, fragment->second->Pipeline, outputLibrary(description) };
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        if (std::ranges::none_of(libraries, [](VkPipeline library)
+        {
+            return library == VK_NULL_HANDLE;
+        }))
+        {
+            const VkPipelineLibraryCreateInfoKHR linking{
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR,
+                .libraryCount = static_cast<std::uint32_t>(libraries.size()),
+                .pLibraries = libraries.data(),
+            };
+            const VkGraphicsPipelineCreateInfo info{
+                .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+                .pNext = &linking,
+                .layout = m_Settings.Layout,
+            };
+            pipeline = create(info, "a linked pipeline");
+        }
+        m_Linked.emplace(description, pipeline);
+        return pipeline;
     }
 
     void VulkanPipelines::loadCache()

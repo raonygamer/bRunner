@@ -66,6 +66,9 @@ namespace blackout::shader
         // A uniform block of vec4 arrays, in std140 layout, at descriptor set 0 and
         // binding. Returns the block variable; members are reached with member().
         ID uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name);
+        // The same, with each member's arrays of four floats or of four unsigned integers,
+        // as kinds says.
+        ID uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name);
         // Element index of member array of a block from uniformBlock.
         ShaderValue member(ID block, std::uint32_t member, ShaderValue index);
         ShaderValue member(ID block, std::uint32_t member, std::uint32_t index);
@@ -85,7 +88,14 @@ namespace blackout::shader
         // the NV2A's write masks have it) into a 4-component variable.
         void storeMasked(ID pointer, ShaderValue value, std::uint32_t mask);
 
+        // A Function array of count vec4s, each starting as initial, and the pointer to its
+        // element index, for load and store.
+        ID arrayVariable(std::uint32_t count, ShaderValue initial);
+        ID element(ID array, ShaderValue index);
+
         // Components.
+        // The component at a computed index.
+        ShaderValue componentAt(ShaderValue value, ShaderValue index);
         ShaderValue swizzle(ShaderValue value, std::span<const std::uint32_t> components);
         ShaderValue swizzle(ShaderValue value, std::initializer_list<std::uint32_t> components);
         ShaderValue component(ShaderValue value, std::uint32_t index);
@@ -130,8 +140,53 @@ namespace blackout::shader
         ShaderValue bitcast(ShaderValue value, ScalarKind kind);
         ShaderValue integer(spv::Op opcode, ShaderValue a, ShaderValue b);
 
+        // Integers: a field of length bits from bit up, and a test of one bit.
+        ShaderValue bits(ShaderValue value, std::uint32_t bit, std::uint32_t length);
+        ShaderValue bits(ShaderValue value, ShaderValue bit, std::uint32_t length);
+        ShaderValue bitSet(ShaderValue value, std::uint32_t bit);
+        // value == number, for an integer value.
+        ShaderValue equals(ShaderValue value, std::uint32_t number);
+
         // Discards the fragment where condition holds.
         void discardIf(ShaderValue condition);
+
+        // Structured control flow. Values made inside a branch or loop stay there; results
+        // leave through variables.
+        template <typename Then>
+        void ifThen(ShaderValue condition, Then&& then)
+        {
+            const ID body = m_Builder.reserve();
+            const ID merge = beginSelection(condition, body);
+            m_Builder.block(body);
+            then();
+            endSelection(merge);
+        }
+
+        template <typename Then, typename Else>
+        void ifElse(ShaderValue condition, Then&& then, Else&& otherwise)
+        {
+            const ID thenBlock = m_Builder.reserve();
+            const ID elseBlock = m_Builder.reserve();
+            const ID merge = m_Builder.reserve();
+            m_Builder.opVoid(spv::Op::OpSelectionMerge, { merge, 0 });
+            m_Builder.opVoid(spv::Op::OpBranchConditional, { condition.ID, thenBlock, elseBlock });
+            m_Builder.block(thenBlock);
+            then();
+            m_Builder.opVoid(spv::Op::OpBranch, { merge });
+            m_Builder.block(elseBlock);
+            otherwise();
+            endSelection(merge);
+        }
+
+        // for (int i = 0; i < count; i++) body(i), count a signed integer.
+        template <typename Body>
+        void loop(ShaderValue count, Body&& body)
+        {
+            const ID counter = variable(ScalarKind::Int, 1, constantInt(0));
+            const Loop blocks = beginLoop(counter, count);
+            body(load(counter, ScalarKind::Int, 1));
+            endLoop(blocks, counter);
+        }
 
         // Ends main and returns the module.
         std::vector<std::uint32_t> finish();
@@ -147,11 +202,26 @@ namespace blackout::shader
         ShaderValue binary(spv::Op opcode, ShaderValue a, ShaderValue b);
         ID interfaceVariable(spv::StorageClass storage, ScalarKind kind, std::uint32_t components);
 
+        struct Loop
+        {
+            ID Header;
+            ID Continue;
+            ID Merge;
+        };
+
+        // Opens a selection whose true branch is body; returns its merge block.
+        ID beginSelection(ShaderValue condition, ID body);
+        void endSelection(ID merge);
+        Loop beginLoop(ID counter, ShaderValue count);
+        void endLoop(const Loop& blocks, ID counter);
+
         SPIRVBuilder m_Builder;
         spv::ExecutionModel m_Model;
         ID m_Main = 0;
         std::vector<ID> m_Interface;
         std::vector<ID> m_StridedArrays;
+        // The members' kinds of each uniform block with unsigned members.
+        std::vector<std::pair<ID, std::vector<ScalarKind>>> m_BlockKinds;
         // Whether a fragment shader writes FragDepth, which its execution mode declares.
         bool m_ReplacesDepth = false;
     };

@@ -26,6 +26,9 @@ namespace blackout::render
         bool BlockCompression = false;
         // Depth beyond the clip volume is clamped rather than clipped.
         bool DepthClamp = false;
+        // Draws whose pipeline is still being built draw with their fallback shaders
+        // meanwhile (DrawCall::Fallback), rather than waiting for it.
+        bool FallbackShaders = false;
     };
 
     // The pixel formats of render targets.

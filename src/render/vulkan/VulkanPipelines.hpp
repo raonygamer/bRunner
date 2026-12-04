@@ -23,6 +23,11 @@ namespace blackout::render
     // later run has made both shaders of a record, its pipeline is made in the background,
     // so that the draws that need it find it ready instead of waiting for the driver.
     //
+    // Where the device links pipelines from libraries quickly, draws that give fallback
+    // shaders do not wait for their pipeline: it is made on the workers, and until it is,
+    // they draw with a pipeline linked from libraries of the fallback shaders, made ahead
+    // on the workers too, and of their vertex input and output state.
+    //
     // Shaders are added and removed, and pipelines asked for, on the recording thread.
     class VulkanPipelines
     {
@@ -36,6 +41,8 @@ namespace blackout::render
             VkFormat Depth16Format = VK_FORMAT_UNDEFINED;
             VkFormat Depth24Stencil8Format = VK_FORMAT_UNDEFINED;
             bool DepthClamp = false;
+            // VK_EXT_graphics_pipeline_library, with fast linking.
+            bool Libraries = false;
             // Where the cache and the records are kept; empty for neither.
             std::filesystem::path Directory;
         };
@@ -47,13 +54,25 @@ namespace blackout::render
         VulkanPipelines& operator=(const VulkanPipelines&) = delete;
 
         // A shader made from code, which recorded pipelines may now be made with.
-        void addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code);
+        void addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code, ShaderStage stage);
+        // Makes the library of a fallback shader on the workers.
+        void prepareFallback(ShaderHandle shader);
         // Forgets a shader. Returns the pipelines made from it, which the caller destroys once
         // the GPU is done with them; no worker uses the shader's module any more.
         std::vector<VkPipeline> removeShader(ShaderHandle shader);
-        // The pipeline for description, made now unless a worker has; null where it cannot be
-        // made, which is kept so that it is not tried again.
-        VkPipeline pipeline(const PipelineDescription& description);
+        // The pipeline for description; null where it cannot be made, which is kept so that
+        // it is not tried again. With wait, it is made now unless a worker has; without, it
+        // is left to the workers, first among their work, and is null until they have made
+        // it.
+        VkPipeline pipeline(const PipelineDescription& description, bool wait);
+        // A pipeline for description, whose shaders are fallback shaders, linked now from
+        // libraries; null without libraries.
+        VkPipeline linked(const PipelineDescription& description);
+
+        bool libraries() const noexcept
+        {
+            return m_Settings.Libraries;
+        }
 
     private:
         enum class Progress : std::uint8_t
@@ -100,12 +119,37 @@ namespace blackout::render
         {
             VkShaderModule Module = VK_NULL_HANDLE;
             std::uint64_t Hash = 0;
+            ShaderStage Stage = ShaderStage::Vertex;
         };
 
-        // Makes entry's pipeline; any thread.
+        // A fallback shader's library: its pre-rasterization or fragment shader state.
+        struct Library
+        {
+            VkShaderModule Module = VK_NULL_HANDLE;
+            ShaderStage Stage = ShaderStage::Vertex;
+            VkPipeline Pipeline = VK_NULL_HANDLE;
+            std::atomic<Progress> State = Progress::Queued;
+        };
+
+        // The workers' work: an entry or a library.
+        struct Job
+        {
+            Entry* Pipeline = nullptr;
+            Library* ShaderLibrary = nullptr;
+        };
+
+        struct Parts;
+
+        VkPipeline create(const VkGraphicsPipelineCreateInfo& info, const char* what) const;
+        // Makes entry's pipeline, or library's; any thread.
         void make(Entry& entry) const;
+        void make(Library& library) const;
         // Makes entry's pipeline here, or waits for the worker making it.
-        void finish(Entry& entry) const;
+        template <typename Work>
+        void finish(Work& work) const;
+        // The library of a description's vertex input state, or of its output state.
+        VkPipeline inputLibrary(const PipelineDescription& description);
+        VkPipeline outputLibrary(const PipelineDescription& description);
         // A new entry for description, null where its shaders are gone.
         Entry* addEntry(const PipelineDescription& description, Progress state);
         void work(std::stop_token stop);
@@ -128,9 +172,14 @@ namespace blackout::render
         std::unordered_map<Record, bool, RecordHash> m_Records;
         std::unordered_multimap<std::uint64_t, Record> m_Waiting;
 
+        std::unordered_map<std::uint32_t, std::unique_ptr<Library>> m_Libraries;
+        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_InputLibraries;
+        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_OutputLibraries;
+        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_Linked;
+
         std::mutex m_QueueMutex;
         std::condition_variable_any m_QueueChanged;
-        std::deque<Entry*> m_Queue;
+        std::deque<Job> m_Queue;
         // Last, so that the workers stop before the rest goes.
         std::vector<std::jthread> m_Workers;
     };

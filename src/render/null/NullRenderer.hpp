@@ -28,6 +28,10 @@ namespace blackout::render
         {
         }
 
+        void prepareFallback(ShaderHandle) override
+        {
+        }
+
         TextureHandle createTexture(const TextureDescription&) override
         {
             return TextureHandle{ m_NextHandle++ };

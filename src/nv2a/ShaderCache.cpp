@@ -142,8 +142,21 @@ namespace blackout::nv2a
 
     ShaderCache::ShaderCache(render::Renderer& renderer, std::filesystem::path file) :
         m_Renderer(renderer),
+        m_Fallbacks(renderer.capabilities().FallbackShaders),
         m_File(std::move(file))
     {
+        if (m_Fallbacks)
+        {
+            // The variants most draws need, readied before the first draw: textures in
+            // two dimensions, smooth and flat.
+            for (const bool flat : { false, true })
+            {
+                generalShader(shader::nv2a::GeneralVertexVariant{ .FlatShading = flat });
+                shader::nv2a::GeneralFragmentVariant variant{ .FlatShading = flat };
+                variant.Dimensions.fill(shader::nv2a::TextureKind::Normalized2D);
+                generalShader(variant);
+            }
+        }
         if (!m_File.empty())
         {
             load();
@@ -152,59 +165,121 @@ namespace blackout::nv2a
 
     ShaderCache::~ShaderCache()
     {
-        for (const auto& [key, shader] : m_Vertex)
+        for (const auto& [key, entry] : m_Vertex)
+        {
+            m_Renderer.destroyShader(entry.Shader);
+        }
+        for (const auto& [key, entry] : m_Fragment)
+        {
+            m_Renderer.destroyShader(entry.Shader);
+        }
+        for (const render::ShaderHandle shader : m_GeneralVertex)
         {
             m_Renderer.destroyShader(shader);
         }
-        for (const auto& [key, shader] : m_Fragment)
+        for (const auto& [variant, shader] : m_GeneralFragment)
         {
             m_Renderer.destroyShader(shader);
         }
     }
 
-    render::ShaderHandle ShaderCache::vertexShader(const VertexShaderKey& key)
+    render::ShaderHandle ShaderCache::generalShader(const shader::nv2a::GeneralVertexVariant& variant)
+    {
+        render::ShaderHandle& shader = m_GeneralVertex[variant.FlatShading ? 1 : 0];
+        if (!shader)
+        {
+            shader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeGeneralVertexShader(variant));
+            if (shader)
+            {
+                m_Renderer.prepareFallback(shader);
+            }
+        }
+        return shader;
+    }
+
+    render::ShaderHandle ShaderCache::generalShader(const shader::nv2a::GeneralFragmentVariant& variant)
+    {
+        const auto [it, inserted] = m_GeneralFragment.try_emplace(shader::nv2a::variantIndex(variant));
+        if (inserted)
+        {
+            it->second = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeGeneralFragmentShader(variant));
+            if (it->second)
+            {
+                m_Renderer.prepareFallback(it->second);
+            }
+        }
+        return it->second;
+    }
+
+    ShaderCache::Shaders ShaderCache::shadersOf(const VertexShaderKey& key, const VertexEntry& entry)
+    {
+        if (!entry.General)
+        {
+            return { .Specialized = entry.Shader };
+        }
+        return { entry.Shader, generalShader(shader::nv2a::generalVariant(key)), std::as_bytes(std::span(entry.General.get(), 1)) };
+    }
+
+    ShaderCache::Shaders ShaderCache::shadersOf(const FragmentShaderKey& key, const FragmentEntry& entry)
+    {
+        if (!entry.General)
+        {
+            return { .Specialized = entry.Shader };
+        }
+        return { entry.Shader, generalShader(shader::nv2a::generalVariant(key)), std::as_bytes(std::span(entry.General.get(), 1)) };
+    }
+
+    ShaderCache::Shaders ShaderCache::vertexShader(const VertexShaderKey& key)
     {
         if (const auto it = m_Vertex.find(key); it != m_Vertex.end())
         {
-            return it->second;
+            return shadersOf(key, it->second);
         }
-        const render::ShaderHandle shader = makeVertexShader(key);
+        const VertexEntry& entry = makeVertexShader(key);
         append(entryOf(key));
-        return shader;
+        return shadersOf(key, entry);
     }
 
-    render::ShaderHandle ShaderCache::fragmentShader(const FragmentShaderKey& key)
+    ShaderCache::Shaders ShaderCache::fragmentShader(const FragmentShaderKey& key)
     {
         if (const auto it = m_Fragment.find(key); it != m_Fragment.end())
         {
-            return it->second;
+            return shadersOf(key, it->second);
         }
-        const render::ShaderHandle shader = makeFragmentShader(key);
+        const FragmentEntry& entry = makeFragmentShader(key);
         append(entryOf(key));
-        return shader;
+        return shadersOf(key, entry);
     }
 
-    render::ShaderHandle ShaderCache::makeVertexShader(const VertexShaderKey& key)
+    const ShaderCache::VertexEntry& ShaderCache::makeVertexShader(const VertexShaderKey& key)
     {
         // Failures are kept too, so that they are not retried at every draw.
-        const render::ShaderHandle shader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::translateVertexShader(key));
-        if (!shader)
+        VertexEntry entry{ .Shader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::translateVertexShader(key)) };
+        if (!entry.Shader)
         {
             logLine("nv2a: a vertex shader of {} instructions could not be made", key.Instructions.size());
         }
-        m_Vertex.emplace(key, shader);
-        return shader;
+        if (m_Fallbacks)
+        {
+            entry.General = std::make_unique<shader::nv2a::GeneralVertexData>();
+            shader::nv2a::fillGeneralData(key, *entry.General);
+        }
+        return m_Vertex.emplace(key, std::move(entry)).first->second;
     }
 
-    render::ShaderHandle ShaderCache::makeFragmentShader(const FragmentShaderKey& key)
+    const ShaderCache::FragmentEntry& ShaderCache::makeFragmentShader(const FragmentShaderKey& key)
     {
-        const render::ShaderHandle shader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::translateFragmentShader(key));
-        if (!shader)
+        FragmentEntry entry{ .Shader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::translateFragmentShader(key)) };
+        if (!entry.Shader)
         {
             logLine("nv2a: a fragment shader of {} combiner stages could not be made", key.CombinerControl & 0xFF);
         }
-        m_Fragment.emplace(key, shader);
-        return shader;
+        if (m_Fallbacks)
+        {
+            entry.General = std::make_unique<shader::nv2a::GeneralFragmentData>();
+            shader::nv2a::fillGeneralData(key, *entry.General);
+        }
+        return m_Fragment.emplace(key, std::move(entry)).first->second;
     }
 
     void ShaderCache::load()

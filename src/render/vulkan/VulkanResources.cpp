@@ -166,6 +166,7 @@ namespace blackout::render
                                                                 .Depth16Format = vulkanFormat(Format::Depth16),
                                                                 .Depth24Stencil8Format = vulkanFormat(Format::Depth24Stencil8),
                                                                 .DepthClamp = m_Capabilities.DepthClamp,
+                                                                .Libraries = m_Capabilities.FallbackShaders,
                                                                 .Directory = platform::cacheDirectory(),
                                                             });
 
@@ -267,7 +268,7 @@ namespace blackout::render
         return { block.Buffer, 0, block.Mapped };
     }
 
-    ShaderHandle VulkanRenderer::createShader(ShaderStage, std::span<const std::uint32_t> module)
+    ShaderHandle VulkanRenderer::createShader(ShaderStage stage, std::span<const std::uint32_t> module)
     {
         if (m_Lost || module.empty())
         {
@@ -286,8 +287,16 @@ namespace blackout::render
         }
         const ShaderHandle handle{ m_NextHandle++ };
         m_Shaders.emplace(handle.Value, shader);
-        m_Pipelines->addShader(handle, shader, module);
+        m_Pipelines->addShader(handle, shader, module, stage);
         return handle;
+    }
+
+    void VulkanRenderer::prepareFallback(ShaderHandle shader)
+    {
+        if (!m_Lost)
+        {
+            m_Pipelines->prepareFallback(shader);
+        }
     }
 
     void VulkanRenderer::destroyShader(ShaderHandle handle)
