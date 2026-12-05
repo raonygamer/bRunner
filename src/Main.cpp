@@ -160,11 +160,16 @@ int main(int argc, char** argv)
         }
     }
     // For measuring: BRUNNER_MAGNUM=1 has bJIT's optimizer rewrite blocks as they are
-    // first translated.
+    // first translated, and BRUNNER_MAGNUM=background the hot ones, on a thread of its own.
     if (const char* magnum = std::getenv("BRUNNER_MAGNUM"); magnum && std::string_view(magnum) == "1")
     {
         bjit::magnum::setMode(bjit::magnum::Mode::AtTranslation);
         brunner::logLine("magnum: optimizing blocks as they are translated");
+    }
+    else if (magnum && std::string_view(magnum) == "background")
+    {
+        bjit::magnum::setMode(bjit::magnum::Mode::InBackground);
+        brunner::logLine("magnum: optimizing hot blocks in the background");
     }
     const brunner::Diagnostics diagnostics = brunner::Diagnostics::fromEnvironment();
     try
@@ -280,7 +285,7 @@ int main(int argc, char** argv)
         if (bjit::magnum::mode() != bjit::magnum::Mode::Off)
         {
             const bjit::magnum::Statistics magnum = bjit::magnum::statistics();
-            brunner::logLine("magnum: {} stack stores stashed, {} loads rebuilt", magnum.StashedStores, magnum.RebuiltLoads);
+            brunner::logLine("magnum: {} stack stores stashed, {} loads rebuilt, {} hot blocks optimized again", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
         }
     }
     catch (const std::exception& error)
