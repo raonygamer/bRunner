@@ -1,18 +1,21 @@
 #pragma once
 
+#include <brunner/Disc.hpp>
+
 #include <bjit/Error.hpp>
 #include <bjit/Recompiler.hpp>
 #include <bkrnl/DiscImage.hpp>
 
 #include <filesystem>
 #include <memory>
+#include <string_view>
 
 namespace brunner::game
 {
     // The game's disc, as RunnerOptions::Game gives it: an image of it, or its files
     // extracted, as their folder or its default.xbe. The kernel reads the game's files from
     // it, and bRunner loads its executable.
-    class GameDisc
+    class GameDisc final : public Disc
     {
     public:
         // An image is any file but an .xbe; its directories are read here.
@@ -20,6 +23,8 @@ namespace brunner::game
 
         // Loads default.xbe into recompiler.
         bjit::Result<void> loadExecutable(bjit::Recompiler& recompiler) const;
+
+        bool contains(std::string_view path) const override;
 
         // The image, where the disc is one.
         const std::shared_ptr<const bkrnl::DiscImage>& image() const noexcept

@@ -8,6 +8,19 @@ namespace brunner::game
 {
     namespace
     {
+        char lower(char c) noexcept
+        {
+            return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
+        }
+
+        bool sameName(std::string_view a, std::string_view b) noexcept
+        {
+            return std::ranges::equal(a, b, [](char x, char y)
+            {
+                return lower(x) == lower(y);
+            });
+        }
+
         bool isExecutable(const std::filesystem::path& path)
         {
             std::string extension = path.extension().string();
@@ -61,5 +74,41 @@ namespace brunner::game
             return std::unexpected(std::move(executable.error()));
         }
         return recompiler.loadXBE(std::move(*executable));
+    }
+
+    bool GameDisc::contains(std::string_view path) const
+    {
+        if (m_Image)
+        {
+            return m_Image->contains(path);
+        }
+        // The extracted files keep the disc's names, in whatever case they were written.
+        std::filesystem::path at = m_Folder;
+        std::error_code error;
+        while (!path.empty())
+        {
+            const std::size_t separator = path.find_first_of("\\/");
+            const std::string_view component = path.substr(0, separator);
+            path = separator == std::string_view::npos ? std::string_view() : path.substr(separator + 1);
+            if (component.empty())
+            {
+                continue;
+            }
+            std::filesystem::directory_iterator entries(at, error);
+            if (error)
+            {
+                return false;
+            }
+            const auto found = std::ranges::find_if(entries, [component](const std::filesystem::directory_entry& entry)
+            {
+                return sameName(entry.path().filename().string(), component);
+            });
+            if (found == std::filesystem::directory_iterator())
+            {
+                return false;
+            }
+            at = found->path();
+        }
+        return at != m_Folder && std::filesystem::is_regular_file(at, error);
     }
 }

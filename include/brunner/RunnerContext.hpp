@@ -19,6 +19,7 @@ namespace bkrnl
 
 namespace brunner
 {
+    class Disc;
     class Input;
     class Presentation;
 
@@ -132,7 +133,7 @@ namespace brunner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 3;
+        static constexpr std::uint32_t CurrentVersion = 4;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;
@@ -155,6 +156,8 @@ namespace brunner
         // The keyboard, the mouse and the controllers as the title reads them: public, in
         // Input.hpp.
         brunner::Input* Input = nullptr;
+        // The game's disc: public, in Disc.hpp.
+        brunner::Disc* Disc = nullptr;
 
         // Set by the runtime as it starts, when the game's clock follows the time frames
         // take rather than the console's thirtieth: frames then wait for the display

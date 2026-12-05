@@ -232,6 +232,7 @@ int main(int argc, char** argv)
         runner.XInput = &xinput;
         brunner::InputControl input(window.get(), gamepads.get(), xinput);
         runner.Input = &input;
+        runner.Disc = &*disc;
         brunner::PresentationControl presentation(recompiler, window.get(), *renderer, *audio, direct3D);
         runner.Presentation = &presentation;
         // Last, with the runner whole, and declared after its parts, so that it stops
