@@ -1155,24 +1155,6 @@ namespace brunner::render
                     break;
                 }
             }
-            if (m_SwapchainFormat != VK_FORMAT_UNDEFINED && !m_Paced)
-            {
-                // FIFO is the one mode every device has, and paces frames to the display;
-                // unpaced, frames are shown at once where the device can, or else replace
-                // the one waiting.
-                vk.vkGetPhysicalDeviceSurfacePresentModesKHR(m_PhysicalDevice, m_Surface, &count, nullptr);
-                std::vector<VkPresentModeKHR> modes(count);
-                vk.vkGetPhysicalDeviceSurfacePresentModesKHR(m_PhysicalDevice, m_Surface, &count, modes.data());
-                for (const VkPresentModeKHR wanted : { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR })
-                {
-                    if (std::ranges::contains(modes, wanted))
-                    {
-                        m_PresentMode = wanted;
-                        break;
-                    }
-                }
-                logLine("vulkan: presenting unpaced, in mode {}", static_cast<int>(m_PresentMode));
-            }
             if (m_SwapchainFormat == VK_FORMAT_UNDEFINED)
             {
                 logLine("vulkan: the window offers no 8-bit UNORM format; rendering offscreen");
@@ -1184,6 +1166,29 @@ namespace brunner::render
             }
         }
 
+        // FIFO is the one mode every device has, and paces frames to the display; unpaced,
+        // frames are shown at once where the device can, or else replace the one waiting.
+        VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
+        if (!m_Paced)
+        {
+            std::uint32_t count = 0;
+            vk.vkGetPhysicalDeviceSurfacePresentModesKHR(m_PhysicalDevice, m_Surface, &count, nullptr);
+            std::vector<VkPresentModeKHR> modes(count);
+            vk.vkGetPhysicalDeviceSurfacePresentModesKHR(m_PhysicalDevice, m_Surface, &count, modes.data());
+            for (const VkPresentModeKHR wanted : { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR })
+            {
+                if (std::ranges::contains(modes, wanted))
+                {
+                    presentMode = wanted;
+                    break;
+                }
+            }
+        }
+        if (presentMode != m_PresentMode)
+        {
+            logLine("vulkan: presenting {}, in mode {}", presentMode == VK_PRESENT_MODE_FIFO_KHR ? "at the vertical blank" : "unpaced", static_cast<int>(presentMode));
+            m_PresentMode = presentMode;
+        }
         const VkSwapchainKHR old = m_Swapchain;
         const std::uint32_t imageCount = capabilities.maxImageCount ? std::min(capabilities.minImageCount + 1, capabilities.maxImageCount) : capabilities.minImageCount + 1;
         const VkSwapchainCreateInfoKHR info{
@@ -1306,6 +1311,13 @@ namespace brunner::render
         if (const auto it = m_Targets.find(present.Source.Value); it != m_Targets.end())
         {
             source = &it->second;
+        }
+
+        if (present.VerticalSync != m_Paced)
+        {
+            // A new swapchain, in the other present mode.
+            m_Paced = present.VerticalSync;
+            m_SwapchainStale = true;
         }
 
         // Acquire an image to present into, where there is a window to show it in.

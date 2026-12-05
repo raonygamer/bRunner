@@ -3,12 +3,48 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace brunner
 {
+    // A display the window can show on, as the system reports it.
+    struct DisplayInfo
+    {
+        // Its name, which tells it apart from run to run.
+        std::string Name;
+        // From 1, in the system's order.
+        std::uint32_t Number = 0;
+        bool Primary = false;
+        // Its desktop's width and height in pixels.
+        std::array<std::uint32_t, 2> Desktop{};
+        // The sizes it shows fullscreen at, the smallest first.
+        std::vector<std::array<std::uint32_t, 2>> Modes;
+    };
+
+    enum class WindowMode : std::uint8_t
+    {
+        // The display switched to the window's size.
+        Fullscreen,
+        // The window covering the display at its desktop's size.
+        Borderless,
+        Windowed
+    };
+
+    struct WindowPlacement
+    {
+        // The display's name; the primary display where none has it.
+        std::string Display;
+        WindowMode Mode = WindowMode::Borderless;
+        // Fullscreen, the display's mode, the desktop's where zero; windowed, the window's
+        // drawable area, kept as it is where zero. Borderless takes the desktop's.
+        std::array<std::uint32_t, 2> Size{};
+    };
+
     // How bRunner shows the title, as far as the runtime and mods change it: whether the
     // title pauses while its window is in the background, the colours its frames are shown
-    // in, the resolution it renders at, and the run's end. bRunner's own; modules call it
+    // in, the resolution it renders at, the window's display and mode, the frames' pacing,
+    // and the run's end. bRunner's own; modules call it
     // from any thread.
     class Presentation
     {
@@ -35,6 +71,22 @@ namespace brunner
         // The size of the window's drawable area, in pixels; zero while it is minimized or
         // there is no window.
         virtual std::array<std::uint32_t, 2> outputSize() const noexcept = 0;
+
+        // The displays, as the system last reported them; none without a window.
+        virtual std::vector<DisplayInfo> displays() const = 0;
+
+        // Places the window on a display, fullscreen, borderless or windowed, soon after.
+        virtual void placeWindow(const WindowPlacement& placement) = 0;
+
+        // Whether frames are shown at the display's vertical blank, from the next frame on:
+        // otherwise at once, where the device can.
+        virtual void setVerticalSync(bool on) noexcept = 0;
+
+        // The display's refresh rate, as setFrameLimit takes it.
+        static constexpr std::uint32_t RefreshRateLimit = 1;
+        // The most frames a second the title shows, from its next frame on: 0 for no limit,
+        // or RefreshRateLimit for the rate of the display the window is on.
+        virtual void setFrameLimit(std::uint32_t framesPerSecond) noexcept = 0;
 
     protected:
         ~Presentation() = default;

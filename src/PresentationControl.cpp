@@ -12,6 +12,7 @@
 #include <bjit/Recompiler.hpp>
 
 #include <chrono>
+#include <cmath>
 
 namespace brunner
 {
@@ -89,6 +90,58 @@ namespace brunner
         return { size.Width, size.Height };
     }
 
+    std::vector<DisplayInfo> PresentationControl::displays() const
+    {
+        std::vector<DisplayInfo> result;
+        if (!m_Window)
+        {
+            return result;
+        }
+        for (const platform::DisplayInfo& display : m_Window->displays())
+        {
+            DisplayInfo info{ display.Name, display.Number, display.Primary, { display.Desktop.Width, display.Desktop.Height }, {} };
+            for (const platform::PixelSize mode : display.Modes)
+            {
+                info.Modes.push_back({ mode.Width, mode.Height });
+            }
+            result.push_back(std::move(info));
+        }
+        return result;
+    }
+
+    void PresentationControl::placeWindow(const WindowPlacement& placement)
+    {
+        if (!m_Window)
+        {
+            return;
+        }
+        static_assert(static_cast<int>(WindowMode::Windowed) == static_cast<int>(platform::WindowMode::Windowed));
+        m_Window->place({ placement.Display, static_cast<platform::WindowMode>(placement.Mode), { placement.Size[0], placement.Size[1] } });
+    }
+
+    void PresentationControl::setVerticalSync(bool on) noexcept
+    {
+        m_Renderer.setVerticalSync(on);
+    }
+
+    void PresentationControl::setFrameLimit(std::uint32_t framesPerSecond) noexcept
+    {
+        m_FrameLimit.store(framesPerSecond, std::memory_order_relaxed);
+        applyFrameLimit();
+    }
+
+    void PresentationControl::applyFrameLimit() noexcept
+    {
+        std::uint32_t limit = m_FrameLimit.load(std::memory_order_relaxed);
+        if (limit == RefreshRateLimit)
+        {
+            // None where the rate is unknown, as without a window.
+            const float rate = m_Window ? m_Window->refreshRate() : 0.f;
+            limit = rate >= 1.f ? static_cast<std::uint32_t>(std::lround(rate)) : 0;
+        }
+        m_Direct3D.setFrameLimit(limit);
+    }
+
     void PresentationControl::applyRenderResolution() noexcept
     {
         const std::uint32_t percent = m_RenderPercent.load(std::memory_order_relaxed);
@@ -141,8 +194,9 @@ namespace brunner
                 m_Direct3D.hold(hold);
                 logLine("presentation: the title {} while its window is in the background", hold ? "pauses" : "runs again");
             }
-            // The window may have been resized.
+            // The window may have been resized, or moved to another display.
             applyRenderResolution();
+            applyFrameLimit();
             const bool stalled = swaps != 0 && now - lastFrame > Stalled;
             m_Audio.setPaused(!m_Released && (hold || stalled));
             std::this_thread::sleep_for(WatchInterval);

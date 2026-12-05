@@ -13,6 +13,7 @@
 #include <bkrnl/Kernel.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <initializer_list>
 #include <vector>
@@ -39,6 +40,13 @@ namespace brunner::d3d
         void setPaced(bool paced) noexcept
         {
             m_Paced = paced;
+        }
+
+        // The most frames a second swaps go at, waiting in their turn; 0 for no limit. From
+        // any thread.
+        void setFrameLimit(std::uint32_t framesPerSecond) noexcept
+        {
+            m_FrameLimit.store(framesPerSecond, std::memory_order_relaxed);
         }
 
         // Direct3D_CreateDevice. Returns an HRESULT.
@@ -88,6 +96,9 @@ namespace brunner::d3d
         }
 
     private:
+        // Waits for the swap's turn under the frame limit, as Blackout Legacy paced presents.
+        void limitFrames();
+
         layout::Device& state() const noexcept
         {
             return *bjit::toPointer<layout::Device>(layout::Device::Instance);
@@ -131,6 +142,9 @@ namespace brunner::d3d
         // The vertical blank the last frame was shown after.
         std::uint64_t m_ShownAt = 0;
         std::atomic<bool> m_Held{ false };
+        std::atomic<std::uint32_t> m_FrameLimit{ 0 };
+        // When the next swap may go, under the frame limit. On the title's swapping thread.
+        std::chrono::steady_clock::time_point m_NextSwap{};
         std::atomic<std::uint64_t> m_Swaps{ 0 };
         // Last, so that its clock stops before the rest goes.
         VerticalBlank m_VerticalBlank;

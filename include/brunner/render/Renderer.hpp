@@ -9,6 +9,7 @@
 #include <brunner/support/ByteArena.hpp>
 
 #include <array>
+#include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -103,6 +104,13 @@ namespace brunner::render
         void setDisplayAspect(float aspect) noexcept
         {
             m_DisplayAspect = aspect;
+        }
+
+        // Whether frames are shown at the display's vertical blank, from the next present on:
+        // otherwise at once where the backend can, tearing. From any thread.
+        void setVerticalSync(bool on) noexcept
+        {
+            m_VerticalSync.store(on, std::memory_order_relaxed);
         }
 
         // A matrix of the red, green and blue rows, through which frames are drawn as they
@@ -290,6 +298,7 @@ namespace brunner::render
         bool m_FrameOpen = false;
         // Set before the title runs, read on the thread that presents.
         float m_DisplayAspect = 0.f;
+        std::atomic<bool> m_VerticalSync{ true };
         ShaderHandle m_FilterVertex, m_FilterFragment;
         // Given when the filter is set, made by the presenting thread.
         TargetHandle m_FilterTarget;

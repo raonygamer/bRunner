@@ -38,6 +38,12 @@ namespace brunner::d3d
         }
 
         // See Device.
+        void setFrameLimit(std::uint32_t framesPerSecond) noexcept
+        {
+            m_Device.setFrameLimit(framesPerSecond);
+        }
+
+        // See Device.
         void hold(bool held) noexcept
         {
             m_Device.hold(held);

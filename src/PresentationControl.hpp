@@ -53,6 +53,10 @@ namespace brunner
         void requestExit() noexcept override;
         void setRenderResolution(std::uint32_t percent) noexcept override;
         std::array<std::uint32_t, 2> outputSize() const noexcept override;
+        std::vector<DisplayInfo> displays() const override;
+        void placeWindow(const WindowPlacement& placement) override;
+        void setVerticalSync(bool on) noexcept override;
+        void setFrameLimit(std::uint32_t framesPerSecond) noexcept override;
 
         // Lets the title run and the sound play, for good: before the title is stopped.
         void release() noexcept;
@@ -61,6 +65,8 @@ namespace brunner
         void watch(std::stop_token stop);
         // Hands the GPU the height to render at, from the window's and the percent.
         void applyRenderResolution() noexcept;
+        // Hands the title's swaps their limit, the display's rate where it is asked for.
+        void applyFrameLimit() noexcept;
 
         bjit::Recompiler& m_Recompiler;
         platform::Window* m_Window;
@@ -73,6 +79,7 @@ namespace brunner
         std::atomic<float> m_FramesPerSecond{ 0.f };
         // Of the window's height; 0 for the surfaces' own size.
         std::atomic<std::uint32_t> m_RenderPercent{ 0 };
+        std::atomic<std::uint32_t> m_FrameLimit{ 0 };
         // Last, so that it stops before what it watches goes.
         std::jthread m_Watcher;
     };

@@ -265,7 +265,7 @@ namespace brunner::render
         {
             beginFrame();
         }
-        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size, .Aspect = m_DisplayAspect } });
+        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size, .Aspect = m_DisplayAspect, .VerticalSync = m_VerticalSync.load(std::memory_order_relaxed) } });
         m_FrameOpen = false;
         m_Frame.Index++;
         if (m_Threaded)

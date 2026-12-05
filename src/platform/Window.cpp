@@ -37,6 +37,7 @@ namespace brunner::platform
         std::unique_ptr<Window> result(new Window(window, events));
         result->updatePixelSize();
         result->updateKeyCharacters();
+        result->updateDisplays();
         return result;
     }
 
@@ -102,6 +103,148 @@ namespace brunner::platform
             SDL_GetWindowSizeInPixels(m_Window, &width, &height);
         }
         m_PixelSize.store(std::uint64_t(static_cast<std::uint32_t>(width)) << 32 | static_cast<std::uint32_t>(height), std::memory_order_relaxed);
+    }
+
+    namespace
+    {
+        // The smallest size the display list offers, as the console's own.
+        constexpr std::uint32_t LeastModeWidth = 640;
+
+        PixelSize pixels(const SDL_DisplayMode& mode) noexcept
+        {
+            const float density = mode.pixel_density > 0.f ? mode.pixel_density : 1.f;
+            return { static_cast<std::uint32_t>(std::lround(static_cast<float>(mode.w) * density)), static_cast<std::uint32_t>(std::lround(static_cast<float>(mode.h) * density)) };
+        }
+    }
+
+    std::vector<DisplayInfo> Window::displays() const
+    {
+        const std::lock_guard lock(m_DisplayMutex);
+        return m_Displays;
+    }
+
+    void Window::updateDisplays()
+    {
+        std::vector<DisplayInfo> displays;
+        int count = 0;
+        SDL_DisplayID* const ids = SDL_GetDisplays(&count);
+        const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+        for (int index = 0; ids && index < count; index++)
+        {
+            DisplayInfo display;
+            const char* const name = SDL_GetDisplayName(ids[index]);
+            display.Name = name ? name : std::to_string(index + 1);
+            display.Number = static_cast<std::uint32_t>(index + 1);
+            display.Primary = ids[index] == primary;
+            if (const SDL_DisplayMode* const desktop = SDL_GetDesktopDisplayMode(ids[index]))
+            {
+                display.Desktop = pixels(*desktop);
+                display.RefreshRate = desktop->refresh_rate;
+            }
+            int modeCount = 0;
+            if (SDL_DisplayMode** const modes = SDL_GetFullscreenDisplayModes(ids[index], &modeCount))
+            {
+                for (int mode = 0; mode < modeCount; mode++)
+                {
+                    const PixelSize size = pixels(*modes[mode]);
+                    if (size.Width >= LeastModeWidth)
+                    {
+                        display.Modes.push_back(size);
+                    }
+                }
+                SDL_free(modes);
+            }
+            std::ranges::sort(display.Modes);
+            const auto duplicates = std::ranges::unique(display.Modes);
+            display.Modes.erase(duplicates.begin(), duplicates.end());
+            displays.push_back(std::move(display));
+        }
+        SDL_free(ids);
+        {
+            const std::lock_guard lock(m_DisplayMutex);
+            m_Displays = std::move(displays);
+        }
+        updateRefreshRate();
+    }
+
+    void Window::updateRefreshRate() noexcept
+    {
+        const SDL_DisplayMode* const mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(m_Window));
+        m_RefreshRate.store(mode ? mode->refresh_rate : 0.f, std::memory_order_relaxed);
+    }
+
+    void Window::place(WindowPlacement placement)
+    {
+        {
+            const std::lock_guard lock(m_DisplayMutex);
+            m_Placement = std::move(placement);
+        }
+        requestApply();
+    }
+
+    void Window::applyPlacement()
+    {
+        std::optional<WindowPlacement> placement;
+        {
+            const std::lock_guard lock(m_DisplayMutex);
+            placement = std::exchange(m_Placement, std::nullopt);
+        }
+        if (!placement)
+        {
+            return;
+        }
+        int count = 0;
+        SDL_DisplayID* const ids = SDL_GetDisplays(&count);
+        SDL_DisplayID display = SDL_GetPrimaryDisplay();
+        for (int index = 0; ids && index < count; index++)
+        {
+            const char* const name = SDL_GetDisplayName(ids[index]);
+            if (name && placement->Display == name)
+            {
+                display = ids[index];
+                break;
+            }
+        }
+        SDL_free(ids);
+        const auto centre = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+        WindowMode mode = placement->Mode;
+        if (mode == WindowMode::Fullscreen)
+        {
+            PixelSize size = placement->Size;
+            if (size.Width == 0 || size.Height == 0)
+            {
+                const SDL_DisplayMode* const desktop = SDL_GetDesktopDisplayMode(display);
+                size = desktop ? pixels(*desktop) : PixelSize{};
+            }
+            SDL_DisplayMode chosen{};
+            if (size.Width != 0 && SDL_GetClosestFullscreenDisplayMode(display, static_cast<int>(size.Width), static_cast<int>(size.Height), 0.f, true, &chosen) && SDL_SetWindowFullscreenMode(m_Window, &chosen) && SDL_SetWindowFullscreen(m_Window, true))
+            {
+                logLine("platform: fullscreen at {}x{}", size.Width, size.Height);
+                return;
+            }
+            // The desktop's size at least, where the display has no such mode.
+            logLine("platform: no fullscreen mode at {}x{}: {}; borderless instead", size.Width, size.Height, SDL_GetError());
+            mode = WindowMode::Borderless;
+        }
+        if (mode == WindowMode::Borderless)
+        {
+            // Fullscreen on the display the window is on.
+            SDL_SetWindowFullscreen(m_Window, false);
+            SDL_SetWindowPosition(m_Window, centre, centre);
+            if (!SDL_SetWindowFullscreenMode(m_Window, nullptr) || !SDL_SetWindowFullscreen(m_Window, true))
+            {
+                logLine("platform: no borderless window: {}", SDL_GetError());
+            }
+            return;
+        }
+        SDL_SetWindowFullscreen(m_Window, false);
+        if (placement->Size.Width != 0 && placement->Size.Height != 0)
+        {
+            // The size asked for is the drawable area's, in pixels.
+            const float density = SDL_GetWindowPixelDensity(m_Window) > 0.f ? SDL_GetWindowPixelDensity(m_Window) : 1.f;
+            SDL_SetWindowSize(m_Window, static_cast<int>(std::lround(static_cast<float>(placement->Size.Width) / density)), static_cast<int>(std::lround(static_cast<float>(placement->Size.Height) / density)));
+        }
+        SDL_SetWindowPosition(m_Window, centre, centre);
     }
 
     void Window::updateFocus() noexcept
@@ -448,6 +591,9 @@ namespace brunner::platform
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 updateFocus();
                 break;
+            case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+                updateRefreshRate();
+                break;
             case SDL_EVENT_KEY_DOWN:
             case SDL_EVENT_KEY_UP:
                 // SDL's scancodes are the keys' USB HID usages.
@@ -504,6 +650,11 @@ namespace brunner::platform
                 if (event.type == m_ApplyEvent)
                 {
                     applyPointer();
+                    applyPlacement();
+                }
+                else if (event.type >= SDL_EVENT_DISPLAY_FIRST && event.type <= SDL_EVENT_DISPLAY_LAST)
+                {
+                    updateDisplays();
                 }
                 break;
             }

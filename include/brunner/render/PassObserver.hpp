@@ -36,6 +36,8 @@ namespace brunner::render
         // The width over the height the image is shown at, as the console's display has
         // it: 16:9 for a 640x480 image on a widescreen TV. Zero for its pixels' own.
         float Aspect = 0.f;
+        // Whether it waits for the display's vertical blank to be shown.
+        bool VerticalSync = true;
     };
 
     // Sees the borders of frames and passes as the backend records them, for work that

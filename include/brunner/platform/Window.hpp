@@ -12,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -25,6 +26,43 @@ namespace brunner::platform
     {
         std::uint32_t Width = 0;
         std::uint32_t Height = 0;
+
+        friend auto operator<=>(const PixelSize&, const PixelSize&) = default;
+    };
+
+    // A display the window can show on.
+    struct DisplayInfo
+    {
+        // Its name, which tells it apart from run to run.
+        std::string Name;
+        // From 1, in the system's order.
+        std::uint32_t Number = 0;
+        bool Primary = false;
+        // Its desktop's size in pixels, and its refresh rate in hertz, 0 where unknown.
+        PixelSize Desktop;
+        float RefreshRate = 0.f;
+        // The sizes it shows fullscreen at, in pixels, the smallest first.
+        std::vector<PixelSize> Modes;
+    };
+
+    enum class WindowMode : std::uint8_t
+    {
+        // The display switched to the window's size.
+        Fullscreen,
+        // The window covering the display at its desktop's size.
+        Borderless,
+        Windowed
+    };
+
+    // Where and how the window shows.
+    struct WindowPlacement
+    {
+        // The display's name; the primary display where none has it.
+        std::string Display;
+        WindowMode Mode = WindowMode::Borderless;
+        // Fullscreen, the display's mode, the desktop's where zero; windowed, the drawable
+        // area's size, kept as it is where zero. Borderless takes the desktop's.
+        PixelSize Size;
     };
 
     // The mouse's motion and wheel, gathered since they were last taken.
@@ -70,6 +108,20 @@ namespace brunner::platform
 
         // The size of the window's drawable area, zero while minimized.
         PixelSize pixelSize() const noexcept;
+
+        // The displays, as the system last reported them. From any thread.
+        std::vector<DisplayInfo> displays() const;
+
+        // The refresh rate of the display the window is on, in hertz; 0 where unknown. From
+        // any thread.
+        float refreshRate() const noexcept
+        {
+            return m_RefreshRate.load(std::memory_order_relaxed);
+        }
+
+        // Places the window as placement says, on the main thread soon after. From any
+        // thread.
+        void place(WindowPlacement placement);
 
         // Whether the window has the keyboard's focus and is not minimized, or has not had
         // the focus yet. From any thread.
@@ -140,6 +192,11 @@ namespace brunner::platform
         Window(SDL_Window* window, std::uint32_t events) noexcept;
         void updatePixelSize() noexcept;
         void updateFocus() noexcept;
+        // Reads the displays and the window's one's refresh rate. On the main thread.
+        void updateDisplays();
+        void updateRefreshRate() noexcept;
+        // Places the window as last asked. On the main thread.
+        void applyPlacement();
         void setKey(std::uint32_t usage, bool held) noexcept;
         // Reads what each key types on the layout. On the main thread.
         void updateKeyCharacters() noexcept;
@@ -187,6 +244,12 @@ namespace brunner::platform
         std::mutex m_TextMutex;
         std::deque<char32_t> m_Text;
         std::atomic<float> m_PictureAspect{ 0.f };
+
+        // The displays, and the placement asked for and not yet made.
+        mutable std::mutex m_DisplayMutex;
+        std::vector<DisplayInfo> m_Displays;
+        std::optional<WindowPlacement> m_Placement;
+        std::atomic<float> m_RefreshRate{ 0.f };
 
         // The cursor's image, premultiplied, its opaque part's larger side and its share of
         // the picture's height; and whether it changed since it was made into a cursor.

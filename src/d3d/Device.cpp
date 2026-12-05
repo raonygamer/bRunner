@@ -10,6 +10,7 @@
 #include <cstring>
 #include <optional>
 #include <span>
+#include <thread>
 #include <utility>
 
 namespace brunner::d3d
@@ -349,12 +350,41 @@ namespace brunner::d3d
         }
     }
 
+    void Device::limitFrames()
+    {
+        using Clock = std::chrono::steady_clock;
+        const std::uint32_t limit = m_FrameLimit.load(std::memory_order_relaxed);
+        const Clock::time_point now = Clock::now();
+        if (limit == 0)
+        {
+            m_NextSwap = now;
+            return;
+        }
+        const std::chrono::nanoseconds period(1'000'000'000ull / limit);
+        m_NextSwap += period;
+        // After a stall, such as a load, from now rather than catching up.
+        if (m_NextSwap < now - period)
+        {
+            m_NextSwap = now;
+        }
+        // Sleeps to near the time, which a sleep may overshoot, and yields the rest.
+        if (const Clock::time_point wake = m_NextSwap - std::chrono::milliseconds(2); now < wake)
+        {
+            std::this_thread::sleep_until(wake);
+        }
+        while (Clock::now() < m_NextSwap)
+        {
+            std::this_thread::yield();
+        }
+    }
+
     void Device::waitToSwap()
     {
         while (m_Held.load())
         {
             m_Held.wait(true);
         }
+        limitFrames();
         const std::uint32_t blanks = m_Created && m_Paced ? verticalBlanksOf(bjit::load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;
         if (blanks)
         {
