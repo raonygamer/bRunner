@@ -5,7 +5,6 @@
 #include "dsound/DirectSound.hpp"
 #include "frontend/FilmSkip.hpp"
 #include "game/Revision.hpp"
-#include "hooks/MidHooks.hpp"
 #include "nv2a/GPU.hpp"
 #include "nv2a/GPUThread.hpp"
 #include "platform/AudioOutput.hpp"
@@ -208,16 +207,14 @@ int main(int argc, char** argv)
                 std::println(stderr, "bRunner: {}", described.error().Message);
             }
         }
-        // Declared before the kernel, so that the title has stopped when the hooks go.
-        brunner::hooks::MidHooks hooks(recompiler);
         // For test runs: BRUNNER_SKIP_FILMS=1 skips the front end's films.
         if (const char* skip = std::getenv("BRUNNER_SKIP_FILMS"); skip && std::string_view(skip) == "1")
         {
-            brunner::frontend::skipFilms(hooks);
+            brunner::frontend::skipFilms(recompiler);
         }
         // For comparing: BRUNNER_CONSOLE_TIMING=1 keeps the console's 30 frames a second.
         const char* consoleTiming = std::getenv("BRUNNER_CONSOLE_TIMING");
-        const auto fixes = brunner::runtime::fixes::GameFixes::install(hooks, recompiler, consoleTiming && std::string_view(consoleTiming) == "1");
+        const auto fixes = brunner::runtime::fixes::GameFixes::install(recompiler, consoleTiming && std::string_view(consoleTiming) == "1");
         // For measuring: BRUNNER_UNCAPPED=1 lets the title's frames go without waiting for
         // the display, at whatever rate it reaches.
         const char* uncapped = std::getenv("BRUNNER_UNCAPPED");

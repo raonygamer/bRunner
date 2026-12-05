@@ -30,19 +30,9 @@ set(BKRNL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/bJIT EXCLUDE_FROM_ALL)
 add_subdirectory(vendor/bKRNL EXCLUDE_FROM_ALL)
 
-# safetyhook and libhat place mid-function hooks in title code: libhat finds the code by its
-# bytes, bJIT reports where it is translated, and safetyhook hooks the translation.
-foreach(submodule safetyhook libhat)
-    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/CMakeLists.txt")
-        message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
-    endif()
-endforeach()
-set(SAFETYHOOK_FETCH_ZYDIS OFF CACHE BOOL "" FORCE)
-set(Zydis_DIR "${PROJECT_SOURCE_DIR}/cmake/ZydisFromBJIT" CACHE PATH "" FORCE)
-add_subdirectory(vendor/safetyhook EXCLUDE_FROM_ALL SYSTEM)
-if(NOT MSVC)
-    # Its own sources' warnings are its maintainers' to fix.
-    target_compile_options(safetyhook PRIVATE -w)
+# libhat finds the game's code by its bytes, for the hooks bJIT places in it.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/libhat/CMakeLists.txt")
+    message(FATAL_ERROR "Missing vendor/libhat. Run: git submodule update --init")
 endif()
 set(LIBHAT_INSTALL_TARGET OFF CACHE BOOL "" FORCE)
 set(LIBHAT_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -73,9 +63,9 @@ enable_testing()
 add_library(bRunnerCore STATIC
     src/Diagnostics.cpp
     src/frontend/FilmSkip.cpp
+    src/game/CodeSearch.cpp
     src/game/Revision.cpp
-    src/hooks/MidHooks.cpp
-    src/runtime/fixes/CodeSites.cpp
+    src/runtime/fixes/CodeSite.cpp
     src/runtime/fixes/FrameClock.cpp
     src/runtime/fixes/GameFixes.cpp
     src/runtime/fixes/LoaderWait.cpp
@@ -138,7 +128,7 @@ target_include_directories(bRunnerCore SYSTEM PUBLIC
     vendor/Vulkan-Headers/include
     vendor/SPIRV-Headers/include
 )
-target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static safetyhook::safetyhook libhat::libhat ${CMAKE_DL_LIBS})
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static libhat::libhat ${CMAKE_DL_LIBS})
 
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.

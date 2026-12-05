@@ -1,9 +1,11 @@
 #include "runtime/fixes/Physics.hpp"
 
-#include "hooks/MidHooks.hpp"
-#include "runtime/fixes/CodeSites.hpp"
+#include "game/CodeSearch.hpp"
+#include "runtime/fixes/CodeSite.hpp"
 #include "runtime/fixes/FrameClock.hpp"
 #include "runtime/fixes/PhysicsLayout.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 #include <array>
 #include <cmath>
@@ -57,7 +59,7 @@ namespace brunner::runtime::fixes
 
         RestCount s_Rest;
 
-        void stepWorld(safetyhook::Context&)
+        void stepWorld(bjit::InstructionContext&)
         {
             const layout::PhysicsSystem* system = layout::PhysicsSystem::get();
             layout::PhysicsWorld* world = system && system->Active ? system->Active->World.get() : nullptr;
@@ -81,47 +83,49 @@ namespace brunner::runtime::fixes
             s_Rest.Counts = s_Rest.Steps.advance();
         }
 
-        // Between console steps, the count stays where it was.
-        void countRest(safetyhook::Context& context)
+        // Between console steps, the count stays where it was. The flags the increment
+        // leaves are set again before they are read.
+        void countRest(bjit::InstructionContext& context)
         {
             if (!s_Rest.Counts)
             {
-                auto* count = bjit::toPointer<std::uint32_t>(static_cast<bjit::Address>(context.rsi) + 0xAC);
-                *count -= 1;
+                context.skip();
             }
         }
 
-        void damp(safetyhook::Context& context)
+        void damp(bjit::InstructionContext& context)
         {
             const float share = FrameClock::share();
-            for (safetyhook::Xmm* gain : { &context.xmm0, &context.xmm1 })
+            for (std::uint32_t xmm : { 0u, 1u })
             {
-                if (gain->f32[0] > 0.f)
+                float& gain = context.xmm(xmm).F32[0];
+                if (gain > 0.f)
                 {
-                    gain->f32[0] = std::pow(gain->f32[0], share);
+                    gain = std::pow(gain, share);
                 }
             }
         }
 
-        template <safetyhook::Xmm safetyhook::Context::* Register>
-        void scale(safetyhook::Context& context)
+        template <std::uint32_t XMM>
+        void scale(bjit::InstructionContext& context)
         {
-            (context.*Register).f32[0] *= FrameClock::share();
+            context.xmm(XMM).F32[0] *= FrameClock::share();
         }
 
-        void closeGap(safetyhook::Context& context)
+        void closeGap(bjit::InstructionContext& context)
         {
             const float share = FrameClock::share();
             for (int i = 0; i < 4; i++)
             {
-                const float motion = context.xmm2.f32[i];
-                context.xmm1.f32[i] = motion + (context.xmm1.f32[i] - motion) * share;
+                const float motion = context.xmm(2).F32[i];
+                float& gap = context.xmm(1).F32[i];
+                gap = motion + (gap - motion) * share;
             }
         }
 
-        void returnWithinLimits(safetyhook::Context& context)
+        void returnWithinLimits(bjit::InstructionContext& context)
         {
-            const auto stack = static_cast<bjit::Address>(context.rsp);
+            const bjit::Address stack = context.registerValue(bjit::Register::ESP);
             auto* low = bjit::toPointer<layout::Vector3>(stack + 0x60);
             auto* high = bjit::toPointer<layout::Vector3>(stack + 0x80);
             const float share = FrameClock::share();
@@ -139,41 +143,42 @@ namespace brunner::runtime::fixes
             }
         }
 
-        void reachInConsoleSteps(safetyhook::Context& context)
+        void reachInConsoleSteps(bjit::InstructionContext& context)
         {
-            context.xmm1.f32[0] = 1.f / FrameClock::retailSeconds();
+            context.xmm(1).F32[0] = 1.f / FrameClock::retailSeconds();
         }
 
-        void lookAhead(safetyhook::Context& context)
+        void lookAhead(bjit::InstructionContext& context)
         {
             if (const float share = FrameClock::share(); share > 0.f)
             {
-                context.xmm0.f32[0] /= share;
+                context.xmm(0).F32[0] /= share;
             }
         }
     }
 
-    void stepPhysicsInFrameTime(hooks::MidHooks& hooks)
+    void stepPhysicsInFrameTime(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_UpdateWorld, s_BodyDamping, s_LinearLimit, s_AngularLimit, s_CountRest, s_JointGap, s_JointReturn, s_FirstLow, s_FirstHigh, s_NextLow, s_NextHigh, s_ContactReach, s_FirstLookAhead, s_NextLookAhead };
-        if (!present(hooks, "the dynamics' step", sites))
+        if (!present(game::CodeSearch(recompiler), "the dynamics' step", sites))
         {
             return;
         }
-        hooks.hook(s_UpdateWorld.Address, &stepWorld);
-        hooks.hook(s_BodyDamping.Address, &damp);
-        hooks.hook(s_LinearLimit.Address, &scale<&safetyhook::Context::xmm1>);
-        hooks.hook(s_AngularLimit.Address, &scale<&safetyhook::Context::xmm1>);
-        hooks.hook(s_CountRest.Address, &countRest);
-        hooks.hook(s_JointGap.Address, &closeGap);
-        hooks.hook(s_JointReturn.Address, &returnWithinLimits);
-        hooks.hook(s_FirstLow.Address, &scale<&safetyhook::Context::xmm0>);
-        hooks.hook(s_FirstHigh.Address, &scale<&safetyhook::Context::xmm0>);
-        hooks.hook(s_NextLow.Address, &scale<&safetyhook::Context::xmm6>);
-        hooks.hook(s_NextHigh.Address, &scale<&safetyhook::Context::xmm6>);
-        hooks.hook(s_ContactReach.Address, &reachInConsoleSteps);
-        hooks.hook(s_FirstLookAhead.Address, &lookAhead);
-        hooks.hook(s_NextLookAhead.Address, &lookAhead);
+        bjit::HookManager& hooks = recompiler.hookManager();
+        hooks.hookInstruction(s_UpdateWorld.Address, &stepWorld);
+        hooks.hookInstruction(s_BodyDamping.Address, &damp);
+        hooks.hookInstruction(s_LinearLimit.Address, &scale<1>);
+        hooks.hookInstruction(s_AngularLimit.Address, &scale<1>);
+        hooks.hookInstruction(s_CountRest.Address, &countRest);
+        hooks.hookInstruction(s_JointGap.Address, &closeGap);
+        hooks.hookInstruction(s_JointReturn.Address, &returnWithinLimits);
+        hooks.hookInstruction(s_FirstLow.Address, &scale<0>);
+        hooks.hookInstruction(s_FirstHigh.Address, &scale<0>);
+        hooks.hookInstruction(s_NextLow.Address, &scale<6>);
+        hooks.hookInstruction(s_NextHigh.Address, &scale<6>);
+        hooks.hookInstruction(s_ContactReach.Address, &reachInConsoleSteps);
+        hooks.hookInstruction(s_FirstLookAhead.Address, &lookAhead);
+        hooks.hookInstruction(s_NextLookAhead.Address, &lookAhead);
     }
 
     namespace
@@ -200,58 +205,51 @@ namespace brunner::runtime::fixes
         FrameCounter s_DebrisSteps;
         bool s_DebrisCounts = true;
 
-        void updateDebris(safetyhook::Context&)
+        void updateDebris(bjit::InstructionContext&)
         {
             s_DebrisCounts = s_DebrisSteps.advance();
         }
 
-        // Between console steps, the counts stay where they were.
-        void holdLifetime(safetyhook::Context& context)
+        // Between console steps, the counts stay where they were. The flags the decrements
+        // leave are set again before they are read.
+        void holdCount(bjit::InstructionContext& context)
         {
             if (!s_DebrisCounts)
             {
-                auto* lifetime = bjit::toPointer<std::uint16_t>(static_cast<bjit::Address>(context.rbx) + 0x10A);
-                *lifetime += 1;
+                context.skip();
             }
         }
 
-        void holdDelay(safetyhook::Context& context)
+        void turn(bjit::InstructionContext& context)
         {
-            if (!s_DebrisCounts)
-            {
-                context.rax = static_cast<std::uint32_t>(context.rax + 1);
-            }
+            const float angle = bjit::load<float>(context.registerValue(bjit::Register::EBX) + s_ShardAngle);
+            context.xmm(0).F32[0] = angle + context.xmm(1).F32[0] * FrameClock::share();
         }
 
-        void turn(safetyhook::Context& context)
-        {
-            const float angle = *bjit::toPointer<const float>(static_cast<bjit::Address>(context.rbx) + s_ShardAngle);
-            context.xmm0.f32[0] = angle + context.xmm1.f32[0] * FrameClock::share();
-        }
-
-        void move(safetyhook::Context& context)
+        void move(bjit::InstructionContext& context)
         {
             const float share = FrameClock::share();
-            for (float& lane : context.xmm0.f32)
+            for (float& lane : context.xmm(0).F32)
             {
                 lane *= share;
             }
         }
     }
 
-    void stepDebrisInFrameTime(hooks::MidHooks& hooks)
+    void stepDebrisInFrameTime(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_UpdateDebris, s_ShardLifetime, s_ShardDelay, s_ShardSpin, s_ShardTurn, s_ShardVelocity, s_ShardPosition };
-        if (!present(hooks, "debris' step", sites))
+        if (!present(game::CodeSearch(recompiler), "debris' step", sites))
         {
             return;
         }
-        hooks.hook(s_UpdateDebris.Address, &updateDebris);
-        hooks.hook(s_ShardLifetime.Address, &holdLifetime);
-        hooks.hook(s_ShardDelay.Address, &holdDelay);
-        hooks.hook(s_ShardSpin.Address, &scale<&safetyhook::Context::xmm1>);
-        hooks.hook(s_ShardTurn.Address, &turn);
-        hooks.hook(s_ShardVelocity.Address, &move);
-        hooks.hook(s_ShardPosition.Address, &move);
+        bjit::HookManager& hooks = recompiler.hookManager();
+        hooks.hookInstruction(s_UpdateDebris.Address, &updateDebris);
+        hooks.hookInstruction(s_ShardLifetime.Address, &holdCount);
+        hooks.hookInstruction(s_ShardDelay.Address, &holdCount);
+        hooks.hookInstruction(s_ShardSpin.Address, &scale<1>);
+        hooks.hookInstruction(s_ShardTurn.Address, &turn);
+        hooks.hookInstruction(s_ShardVelocity.Address, &move);
+        hooks.hookInstruction(s_ShardPosition.Address, &move);
     }
 }

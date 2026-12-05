@@ -1,10 +1,8 @@
 #pragma once
 
-#include <bjit/Recompiler.hpp>
-
-namespace brunner::hooks
+namespace bjit
 {
-    class MidHooks;
+    class Recompiler;
 }
 
 namespace brunner::runtime::fixes
@@ -15,7 +13,7 @@ namespace brunner::runtime::fixes
     {
         // With consoleTiming, the game keeps the console's 30 frames a second and its steps
         // of a thirtieth, and only the fixes that do not depend on the frame rate apply.
-        static GameFixes install(hooks::MidHooks& hooks, bjit::Recompiler& recompiler, bool consoleTiming);
+        static GameFixes install(bjit::Recompiler& recompiler, bool consoleTiming);
 
         // Whether the game's clock follows the time frames take, so that the game may run
         // at the display's rate rather than the console's.

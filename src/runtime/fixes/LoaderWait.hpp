@@ -1,10 +1,8 @@
 #pragma once
 
-#include <bjit/Recompiler.hpp>
-
-namespace brunner::hooks
+namespace bjit
 {
-    class MidHooks;
+    class Recompiler;
 }
 
 namespace brunner::runtime::fixes
@@ -13,5 +11,5 @@ namespace brunner::runtime::fixes
     // it waits for its loader, by sleeping 16 or 6 milliseconds, and otherwise a millisecond
     // every third frame. The game's threads have processors of their own here, and the
     // sleeps only cost the frames their time; the wait now returns at once.
-    void skipLoaderWait(hooks::MidHooks& hooks, bjit::Recompiler& recompiler);
+    void skipLoaderWait(bjit::Recompiler& recompiler);
 }

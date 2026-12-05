@@ -1,8 +1,8 @@
 #pragma once
 
-namespace brunner::hooks
+namespace bjit
 {
-    class MidHooks;
+    class Recompiler;
 }
 
 namespace brunner::runtime::fixes
@@ -11,5 +11,5 @@ namespace brunner::runtime::fixes
     // save took on the console's hard disk; here saves take none, and the game waited on
     // the message. Messages now hold a second, and a message does not end while the save it
     // reports is still being written.
-    void shortenProfileMessages(hooks::MidHooks& hooks);
+    void shortenProfileMessages(bjit::Recompiler& recompiler);
 }

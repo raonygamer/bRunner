@@ -37,7 +37,7 @@ ctest --preset windows-cross
 
 bJIT and bKRNL are built as shared libraries, `libbjit.so` and `libbkrnl.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it.
 
-Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, safetyhook and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs, at run time and not the SDK, a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. It uses graphics pipeline libraries with fast linking where the driver has them.
+Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs, at run time and not the SDK, a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. It uses graphics pipeline libraries with fast linking where the driver has them.
 
 ## Running
 
@@ -63,6 +63,6 @@ For testing and profiling:
 
 ## License
 
-GPLv3, see [LICENSE](LICENSE). bJIT, bKRNL and libhat are MIT licensed, SDL3 is zlib licensed, safetyhook is under the Boost Software License, and the Khronos headers are Apache-2.0 or MIT.
+GPLv3, see [LICENSE](LICENSE). bJIT, bKRNL and libhat are MIT licensed, SDL3 is zlib licensed, and the Khronos headers are Apache-2.0 or MIT.
 
 Read [AGENTS.md](AGENTS.md) and [CONVENTIONS.md](CONVENTIONS.md) before contributing.

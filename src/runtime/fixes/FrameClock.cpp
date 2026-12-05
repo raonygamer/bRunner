@@ -1,8 +1,10 @@
 #include "runtime/fixes/FrameClock.hpp"
 
-#include "hooks/MidHooks.hpp"
-#include "runtime/fixes/CodeSites.hpp"
+#include "game/CodeSearch.hpp"
+#include "runtime/fixes/CodeSite.hpp"
 #include "runtime/fixes/WorldLayout.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 #include <algorithm>
 #include <array>
@@ -46,14 +48,14 @@ namespace brunner::runtime::fixes
         Clock::time_point s_LastFrame{};
         thread_local Update s_Update;
 
-        void startUpdate(safetyhook::Context& context)
+        void startUpdate(bjit::InstructionContext& context)
         {
-            auto* timer = bjit::toPointer<layout::GameTimer>(static_cast<bjit::Address>(context.rcx));
+            auto* timer = bjit::toPointer<layout::GameTimer>(context.registerValue(bjit::Register::ECX));
             s_Update = { timer, timer->steps(), timer->Time };
         }
 
         // The steps the update added take this frame's time rather than the console's.
-        void finishUpdate(safetyhook::Context&)
+        void finishUpdate(bjit::InstructionContext&)
         {
             layout::GameTimer* timer = std::exchange(s_Update.Timer, nullptr);
             if (!timer)
@@ -66,15 +68,16 @@ namespace brunner::runtime::fixes
         }
     }
 
-    bool FrameClock::install(hooks::MidHooks& hooks)
+    bool FrameClock::install(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_UpdateTimer, s_RetailStep, s_TimerUpdated };
-        if (!present(hooks, "the frame clock", sites))
+        if (!present(game::CodeSearch(recompiler), "the frame clock", sites))
         {
             return false;
         }
-        hooks.hook(s_UpdateTimer.Address, &startUpdate);
-        hooks.hook(s_TimerUpdated.Address, &finishUpdate);
+        bjit::HookManager& hooks = recompiler.hookManager();
+        hooks.hookInstruction(s_UpdateTimer.Address, &startUpdate);
+        hooks.hookInstruction(s_TimerUpdated.Address, &finishUpdate);
         return true;
     }
 

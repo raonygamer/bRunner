@@ -1,7 +1,9 @@
 #include "frontend/FilmSkip.hpp"
 
 #include "frontend/FrontEndLayout.hpp"
-#include "hooks/MidHooks.hpp"
+#include "game/CodeSearch.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 namespace brunner::frontend
 {
@@ -11,9 +13,9 @@ namespace brunner::frontend
         // lea eax, [ebp+0x4C]; call 0x209DC0; cmp dword [ebp+0x1F4], 0x37 (0x20F0DE).
         constexpr const char* s_FilmUpdate = "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37";
 
-        void skipFilm(safetyhook::Context& context)
+        void skipFilm(bjit::InstructionContext& context)
         {
-            auto* frontEnd = bjit::toPointer<layout::FrontEnd>(static_cast<bjit::Address>(context.rbp));
+            auto* frontEnd = bjit::toPointer<layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
             const std::uint32_t film = frontEnd->Film;
             const bool background = film < layout::FilmCount && bjit::toPointer<const layout::FilmEntry>(layout::FilmTable)[film].Background;
             if (!background && frontEnd->Films.State >= 2 && frontEnd->Films.State <= 0x1C)
@@ -23,11 +25,11 @@ namespace brunner::frontend
         }
     }
 
-    void skipFilms(hooks::MidHooks& hooks)
+    void skipFilms(bjit::Recompiler& recompiler)
     {
-        if (const auto address = hooks.find(".text", s_FilmUpdate))
+        if (const auto address = game::CodeSearch(recompiler).find(".text", s_FilmUpdate))
         {
-            hooks.hook(*address, &skipFilm);
+            recompiler.hookManager().hookInstruction(*address, &skipFilm);
         }
     }
 }

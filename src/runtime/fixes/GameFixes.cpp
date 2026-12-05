@@ -9,22 +9,22 @@
 
 namespace brunner::runtime::fixes
 {
-    GameFixes GameFixes::install(hooks::MidHooks& hooks, bjit::Recompiler& recompiler, bool consoleTiming)
+    GameFixes GameFixes::install(bjit::Recompiler& recompiler, bool consoleTiming)
     {
         GameFixes fixes;
-        skipLoaderWait(hooks, recompiler);
-        shortenProfileMessages(hooks);
+        skipLoaderWait(recompiler);
+        shortenProfileMessages(recompiler);
         // The rest scale what the game does each step by the frame clock's.
-        if (consoleTiming || !FrameClock::install(hooks))
+        if (consoleTiming || !FrameClock::install(recompiler))
         {
             return fixes;
         }
         fixes.FrameTime = true;
-        countSoundsInConsoleFrames(hooks);
-        stepPhysicsInFrameTime(hooks);
-        stepDebrisInFrameTime(hooks);
-        timeWeaponsInFrameTime(hooks);
-        movePlayerInFrameTime(hooks);
+        countSoundsInConsoleFrames(recompiler);
+        stepPhysicsInFrameTime(recompiler);
+        stepDebrisInFrameTime(recompiler);
+        timeWeaponsInFrameTime(recompiler);
+        movePlayerInFrameTime(recompiler);
         return fixes;
     }
 }

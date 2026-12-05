@@ -1,9 +1,11 @@
 #include "runtime/fixes/Weapons.hpp"
 
-#include "hooks/MidHooks.hpp"
-#include "runtime/fixes/CodeSites.hpp"
+#include "game/CodeSearch.hpp"
+#include "runtime/fixes/CodeSite.hpp"
 #include "runtime/fixes/FrameClock.hpp"
 #include "runtime/fixes/WeaponLayout.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 #include <algorithm>
 #include <array>
@@ -17,7 +19,8 @@ namespace brunner::runtime::fixes
     namespace
     {
         // A weapon's fire update, stdcall with 8 arguments, the weapon the first:
-        // push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Its returns, ret 0x20.
+        // push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Its returns, ret 0x20, which
+        // show it is the function the hook expects.
         constexpr CodeSite s_FireUpdate{ 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" };
         constexpr std::array<CodeSite, 5> s_FireReturns{ {
             { 0x001EF142, "C2 20 00 C7 07 0A 00 00 00 C7 47 0C" },
@@ -27,7 +30,7 @@ namespace brunner::runtime::fixes
             { 0x001F014C, "C2 20 00 90" },
         } };
         // A player's animation update, stdcall with the controller as its one argument:
-        // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Its returns, ret 4.
+        // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Its returns, ret 4, likewise.
         constexpr CodeSite s_AnimationUpdate{ 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" };
         constexpr std::array<CodeSite, 3> s_AnimateReturns{ {
             { 0x0017B2BC, "C2 04 00 8B F0 BF ? ? ? ? B9 04" },
@@ -72,8 +75,6 @@ namespace brunner::runtime::fixes
             std::array<float, 2> Gains{};
         };
 
-        thread_local Fire s_Firing;
-        thread_local Animation s_Animating;
         thread_local Sway s_Sway;
         // Whether the local player's weapon went back to idle within a console step of a
         // shot, which then may not fire again before its wait is over.
@@ -86,22 +87,21 @@ namespace brunner::runtime::fixes
         }
 
         template <typename T>
-        T* argument(const safetyhook::Context& context)
+        T* argument(const bjit::CallFrame& frame)
         {
-            const bjit::Address address = bjit::load<bjit::Address>(static_cast<bjit::Address>(context.rsp) + 4);
+            const bjit::Address address = frame.argument(0);
             return address ? bjit::toPointer<T>(address) : nullptr;
         }
 
-        void startFire(safetyhook::Context& context)
+        Fire startFire(const bjit::CallFrame& frame)
         {
-            auto* weapon = argument<layout::WeaponInstance>(context);
+            auto* weapon = argument<layout::WeaponInstance>(frame);
             const layout::World* world = layout::World::get();
-            s_Firing = weapon && world ? Fire{ weapon, weapon->Wait, world->Timer.Delta } : Fire{};
+            return weapon && world ? Fire{ weapon, weapon->Wait, world->Timer.Delta } : Fire{};
         }
 
-        void finishFire(safetyhook::Context&)
+        void finishFire(const Fire& fire)
         {
-            const Fire fire = std::exchange(s_Firing, {});
             layout::WeaponInstance* weapon = fire.Weapon;
             if (!weapon)
             {
@@ -134,21 +134,20 @@ namespace brunner::runtime::fixes
             });
         }
 
-        void startAnimation(safetyhook::Context& context)
+        Animation startAnimation(const bjit::CallFrame& frame)
         {
-            auto* controller = argument<layout::AnimationController>(context);
-            s_Animating = {};
+            auto* controller = argument<layout::AnimationController>(frame);
             if (controller && controller->Owner && local(controller->Owner.get()) && controller->Clip)
             {
-                s_Animating = { controller, controller->Clip.get(), controller->Previous ? controller->Previous.get() : nullptr, controller->Clip->FadeSlot };
+                return { controller, controller->Clip.get(), controller->Previous ? controller->Previous.get() : nullptr, controller->Clip->FadeSlot };
             }
+            return {};
         }
 
         // A new animation started within a console step: an idle one holds the trigger
         // until the weapon may fire again, and the firing loop it replaces fades out.
-        void finishAnimation(safetyhook::Context&)
+        void finishAnimation(const Animation& animation)
         {
-            const Animation animation = std::exchange(s_Animating, {});
             if (!animation.Controller || animation.Clip->FadeSlot == animation.Slot || FrameClock::share() >= 1.f)
             {
                 return;
@@ -166,23 +165,23 @@ namespace brunner::runtime::fixes
             }
         }
 
-        void holdSound(safetyhook::Context& context)
+        void holdSound(bjit::InstructionContext& context)
         {
             const layout::World* world = layout::World::get();
             if (!world)
             {
                 return;
             }
-            auto* duration = bjit::toPointer<float>(static_cast<bjit::Address>(context.rsp) + 8);
+            auto* duration = bjit::toPointer<float>(context.registerValue(bjit::Register::ESP) + 8);
             *duration = FrameClock::wholeFrames(*duration, world->Timer.Delta);
         }
 
-        void zoom(safetyhook::Context& context)
+        void zoom(bjit::InstructionContext& context)
         {
-            const auto* weapon = bjit::toPointer<const layout::WeaponInstance>(static_cast<bjit::Address>(context.rcx));
+            const auto* weapon = bjit::toPointer<const layout::WeaponInstance>(context.registerValue(bjit::Register::ECX));
             const layout::Player* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
             const float old = owner ? owner->Zoom : 0.f;
-            float& next = context.xmm0.f32[0];
+            float& next = context.xmm(0).F32[0];
             if (!(old > 0.f) || next == old)
             {
                 return;
@@ -191,14 +190,15 @@ namespace brunner::runtime::fixes
             next = !weapon->Aiming && old > 1.f ? 1.f + (old - 1.f) * std::pow((next - 1.f) / (old - 1.f), share) : old * std::pow(next / old, share);
         }
 
-        void recoil(safetyhook::Context& context)
+        void recoil(bjit::InstructionContext& context)
         {
-            context.xmm0.f32[0] = std::pow(context.xmm0.f32[0], FrameClock::share());
+            float& kept = context.xmm(0).F32[0];
+            kept = std::pow(kept, FrameClock::share());
         }
 
-        void beginSway(safetyhook::Context& context)
+        void beginSway(bjit::InstructionContext& context)
         {
-            auto* motion = bjit::toPointer<layout::WeaponMotion>(static_cast<bjit::Address>(context.rax));
+            auto* motion = bjit::toPointer<layout::WeaponMotion>(context.registerValue(bjit::Register::EAX));
             s_Sway = { motion, motion->Sway };
             const float share = FrameClock::share();
             for (float& gain : motion->Sway)
@@ -207,7 +207,7 @@ namespace brunner::runtime::fixes
             }
         }
 
-        void endSway(safetyhook::Context&)
+        void endSway(bjit::InstructionContext&)
         {
             if (const Sway sway = std::exchange(s_Sway, {}); sway.Motion)
             {
@@ -216,28 +216,37 @@ namespace brunner::runtime::fixes
         }
     }
 
-    void timeWeaponsInFrameTime(hooks::MidHooks& hooks)
+    void timeWeaponsInFrameTime(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_FireUpdate, s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimationUpdate, s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway };
-        if (!present(hooks, "weapons' timing", sites))
+        if (!present(game::CodeSearch(recompiler), "weapons' timing", sites))
         {
             return;
         }
-        hooks.hook(s_FireUpdate.Address, &startFire);
-        for (const CodeSite& site : s_FireReturns)
+        bjit::HookManager& hooks = recompiler.hookManager();
+        hooks.hookFunction(s_FireUpdate.Address, [](bjit::CallFrame& frame)
         {
-            hooks.hook(site.Address, &finishFire);
-        }
-        hooks.hook(s_AnimationUpdate.Address, &startAnimation);
-        for (const CodeSite& site : s_AnimateReturns)
+            const Fire fire = startFire(frame);
+            frame.callOriginal();
+            if (!frame.ended())
+            {
+                finishFire(fire);
+            }
+        }, bjit::CallingConvention::Stdcall, 8);
+        hooks.hookFunction(s_AnimationUpdate.Address, [](bjit::CallFrame& frame)
         {
-            hooks.hook(site.Address, &finishAnimation);
-        }
-        hooks.hook(s_HoldSound.Address, &holdSound);
-        hooks.hook(s_Zoom.Address, &zoom);
-        hooks.hook(s_Recoil.Address, &recoil);
-        hooks.hook(s_BeginSway.Address, &beginSway);
-        hooks.hook(s_EndSway.Address, &endSway);
+            const Animation animation = startAnimation(frame);
+            frame.callOriginal();
+            if (!frame.ended())
+            {
+                finishAnimation(animation);
+            }
+        }, bjit::CallingConvention::Stdcall, 1);
+        hooks.hookInstruction(s_HoldSound.Address, &holdSound);
+        hooks.hookInstruction(s_Zoom.Address, &zoom);
+        hooks.hookInstruction(s_Recoil.Address, &recoil);
+        hooks.hookInstruction(s_BeginSway.Address, &beginSway);
+        hooks.hookInstruction(s_EndSway.Address, &endSway);
     }
 
     namespace
@@ -245,18 +254,18 @@ namespace brunner::runtime::fixes
         // The player's movement, its speed per step in XMM1: comiss xmm1, xmm0.
         constexpr CodeSite s_Movement{ 0x001CC672, "0F 2F C8 0F 57 D2 76 10 8D 4C 24 1C" };
 
-        void move(safetyhook::Context& context)
+        void move(bjit::InstructionContext& context)
         {
-            context.xmm1.f32[0] *= FrameClock::share();
+            context.xmm(1).F32[0] *= FrameClock::share();
         }
     }
 
-    void movePlayerInFrameTime(hooks::MidHooks& hooks)
+    void movePlayerInFrameTime(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_Movement };
-        if (present(hooks, "the player's movement", sites))
+        if (present(game::CodeSearch(recompiler), "the player's movement", sites))
         {
-            hooks.hook(s_Movement.Address, &move);
+            recompiler.hookManager().hookInstruction(s_Movement.Address, &move);
         }
     }
 }

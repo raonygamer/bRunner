@@ -1,8 +1,8 @@
 #pragma once
 
-namespace brunner::hooks
+namespace bjit
 {
-    class MidHooks;
+    class Recompiler;
 }
 
 namespace brunner::runtime::fixes
@@ -11,8 +11,8 @@ namespace brunner::runtime::fixes
     // between shots in whole steps of a thirtieth: above the console's frame rate they
     // settled faster and fired early. Their easing now follows the frame clock, and their
     // waits keep the console's cadence. Needs the frame clock.
-    void timeWeaponsInFrameTime(hooks::MidHooks& hooks);
+    void timeWeaponsInFrameTime(bjit::Recompiler& recompiler);
 
     // The player's running speed per step, likewise. Needs the frame clock.
-    void movePlayerInFrameTime(hooks::MidHooks& hooks);
+    void movePlayerInFrameTime(bjit::Recompiler& recompiler);
 }

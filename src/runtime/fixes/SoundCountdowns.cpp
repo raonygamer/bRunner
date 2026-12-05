@@ -1,8 +1,10 @@
 #include "runtime/fixes/SoundCountdowns.hpp"
 
-#include "hooks/MidHooks.hpp"
-#include "runtime/fixes/CodeSites.hpp"
+#include "game/CodeSearch.hpp"
+#include "runtime/fixes/CodeSite.hpp"
 #include "runtime/fixes/FrameClock.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 #include <array>
 #include <atomic>
@@ -27,41 +29,35 @@ namespace brunner::runtime::fixes
         FrameCounter s_Frames;
         std::atomic<bool> s_Counting = true;
 
-        void startCount(safetyhook::Context&)
+        void startCount(bjit::InstructionContext&)
         {
             s_Counting.store(s_Frames.advance(), std::memory_order_relaxed);
         }
 
-        // Between console frames, the step leaves the delay as it was.
-        void holdDelay(safetyhook::Context& context)
+        // Between console frames, the delays stay as they were. The flags the decrement
+        // leaves are set again before they are read.
+        void holdDelay(bjit::InstructionContext& context)
         {
             if (!s_Counting.load(std::memory_order_relaxed))
             {
-                context.rcx = static_cast<std::uint32_t>(context.rcx + 1);
-            }
-        }
-
-        void holdByteDelay(safetyhook::Context& context)
-        {
-            if (!s_Counting.load(std::memory_order_relaxed))
-            {
-                context.rax = (context.rax & ~std::uintptr_t{ 0xFF }) | ((context.rax + 1) & 0xFF);
+                context.skip();
             }
         }
     }
 
-    void countSoundsInConsoleFrames(hooks::MidHooks& hooks)
+    void countSoundsInConsoleFrames(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_CountDown, s_StepDelay, s_StepByteDelays[0], s_StepByteDelays[1], s_StepByteDelays[2], s_StepByteDelays[3] };
-        if (!present(hooks, "the sounds' delays", sites))
+        if (!present(game::CodeSearch(recompiler), "the sounds' delays", sites))
         {
             return;
         }
-        hooks.hook(s_CountDown.Address, &startCount);
-        hooks.hook(s_StepDelay.Address, &holdDelay);
+        bjit::HookManager& hooks = recompiler.hookManager();
+        hooks.hookInstruction(s_CountDown.Address, &startCount);
+        hooks.hookInstruction(s_StepDelay.Address, &holdDelay);
         for (const CodeSite& site : s_StepByteDelays)
         {
-            hooks.hook(site.Address, &holdByteDelay);
+            hooks.hookInstruction(site.Address, &holdDelay);
         }
     }
 }

@@ -1,8 +1,8 @@
 #pragma once
 
-namespace brunner::hooks
+namespace bjit
 {
-    class MidHooks;
+    class Recompiler;
 }
 
 namespace brunner::runtime::fixes
@@ -17,7 +17,7 @@ namespace brunner::runtime::fixes
     {
     public:
         // Whether the clock was fixed.
-        static bool install(hooks::MidHooks& hooks);
+        static bool install(bjit::Recompiler& recompiler);
 
         // The seconds of this frame's step: the real time since the last frame's, at most
         // retailSeconds().

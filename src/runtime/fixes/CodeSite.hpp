@@ -5,9 +5,9 @@
 #include <span>
 #include <string_view>
 
-namespace brunner::hooks
+namespace brunner::game
 {
-    class MidHooks;
+    class CodeSearch;
 }
 
 namespace brunner::runtime::fixes
@@ -24,5 +24,5 @@ namespace brunner::runtime::fixes
     // Whether every site holds its code. A fix hooks all of its sites or none, so that a
     // game whose code differs runs unfixed rather than with hooks in the wrong places; the
     // first site that differs is logged.
-    bool present(const hooks::MidHooks& hooks, std::string_view fix, std::span<const CodeSite> sites);
+    bool present(const game::CodeSearch& code, std::string_view fix, std::span<const CodeSite> sites);
 }

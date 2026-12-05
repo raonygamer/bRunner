@@ -1,7 +1,9 @@
 #include "runtime/fixes/ProfileMessages.hpp"
 
-#include "hooks/MidHooks.hpp"
-#include "runtime/fixes/CodeSites.hpp"
+#include "game/CodeSearch.hpp"
+#include "runtime/fixes/CodeSite.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 #include <array>
 #include <atomic>
@@ -51,54 +53,55 @@ namespace brunner::runtime::fixes
         // Whether the hold must not end yet, from its start to its answer.
         thread_local bool s_KeepHolding = false;
 
-        void showMessage(safetyhook::Context& context)
+        void showMessage(bjit::InstructionContext& context)
         {
-            bjit::Address manager = static_cast<bjit::Address>(context.rsi);
+            bjit::Address manager = context.registerValue(bjit::Register::ESI);
             s_Working.compare_exchange_strong(manager, 0);
         }
 
-        void messageShown(safetyhook::Context& context)
+        void messageShown(bjit::InstructionContext& context)
         {
-            auto* manager = bjit::toPointer<ProfileManager>(static_cast<bjit::Address>(context.rsi));
+            auto* manager = bjit::toPointer<ProfileManager>(context.registerValue(bjit::Register::ESI));
             if (manager->SecondsLeft > 0.f)
             {
                 manager->SecondsLeft = s_HoldSeconds;
             }
         }
 
-        void startWork(safetyhook::Context& context)
+        void startWork(bjit::InstructionContext& context)
         {
-            s_Working.store(static_cast<bjit::Address>(context.rdi));
+            s_Working.store(context.registerValue(bjit::Register::EDI));
         }
 
-        void checkHold(safetyhook::Context& context)
+        void checkHold(bjit::InstructionContext& context)
         {
-            const auto address = static_cast<bjit::Address>(context.rax);
+            const bjit::Address address = context.registerValue(bjit::Register::EAX);
             const auto* manager = bjit::toPointer<const ProfileManager>(address);
             s_KeepHolding = address && address == s_Working.load() && manager->SecondsLeft <= 0.f && manager->State != ProfileManager::Work::Done &&
                             manager->State != ProfileManager::Work::Failed;
         }
 
-        void answerHold(safetyhook::Context& context)
+        void answerHold(bjit::InstructionContext& context)
         {
             if (std::exchange(s_KeepHolding, false))
             {
-                context.rax &= ~std::uintptr_t{ 0xFF };
+                context.registerValue(bjit::Register::EAX) &= ~std::uint32_t{ 0xFF };
             }
         }
     }
 
-    void shortenProfileMessages(hooks::MidHooks& hooks)
+    void shortenProfileMessages(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_ShowMessage, s_MessageShown, s_StartWork, s_HoldExpired, s_HoldAnswered };
-        if (!present(hooks, "profile messages' hold", sites))
+        if (!present(game::CodeSearch(recompiler), "profile messages' hold", sites))
         {
             return;
         }
-        hooks.hook(s_ShowMessage.Address, &showMessage);
-        hooks.hook(s_MessageShown.Address, &messageShown);
-        hooks.hook(s_StartWork.Address, &startWork);
-        hooks.hook(s_HoldExpired.Address, &checkHold);
-        hooks.hook(s_HoldAnswered.Address, &answerHold);
+        bjit::HookManager& hooks = recompiler.hookManager();
+        hooks.hookInstruction(s_ShowMessage.Address, &showMessage);
+        hooks.hookInstruction(s_MessageShown.Address, &messageShown);
+        hooks.hookInstruction(s_StartWork.Address, &startWork);
+        hooks.hookInstruction(s_HoldExpired.Address, &checkHold);
+        hooks.hookInstruction(s_HoldAnswered.Address, &answerHold);
     }
 }

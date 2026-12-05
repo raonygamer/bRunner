@@ -1,15 +1,15 @@
-#include "runtime/fixes/CodeSites.hpp"
+#include "runtime/fixes/CodeSite.hpp"
 
 #include "Log.hpp"
-#include "hooks/MidHooks.hpp"
+#include "game/CodeSearch.hpp"
 
 namespace brunner::runtime::fixes
 {
-    bool present(const hooks::MidHooks& hooks, std::string_view fix, std::span<const CodeSite> sites)
+    bool present(const game::CodeSearch& code, std::string_view fix, std::span<const CodeSite> sites)
     {
         for (const CodeSite& site : sites)
         {
-            if (!hooks.matches(site.Address, site.Code))
+            if (!code.matches(site.Address, site.Code))
             {
                 logLine("fixes: {} left out: the game's code at {:#010x} differs", fix, bjit::Address{ site.Address });
                 return false;

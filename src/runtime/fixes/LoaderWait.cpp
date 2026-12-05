@@ -1,7 +1,9 @@
 #include "runtime/fixes/LoaderWait.hpp"
 
-#include "hooks/MidHooks.hpp"
-#include "runtime/fixes/CodeSites.hpp"
+#include "game/CodeSearch.hpp"
+#include "runtime/fixes/CodeSite.hpp"
+
+#include <bjit/Recompiler.hpp>
 
 #include <array>
 
@@ -15,12 +17,13 @@ namespace brunner::runtime::fixes
         constexpr CodeSite s_WaitForLoader{ 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" };
     }
 
-    void skipLoaderWait(hooks::MidHooks& hooks, bjit::Recompiler& recompiler)
+    void skipLoaderWait(bjit::Recompiler& recompiler)
     {
         constexpr std::array sites{ s_WaitForLoader };
-        if (present(hooks, "the loader's wait", sites))
+        if (present(game::CodeSearch(recompiler), "the loader's wait", sites))
         {
-            recompiler.bindFunction(s_WaitForLoader.Address, [](bjit::CallFrame&)
+            // In place of the wait, which it never calls.
+            recompiler.hookManager().hookFunction(s_WaitForLoader.Address, [](bjit::CallFrame&)
             {
             }, bjit::CallingConvention::Stdcall, 1);
         }
