@@ -220,8 +220,9 @@ namespace brunner::render
         // present into, such as while the window is minimized.
         bool updateSwapchain();
         void destroySwapchain();
-        // Records the copy of source into the acquired image, fitted and letterboxed.
-        void recordPresentation(Target* source, const SwapchainImage& image);
+        // Records the copy of source into the acquired image, fitted and letterboxed at
+        // aspect, its width over its height as shown, or its pixels' own where 0.
+        void recordPresentation(Target* source, float aspect, const SwapchainImage& image);
         void destroyTargetResources(Target& target);
         void destroyTextureResources(Texture& texture);
         void destroyBufferResources(Buffer& buffer);

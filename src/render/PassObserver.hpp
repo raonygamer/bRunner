@@ -33,6 +33,9 @@ namespace brunner::render
         std::uint64_t Frame = 0;
         TargetHandle Source;
         Extent Size;
+        // The width over the height the image is shown at, as the console's display has
+        // it: 16:9 for a 640x480 image on a widescreen TV. Zero for its pixels' own.
+        float Aspect = 0.f;
     };
 
     // Sees the borders of frames and passes as the backend records them, for work that

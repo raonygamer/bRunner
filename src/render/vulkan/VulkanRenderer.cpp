@@ -1244,7 +1244,7 @@ namespace brunner::render
         }
     }
 
-    void VulkanRenderer::recordPresentation(Target* source, const SwapchainImage& image)
+    void VulkanRenderer::recordPresentation(Target* source, float aspect, const SwapchainImage& image)
     {
         const VulkanLoader& vk = *m_Vulkan;
         VkCommandBuffer commands = m_Frame->Commands;
@@ -1276,11 +1276,12 @@ namespace brunner::render
         {
             transition(*source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
             barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-            // Fit the image inside the window, keeping its aspect, centered.
+            // Fit the image inside the window at the aspect it is shown at, centered.
             const Extent size = source->Description.Size;
-            const double scale = std::min(double(m_SwapchainExtent.width) / size.Width, double(m_SwapchainExtent.height) / size.Height);
-            const auto width = static_cast<std::int32_t>(size.Width * scale);
-            const auto height = static_cast<std::int32_t>(size.Height * scale);
+            const double shown = aspect > 0.f ? double(aspect) : double(size.Width) / size.Height;
+            const double fitted = std::min(double(m_SwapchainExtent.width), m_SwapchainExtent.height * shown);
+            const auto width = static_cast<std::int32_t>(fitted);
+            const auto height = static_cast<std::int32_t>(fitted / shown);
             const auto left = static_cast<std::int32_t>((m_SwapchainExtent.width - width) / 2);
             const auto top = static_cast<std::int32_t>((m_SwapchainExtent.height - height) / 2);
             const VkImageBlit region{
@@ -1330,7 +1331,7 @@ namespace brunner::render
         }
         if (imageIndex)
         {
-            recordPresentation(source, m_SwapchainImages[*imageIndex]);
+            recordPresentation(source, present.Aspect, m_SwapchainImages[*imageIndex]);
         }
         else if (source)
         {

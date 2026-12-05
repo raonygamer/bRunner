@@ -95,6 +95,13 @@ namespace brunner::render
         // Ends the frame, showing source.
         void present(TargetHandle source, Extent size);
 
+        // The width over the height frames are shown at from the next present on, whatever
+        // their size: the console's display's. Zero shows them at their pixels' own.
+        void setDisplayAspect(float aspect) noexcept
+        {
+            m_DisplayAspect = aspect;
+        }
+
         // The frame being recorded, or the next one between frames: the frames presented.
         std::uint64_t frameIndex() const noexcept
         {
@@ -261,6 +268,8 @@ namespace brunner::render
         std::unique_ptr<Batch> m_Batch;
         FrameInfo m_Frame;
         bool m_FrameOpen = false;
+        // Set before the title runs, read on the thread that presents.
+        float m_DisplayAspect = 0.f;
         std::uint32_t m_PassCount = 0;
         std::optional<PassInfo> m_Pass;
         std::uint32_t m_NextTarget = 1;

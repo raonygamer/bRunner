@@ -199,6 +199,9 @@ int main(int argc, char** argv)
         kernelOptions.StorageRoot = options.HardDisk;
         kernelOptions.Log = diagnostics.kernelSink();
         kernelOptions.LogCategories = diagnostics.kernelCategories();
+        // A widescreen TV shows the console's picture, whatever its pixels, at 16:9, as the
+        // titles that heed its setting draw for.
+        renderer->setDisplayAspect(kernelOptions.Widescreen ? 16.f / 9.f : 4.f / 3.f);
         auto kernel = bkrnl::Kernel::attach(recompiler, std::move(kernelOptions));
         if (!kernel)
         {

@@ -262,7 +262,7 @@ namespace brunner::render
         {
             beginFrame();
         }
-        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size } });
+        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size, .Aspect = m_DisplayAspect } });
         m_FrameOpen = false;
         m_Frame.Index++;
         if (m_Threaded)
