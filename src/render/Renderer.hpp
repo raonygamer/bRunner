@@ -18,7 +18,7 @@
 #include <variant>
 #include <vector>
 
-namespace blackout::render
+namespace brunner::render
 {
     // The renderer abstraction the NV2A layer draws through. It keeps the frame and pass
     // structure, the same way for every backend, and hands the work to its Backend.
@@ -235,6 +235,12 @@ namespace blackout::render
         };
 
         void record(Command command);
+        // Records a Kind made of arguments where the batch keeps it, so that a draw's
+        // command is written once, not built and copied in.
+        template <typename Kind, typename... Arguments>
+        void emplace(Arguments&&... arguments);
+        // What follows recording a command: the batch goes to the render thread once full.
+        void recorded(bool present);
         std::span<const std::byte> copy(std::span<const std::byte> bytes);
         UniformData copy(const UniformData& uniforms, std::uint64_t& lastVersion, std::span<const std::byte>& lastBytes);
         void beginFrame();

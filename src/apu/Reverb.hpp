@@ -4,7 +4,7 @@
 #include <span>
 #include <vector>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     // The XDK's I3DL2 reverb as its DSP program runs it: a 24 kHz core, delays in samples at
     // that rate. The effects images of XDK titles share the same program.

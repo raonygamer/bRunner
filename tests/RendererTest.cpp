@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
@@ -74,8 +74,8 @@ namespace blackout::tests
             gpu.present(color(0x80100000));
 
             renderer.finish();
-            BLACKOUT_CHECK(renderer.frameIndex() == 2);
-            BLACKOUT_CHECK(renderer.backend().frameIndex() == 2);
+            BRUNNER_CHECK(renderer.frameIndex() == 2);
+            BRUNNER_CHECK(renderer.backend().frameIndex() == 2);
 
             const std::vector<std::string> expected = {
                 "frame 0",
@@ -91,15 +91,15 @@ namespace blackout::tests
                 "present",
                 "frame end 1",
             };
-            BLACKOUT_CHECK(borders.Events == expected);
-            BLACKOUT_CHECK(borders.Passes.size() == 3);
+            BRUNNER_CHECK(borders.Events == expected);
+            BRUNNER_CHECK(borders.Passes.size() == 3);
             if (borders.Passes.size() == 3)
             {
-                BLACKOUT_CHECK(!borders.Passes[0].BackBuffer);
-                BLACKOUT_CHECK(borders.Passes[1].BackBuffer);
-                BLACKOUT_CHECK(borders.Passes[0].Depth == borders.Passes[1].Depth);
-                BLACKOUT_CHECK(borders.Passes[0].Color != borders.Passes[1].Color);
-                BLACKOUT_CHECK(borders.Passes[1].Color == borders.Passes[2].Color);
+                BRUNNER_CHECK(!borders.Passes[0].BackBuffer);
+                BRUNNER_CHECK(borders.Passes[1].BackBuffer);
+                BRUNNER_CHECK(borders.Passes[0].Depth == borders.Passes[1].Depth);
+                BRUNNER_CHECK(borders.Passes[0].Color != borders.Passes[1].Color);
+                BRUNNER_CHECK(borders.Passes[1].Color == borders.Passes[2].Color);
             }
             renderer.removeObserver(borders);
         }

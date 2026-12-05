@@ -1,6 +1,6 @@
 #include "render/null/NullRenderer.hpp"
 
-namespace blackout::render
+namespace brunner::render
 {
     NullRenderer::NullRenderer()
     {

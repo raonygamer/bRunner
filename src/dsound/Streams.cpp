@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace blackout::dsound
+namespace brunner::dsound
 {
     using bjit::Address;
     using bjit::CallFrame;

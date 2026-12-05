@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace blackout::support
+namespace brunner::support
 {
     // Copies of bytes that work recorded on one thread reads on another. Copies stay where
     // they are until reset, which keeps the blocks for the copies after it.

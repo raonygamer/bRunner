@@ -1,13 +1,13 @@
 # C++ conventions
 
-Use C++23 for Blackout.
+Use C++23 for bRunner.
 
 | Construct | Convention | Example |
 | --- | --- | --- |
-| Namespace | Lowercase letters, no separators within a name | `blackout` |
+| Namespace | Lowercase letters, no separators within a name | `brunner` |
 | Class, struct, enum | PascalCase | `TitleThread`, `HUDRenderer` |
-| Freestanding function with a plain, unqualified name declared directly in the global namespace | PascalCase | `::BlackoutLoad` |
-| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `blackout::registerGuestCallback`, `findSymbol` |
+| Freestanding function with a plain, unqualified name declared directly in the global namespace | PascalCase | `::bRunnerLoad` |
+| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `brunner::registerGuestCallback`, `findSymbol` |
 | Member function, including static member functions | camelCase | `registerHook`, `getUUID` |
 | Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |

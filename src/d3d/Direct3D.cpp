@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     using bjit::CallFrame;
     using bjit::CallingConvention;

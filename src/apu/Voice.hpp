@@ -10,7 +10,7 @@
 #include <deque>
 #include <vector>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     // The console's audio processor mixes voices into 32 mix bins. Bins 0 to 5 are the
     // speakers in the order front left, front right, centre, low frequency, back left, back

@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::render
+namespace brunner::render
 {
     // The Vulkan backend's pipelines, made when a draw first needs one, or ahead of it on
     // worker threads, and kept. The driver's pipeline cache is kept on disk, and so is a

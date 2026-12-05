@@ -1,6 +1,6 @@
 #include "nv2a/MethodDecoder.hpp"
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     namespace
     {

@@ -6,7 +6,7 @@
 // What the shaders translated from the NV2A's state share with the NV2A layer that fills
 // their constants and the renderer that binds them: descriptor bindings, the locations
 // between stages, and the uniform blocks' layouts (std140, vec4 arrays only).
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     using Vec4 = std::array<float, 4>;
 

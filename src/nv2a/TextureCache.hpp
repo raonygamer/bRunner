@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // What a texture stage's methods say about its texture.
     struct TextureStageState

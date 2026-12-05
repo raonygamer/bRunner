@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::dsound
+namespace brunner::dsound
 {
     // The replacement of the title's DirectSound library. Binds every entry of the library
     // the title reaches to host functions over the APU-style mixer, so that none of the

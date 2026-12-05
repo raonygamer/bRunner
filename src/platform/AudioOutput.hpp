@@ -9,7 +9,7 @@
 
 struct SDL_AudioStream;
 
-namespace blackout::platform
+namespace brunner::platform
 {
     // What an AudioOutput plays: interleaved float frames, in the channel order front left,
     // front right, centre, low frequency, back left, back right, cut to the output's channels.

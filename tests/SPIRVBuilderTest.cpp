@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
@@ -93,22 +93,22 @@ namespace blackout::tests
 
         const TestCase s_Shaders("The SPIR-V builder makes valid vertex and fragment shaders", []
         {
-            BLACKOUT_CHECK(valid(vertexShader(), "vertex"));
-            BLACKOUT_CHECK(valid(fragmentShader(), "fragment"));
+            BRUNNER_CHECK(valid(vertexShader(), "vertex"));
+            BRUNNER_CHECK(valid(fragmentShader(), "fragment"));
         });
 
         const TestCase s_Unique("Types and constants are made once each", []
         {
             SPIRVBuilder builder;
             const ID floatType = builder.typeFloat();
-            BLACKOUT_CHECK(builder.typeFloat() == floatType);
-            BLACKOUT_CHECK(builder.typeVector(floatType, 4) == builder.typeVector(floatType, 4));
-            BLACKOUT_CHECK(builder.typeVector(floatType, 4) != builder.typeVector(floatType, 3));
-            BLACKOUT_CHECK(builder.constantFloat(1.0f) == builder.constantFloat(1.0f));
-            BLACKOUT_CHECK(builder.constantFloat(1.0f) != builder.constantUInt(0x3F800000));
-            BLACKOUT_CHECK(builder.typeInt(32, true) != builder.typeInt(32, false));
+            BRUNNER_CHECK(builder.typeFloat() == floatType);
+            BRUNNER_CHECK(builder.typeVector(floatType, 4) == builder.typeVector(floatType, 4));
+            BRUNNER_CHECK(builder.typeVector(floatType, 4) != builder.typeVector(floatType, 3));
+            BRUNNER_CHECK(builder.constantFloat(1.0f) == builder.constantFloat(1.0f));
+            BRUNNER_CHECK(builder.constantFloat(1.0f) != builder.constantUInt(0x3F800000));
+            BRUNNER_CHECK(builder.typeInt(32, true) != builder.typeInt(32, false));
             const std::array<ID, 1> members = { floatType };
-            BLACKOUT_CHECK(builder.typeStruct(members) != builder.typeStruct(members));
+            BRUNNER_CHECK(builder.typeStruct(members) != builder.typeStruct(members));
         });
     }
 }

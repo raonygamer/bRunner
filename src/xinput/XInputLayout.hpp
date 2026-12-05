@@ -7,7 +7,7 @@
 #include <cstdint>
 
 // XInput structures the title shares with its library, as XDK 5849 lays them out.
-namespace blackout::xinput::layout
+namespace brunner::xinput::layout
 {
     using bjit::Address;
 

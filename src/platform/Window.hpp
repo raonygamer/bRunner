@@ -11,7 +11,7 @@
 
 struct SDL_Window;
 
-namespace blackout::platform
+namespace brunner::platform
 {
     struct PixelSize
     {
@@ -19,7 +19,7 @@ namespace blackout::platform
         std::uint32_t Height = 0;
     };
 
-    // The window Blackout shows the title in, and the event loop that serves it. SDL3
+    // The window bRunner shows the title in, and the event loop that serves it. SDL3
     // underneath; nothing outside the platform layer sees SDL.
     //
     // Created, run and destroyed on the main thread. pixelSize and stop may be called from

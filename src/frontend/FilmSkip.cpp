@@ -3,7 +3,7 @@
 #include "frontend/FrontEndLayout.hpp"
 #include "hooks/MidHooks.hpp"
 
-namespace blackout::frontend
+namespace brunner::frontend
 {
     namespace
     {

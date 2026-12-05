@@ -6,7 +6,7 @@
 #include <cstdint>
 
 // DirectSound structures the title shares with its library, as XDK 5849 lays them out.
-namespace blackout::dsound::layout
+namespace brunner::dsound::layout
 {
     using bjit::Address;
 

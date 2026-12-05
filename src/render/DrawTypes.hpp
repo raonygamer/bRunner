@@ -9,7 +9,7 @@
 
 // The renderer abstraction's vocabulary for drawing: shaders, textures, pipelines and draw
 // calls. As with RenderTypes.hpp, nothing here names a graphics API.
-namespace blackout::render
+namespace brunner::render
 {
     // The resources every pipeline sees, at fixed bindings of one set: a uniform block
     // for the vertex stage, one for the fragment stage, and TextureSlots textures for the

@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::shader
+namespace brunner::shader
 {
     // Builds a SPIR-V module in one pass, with the sections in the order the specification
     // lays them out whatever order they are added in. Types and constants are made once

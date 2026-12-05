@@ -18,7 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     struct ClearRequest
     {

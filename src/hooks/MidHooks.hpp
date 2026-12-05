@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-namespace blackout::hooks
+namespace brunner::hooks
 {
     // Mid-function hooks in the title's code. A hook runs at a title instruction, before it,
     // with the title's registers in the context's: EAX to EDI in the low halves of RAX to

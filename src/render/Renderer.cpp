@@ -1,8 +1,10 @@
 #include "render/Renderer.hpp"
 
 #include <algorithm>
+#include <type_traits>
+#include <utility>
 
-namespace blackout::render
+namespace brunner::render
 {
     namespace
     {
@@ -162,7 +164,7 @@ namespace blackout::render
     {
         if (buffer && !bytes.empty())
         {
-            record(UpdateBuffer{ buffer, offset, copy(bytes) });
+            emplace<UpdateBuffer>(buffer, offset, copy(bytes));
         }
     }
 
@@ -250,7 +252,7 @@ namespace blackout::render
         const bool fallback = call.Fallback.VertexShader && call.Fallback.FragmentShader;
         recorded.FallbackVertexData = fallback ? copy(call.FallbackVertexData) : std::span<const std::byte>{};
         recorded.FallbackFragmentData = fallback ? copy(call.FallbackFragmentData) : std::span<const std::byte>{};
-        record(Draw{ m_Batch->Draws.size() - 1 });
+        emplace<Draw>(m_Batch->Draws.size() - 1);
     }
 
     void Renderer::present(TargetHandle source, Extent size)
@@ -287,11 +289,30 @@ namespace blackout::render
             execute(batch, command);
             return;
         }
-        if (std::holds_alternative<Present>(command))
+        const bool present = std::holds_alternative<Present>(command);
+        batch.Commands.push_back(std::move(command));
+        recorded(present);
+    }
+
+    template <typename Kind, typename... Arguments>
+    void Renderer::emplace(Arguments&&... arguments)
+    {
+        if (!m_Threaded)
+        {
+            execute(*m_Batch, Command(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...));
+            return;
+        }
+        m_Batch->Commands.emplace_back(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...);
+        recorded(std::is_same_v<Kind, Present>);
+    }
+
+    void Renderer::recorded(bool present)
+    {
+        Batch& batch = *m_Batch;
+        if (present)
         {
             batch.Presents++;
         }
-        batch.Commands.push_back(std::move(command));
         if (batch.Commands.size() >= BatchCommands || batch.Bytes.used() >= BatchBytes)
         {
             submit();
@@ -309,8 +330,12 @@ namespace blackout::render
         // A version the draw before gave reuses its copy, as the backend reuses its own.
         if (uniforms.Version == 0 || uniforms.Version != lastVersion || lastBytes.size() != uniforms.Bytes.size())
         {
-            lastBytes = copy(uniforms.Bytes);
+            // Returned as made, rather than read back from lastBytes as soon as it is
+            // stored there, which the processor cannot forward.
+            const std::span<const std::byte> copied = copy(uniforms.Bytes);
+            lastBytes = copied;
             lastVersion = uniforms.Version;
+            return { copied, uniforms.Version };
         }
         return { lastBytes, uniforms.Version };
     }

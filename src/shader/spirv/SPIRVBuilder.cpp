@@ -5,7 +5,7 @@
 #include <cassert>
 #include <cstring>
 
-namespace blackout::shader
+namespace brunner::shader
 {
     namespace
     {

@@ -5,7 +5,7 @@
 #include <array>
 #include <cstdint>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // The state of the NV2A's 3D class as the title's methods leave it: the last value of
     // each method, the vertex program and the transform constants, which the

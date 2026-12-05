@@ -14,7 +14,7 @@
 #include <initializer_list>
 #include <vector>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     // The library's device, kept by the replacement: the static CDevice the title and the
     // library's remaining functions read, its frame buffers, and the push buffer.

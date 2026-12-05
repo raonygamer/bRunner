@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // Which pages of the console's physical memory the title wrote, as bJIT tracks them, so
     // that the layer's copies of title data are made again only when it changes. Each page

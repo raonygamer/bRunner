@@ -12,7 +12,7 @@
 #include <span>
 #include <unordered_map>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // The renderer's shaders for the NV2A state draws used, translated when a draw first
     // needs one and kept, keyed on what changes their code.

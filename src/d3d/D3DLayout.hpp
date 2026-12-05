@@ -7,7 +7,7 @@
 #include <cstdint>
 
 // Direct3D structures the title shares with its library, as XDK 5849 lays them out.
-namespace blackout::d3d::layout
+namespace brunner::d3d::layout
 {
     using bjit::Address;
 

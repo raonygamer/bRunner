@@ -5,7 +5,7 @@
 // Methods of the NV2A's 3D class, Kelvin (NV097): offsets into its method space, as the
 // XDK's Direct3D library writes them into the push buffer. Names follow xemu's
 // nv2a_regs.h, without the NV097_ prefix.
-namespace blackout::nv2a::kelvin
+namespace brunner::nv2a::kelvin
 {
     constexpr std::uint32_t MethodSpace = 0x2000;
 

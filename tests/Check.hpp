@@ -4,7 +4,7 @@
 #include <source_location>
 #include <string_view>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     void check(bool condition, std::string_view expression, std::source_location location = std::source_location::current());
     int failures() noexcept;
@@ -16,4 +16,4 @@ namespace blackout::tests
     };
 }
 
-#define BLACKOUT_CHECK(condition) ::blackout::tests::check(static_cast<bool>(condition), #condition)
+#define BRUNNER_CHECK(condition) ::brunner::tests::check(static_cast<bool>(condition), #condition)

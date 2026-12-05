@@ -5,9 +5,9 @@
 #include <print>
 #include <utility>
 
-namespace blackout
+namespace brunner
 {
-    // Diagnostics for whoever runs Blackout, a line at a time on standard error.
+    // Diagnostics for whoever runs bRunner, a line at a time on standard error.
     template <typename... Arguments>
     void logLine(std::format_string<Arguments...> format, Arguments&&... arguments)
     {

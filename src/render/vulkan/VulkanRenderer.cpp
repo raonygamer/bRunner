@@ -11,7 +11,7 @@
 #include <optional>
 #include <string_view>
 
-namespace blackout::render
+namespace brunner::render
 {
     namespace
     {
@@ -71,10 +71,10 @@ namespace blackout::render
 
         constexpr const char* s_ValidationLayer = "VK_LAYER_KHRONOS_validation";
 
-        // Validation is for development runs: BLACKOUT_VULKAN_VALIDATION=1.
+        // Validation is for development runs: BRUNNER_VULKAN_VALIDATION=1.
         bool validationRequested()
         {
-            const char* value = std::getenv("BLACKOUT_VULKAN_VALIDATION");
+            const char* value = std::getenv("BRUNNER_VULKAN_VALIDATION");
             return value && std::string_view(value) == "1";
         }
 
@@ -314,9 +314,9 @@ namespace blackout::render
 
         const VkApplicationInfo application{
             .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-            .pApplicationName = "Blackout",
+            .pApplicationName = "bRunner",
             .applicationVersion = VK_MAKE_API_VERSION(0, 0, 1, 0),
-            .pEngineName = "Blackout",
+            .pEngineName = "bRunner",
             .engineVersion = VK_MAKE_API_VERSION(0, 0, 1, 0),
             .apiVersion = s_RequiredVersion,
         };
@@ -543,8 +543,8 @@ namespace blackout::render
         m_Capabilities.Buffers = true;
         // Fallback shaders stand in for pipelines still being built where the device links
         // pipelines from libraries quickly; elsewhere draws wait for their pipelines.
-        // BLACKOUT_FALLBACK_SHADERS=0 turns them off.
-        const char* fallbackSetting = std::getenv("BLACKOUT_FALLBACK_SHADERS");
+        // BRUNNER_FALLBACK_SHADERS=0 turns them off.
+        const char* fallbackSetting = std::getenv("BRUNNER_FALLBACK_SHADERS");
         m_Capabilities.FallbackShaders = !(fallbackSetting && std::string_view(fallbackSetting) == "0") && deviceLinksQuickly(m_PhysicalDevice);
         m_FallbackAlways = m_Capabilities.FallbackShaders && fallbackSetting && std::string_view(fallbackSetting) == "always";
         VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraries{

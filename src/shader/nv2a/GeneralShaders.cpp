@@ -10,7 +10,7 @@
 //   Based on Cxbx, VertexShader.cpp and PixelShader.cpp, Copyright (c) 2004 Aaron Robinson
 //   and Kingofc, and Dxbx, uPushBuffer.pas, Copyright (c) 2007 Shadow_tj and PatrickvL.
 //   Licensed under the GNU General Public License, version 2 or (at your option) 3.
-// Blackout is distributed under the GNU General Public License, version 3.
+// bRunner is distributed under the GNU General Public License, version 3.
 
 #include "shader/nv2a/GeneralShaders.hpp"
 
@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     namespace
     {

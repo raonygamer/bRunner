@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace blackout::platform
+namespace brunner::platform
 {
     namespace
     {

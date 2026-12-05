@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace blackout::support
+namespace brunner::support
 {
     std::span<const std::byte> ByteArena::copy(std::span<const std::byte> bytes)
     {
@@ -12,20 +12,26 @@ namespace blackout::support
             return {};
         }
         const std::size_t size = (bytes.size() + 15) & ~std::size_t{ 15 };
-        while (m_Block < m_Blocks.size() && m_Offset + size > m_Blocks[m_Block].Size)
+        // In locals, each member stored once: the members are next to each other, and the
+        // compiler reads them back together, wider than they were written, which the
+        // processor cannot forward from the stores.
+        std::size_t block = m_Block;
+        std::size_t offset = m_Offset;
+        while (block < m_Blocks.size() && offset + size > m_Blocks[block].Size)
         {
-            m_Block++;
-            m_Offset = 0;
+            block++;
+            offset = 0;
         }
-        if (m_Block == m_Blocks.size())
+        if (block == m_Blocks.size())
         {
             const std::size_t blockSize = std::max(size, BlockSize);
             m_Blocks.push_back({ std::make_unique_for_overwrite<std::byte[]>(blockSize), blockSize });
-            m_Offset = 0;
+            offset = 0;
         }
-        std::byte* destination = m_Blocks[m_Block].Data.get() + m_Offset;
+        std::byte* destination = m_Blocks[block].Data.get() + offset;
         std::memcpy(destination, bytes.data(), bytes.size());
-        m_Offset += size;
+        m_Block = block;
+        m_Offset = offset + size;
         m_Used += size;
         return { destination, bytes.size() };
     }

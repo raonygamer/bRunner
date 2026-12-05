@@ -8,7 +8,7 @@
 
 // The NV2A's texture formats, and their conversion to the formats the renderer takes:
 // four 8-bit channels, blue first, or the block-compressed formats as they are.
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     enum class TextureLayout : std::uint8_t
     {

@@ -8,7 +8,7 @@
 // are every entry the title reaches: its calls into the section, from its controller code
 // at 0xC22B0 to 0xC24A4 and its rumble at 0xC5A30 to 0xC6008. XInitDevices is reached
 // through a jump at 0x27DD24.
-namespace blackout::xinput::symbols
+namespace brunner::xinput::symbols
 {
     using bjit::Address;
 

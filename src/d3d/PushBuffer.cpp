@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <span>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     PushBuffer::PushBuffer(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu) :
         m_Kernel(kernel),

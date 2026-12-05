@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     namespace
     {

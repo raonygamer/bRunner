@@ -5,7 +5,7 @@
 
 #include <cstring>
 
-namespace blackout::xinput
+namespace brunner::xinput
 {
     using bjit::Address;
     using bjit::CallFrame;

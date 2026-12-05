@@ -7,7 +7,7 @@
 
 #include <chrono>
 
-namespace blackout::platform
+namespace brunner::platform
 {
     namespace
     {

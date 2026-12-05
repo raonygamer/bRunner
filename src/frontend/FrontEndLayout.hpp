@@ -5,8 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's front end and its film player (USA default.xbe), as far as Blackout uses them.
-namespace blackout::frontend::layout
+// BLACK's front end and its film player (USA default.xbe), as far as bRunner uses them.
+namespace brunner::frontend::layout
 {
     using bjit::Address;
 

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     // A voice's DLS2 low pass, as the library sets it in the voice processor's FCA and FCB
     // registers: a state variable filter at the mixer's rate.

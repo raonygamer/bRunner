@@ -9,7 +9,7 @@
 #include <iterator>
 #include <system_error>
 
-namespace blackout::render
+namespace brunner::render
 {
     namespace
     {

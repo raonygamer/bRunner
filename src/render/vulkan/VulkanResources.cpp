@@ -12,7 +12,7 @@
 
 // The Vulkan backend's resources: shaders, textures, samplers, the streaming buffers draws
 // copy their data through, the descriptor and pipeline layouts, and the pipeline cache.
-namespace blackout::render
+namespace brunner::render
 {
     namespace
     {

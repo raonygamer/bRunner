@@ -16,7 +16,7 @@
 #include <variant>
 #include <vector>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // Hands the NV2A layer its work, in the order the Direct3D replacement gives it.
     //
@@ -141,6 +141,12 @@ namespace blackout::nv2a
         };
 
         void record(Command command);
+        // Records a Kind made of arguments where the batch keeps it, so that a draw's
+        // command is written once, not built and copied in.
+        template <typename Kind, typename... Arguments>
+        void emplace(Arguments&&... arguments);
+        // What follows recording a command: the batch goes to the layer's thread once full.
+        void recorded(bool present);
         std::span<const std::byte> copy(std::span<const std::byte> bytes);
         void submit();
         void run();

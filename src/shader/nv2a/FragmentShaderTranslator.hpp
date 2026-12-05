@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     // What a texture stage samples, as far as the shader's code is concerned.
     enum class TextureKind : std::uint8_t

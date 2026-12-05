@@ -9,7 +9,7 @@
 
 #include <format>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
@@ -29,13 +29,13 @@ namespace blackout::tests
             VertexShaderKey key;
             key.Program = true;
             key.Instructions = vertexProgram(s_ScreenSpaceProgram, 0);
-            BLACKOUT_CHECK(key.Instructions.size() == 4);
+            BRUNNER_CHECK(key.Instructions.size() == 4);
             const std::uint16_t inputs = vertexShaderInputs(key);
-            BLACKOUT_CHECK(inputs != 0);
+            BRUNNER_CHECK(inputs != 0);
             key.ArrayInputs = inputs;
-            BLACKOUT_CHECK(valid(translateVertexShader(key), "vertex-program"));
+            BRUNNER_CHECK(valid(translateVertexShader(key), "vertex-program"));
             key.ArrayInputs = 0;
-            BLACKOUT_CHECK(valid(translateVertexShader(key), "vertex-program-inline"));
+            BRUNNER_CHECK(valid(translateVertexShader(key), "vertex-program-inline"));
         });
 
         const TestCase s_EveryOperation("Every MAC and ILU operation translates", []
@@ -58,7 +58,7 @@ namespace blackout::tests
             key.ArrayInputs = vertexShaderInputs(key);
             key.Decode[0] = AttributeDecode::Packed;
             key.Fog = FogFunction::ExponentialSquaredAbsolute;
-            BLACKOUT_CHECK(valid(translateVertexShader(key), "vertex-operations"));
+            BRUNNER_CHECK(valid(translateVertexShader(key), "vertex-operations"));
         });
 
         const TestCase s_FixedFunction("The fixed-function vertex state translates", []
@@ -72,7 +72,7 @@ namespace blackout::tests
                 key.Fog = FogFunction::Linear;
                 key.FogFrom = source;
                 key.FlatShading = source == FogSource::Radial;
-                BLACKOUT_CHECK(valid(translateVertexShader(key), std::format("vertex-fixed-{}", static_cast<int>(source))));
+                BRUNNER_CHECK(valid(translateVertexShader(key), std::format("vertex-fixed-{}", static_cast<int>(source))));
             }
         });
 
@@ -89,7 +89,7 @@ namespace blackout::tests
             key.Textures[0] = TextureKind::Texel2D;
             key.AlphaTest = true;
             key.AlphaFunction = 4;
-            BLACKOUT_CHECK(valid(translateFragmentShader(key), "fragment-logo"));
+            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-logo"));
 
             // Every stage mode, each with the texture kind it samples, and a full combiner.
             for (std::uint32_t mode = 0; mode <= 0x11; mode++)
@@ -119,33 +119,33 @@ namespace blackout::tests
                 }
                 modes.Textures[stage] = mode == 0x2 || mode == 0xD ? TextureKind::Volume : mode == 0x3 || mode == 0xB || mode == 0xC || mode == 0xE ? TextureKind::Cube
                                                                                                                                                     : TextureKind::Normalized2D;
-                BLACKOUT_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
+                BRUNNER_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
             }
         });
 
         const TestCase s_General("The general shaders of every variant are valid", []
         {
-            BLACKOUT_CHECK(valid(writeGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
-            BLACKOUT_CHECK(valid(writeGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
+            BRUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
+            BRUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
             for (const TextureKind kind : { TextureKind::Normalized2D, TextureKind::Cube, TextureKind::Volume })
             {
                 GeneralFragmentVariant variant{ .FlatShading = kind == TextureKind::Cube };
                 variant.Dimensions.fill(TextureKind::Normalized2D);
                 variant.Dimensions[3] = kind;
-                BLACKOUT_CHECK(valid(writeGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
+                BRUNNER_CHECK(valid(writeGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
             }
         });
 
         const TestCase s_Display("The display's shaders are valid", []
         {
-            BLACKOUT_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
-            BLACKOUT_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
+            BRUNNER_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
+            BRUNNER_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
         });
 
         const TestCase s_Surface("The surface conversions' shaders are valid", []
         {
-            BLACKOUT_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
-            BLACKOUT_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
+            BRUNNER_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
+            BRUNNER_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
         });
     }
 }

@@ -10,7 +10,7 @@
 #include <mutex>
 #include <vector>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     // The replacement of the title's Direct3D library. Binds the library functions that
     // reach the GPU's hardware, or that decide what is rendered where, to host functions

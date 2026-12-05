@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <span>
 
-namespace blackout::render
+namespace brunner::render
 {
     // What a graphics API implements for the renderer abstraction. Renderer calls it, in the
     // order the NV2A layer recorded its work, on the render thread, one call at a time.

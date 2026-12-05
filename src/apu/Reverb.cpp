@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     namespace
     {

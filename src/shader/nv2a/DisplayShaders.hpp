@@ -5,7 +5,7 @@
 
 // Shaders for what the console's display does with the frame after the GPU has drawn it:
 // the gamma ramp its palette applies on the way to the screen.
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     // The bindings of the gamma pass's fragment shader.
     constexpr std::uint32_t DisplaySourceBinding = 2;

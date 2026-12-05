@@ -9,7 +9,7 @@
 // and the stream vtables. The C wrappers the title also calls (IDirectSoundStream_SetVolume
 // 0x21984B, _SetHeadroom 0x219850, _SetMixBinVolumes 0x219855, _Pause 0x21985A, _FlushEx
 // 0x21985F, _SetMixBins 0x21A20F) only jump or forward to the methods below.
-namespace blackout::dsound::symbols
+namespace brunner::dsound::symbols
 {
     using bjit::Address;
 

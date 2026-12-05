@@ -9,7 +9,7 @@
 
 // The GPU's draws: gathering a primitive's vertices from the methods, and translating the
 // Kelvin state into the renderer's draw call.
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     namespace
     {
@@ -52,14 +52,16 @@ namespace blackout::nv2a
             bjit::Address Address = 0;
         };
 
-        AttributeLayout attributeLayout(const Kelvin& kelvin, std::uint32_t attribute)
+        // Fills layout in place: returned, it would be copied out of the stores that just
+        // made it, wider than they wrote, which the processor cannot forward.
+        void attributeLayout(const Kelvin& kelvin, std::uint32_t attribute, AttributeLayout& layout)
         {
             const std::uint32_t format = kelvin.value(kelvin::SetVertexDataArrayFormat + attribute * 4);
             const std::uint32_t components = format >> 4 & 0xF;
-            AttributeLayout layout;
+            layout = {};
             if (components == 0)
             {
-                return layout;
+                return;
             }
             layout.Enabled = true;
             layout.Stride = format >> 8;
@@ -113,7 +115,6 @@ namespace blackout::nv2a
                 layout.Enabled = false;
                 break;
             }
-            return layout;
         }
 
         // The general shaders' pipeline for a draw: the draw's own, but for the shaders, and
@@ -683,10 +684,19 @@ namespace blackout::nv2a
             std::uint32_t arrayCount = 0;
             for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
             {
-                const AttributeLayout layout = attributeLayout(m_Kelvin, attribute);
-                if (layout.Enabled && (inputs >> attribute & 1))
+                if ((inputs >> attribute & 1) == 0)
                 {
-                    arrays[arrayCount++] = { .Attribute = attribute, .Layout = layout, .Start = layout.Address + first * layout.Stride, .Base = 0, .Binding = std::nullopt };
+                    continue;
+                }
+                ArrayAttribute& array = arrays[arrayCount];
+                attributeLayout(m_Kelvin, attribute, array.Layout);
+                if (array.Layout.Enabled)
+                {
+                    array.Attribute = attribute;
+                    array.Start = array.Layout.Address + first * array.Layout.Stride;
+                    array.Base = 0;
+                    array.Binding.reset();
+                    arrayCount++;
                 }
             }
             const std::span<ArrayAttribute> enabled = std::span(arrays).first(arrayCount);
@@ -751,7 +761,7 @@ namespace blackout::nv2a
             std::uint32_t stride = 0;
             for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
             {
-                layouts[attribute] = attributeLayout(m_Kelvin, attribute);
+                attributeLayout(m_Kelvin, attribute, layouts[attribute]);
                 if (layouts[attribute].Enabled)
                 {
                     offsets[attribute] = stride;

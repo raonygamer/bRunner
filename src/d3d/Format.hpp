@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     // The XDK's D3DFORMAT values the frame buffers use. Swizzled formats have linear
     // counterparts, which render targets are.

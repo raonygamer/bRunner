@@ -1,12 +1,14 @@
-# Blackout
+# bRunner
 
-Blackout runs BLACK (2006, original Xbox) natively on PC by translating its code at run time with [bJIT](vendor/bJIT), on the Xbox kernel exports of [bKRNL](vendor/bKRNL).
+bRunner runs BLACK (2006, original Xbox) natively on PC by translating its code at run time with [bJIT](vendor/bJIT), on the Xbox kernel exports of [bKRNL](vendor/bKRNL).
 
-Blackout is built for Windows and Linux and renders with Vulkan. It replaces the XDK's Direct3D, DirectSound and XInput libraries inside the game, and runs the rest of the game's own code. The previous static recompiler, with its Direct3D 12 renderer and the modding Runtime, is [Blackout Legacy](https://github.com/raonygamer/blackout-legacy).
+bRunner is built for Windows and Linux and renders with Vulkan. It replaces the XDK's Direct3D, DirectSound and XInput libraries inside the game, and runs the rest of the game's own code. The previous static recompiler, with its Direct3D 12 renderer and the modding Runtime, is [Blackout Legacy](https://github.com/raonygamer/blackout-legacy).
+
+bRunner was named Blackout until December 2026. On its first run it moves the data Blackout kept, the console's hard disk with the game's saves and the shader caches, to its own folders.
 
 ## Status
 
-Blackout is incomplete. On Linux, BLACK plays its videos and menus at full speed and renders its gameplay, with its render targets and post-processing, sound and controllers. Known gaps:
+bRunner is incomplete. On Linux, BLACK plays its videos and menus at full speed and renders its gameplay, with its render targets and post-processing, sound and controllers. Known gaps:
 
 - Z24S8 depth the title reads as A8R8G8B8 colors, or colors it reuses as depth, are converted on the GPU without the stencil, which reads as zero; 16-bit depth is not shared with color.
 - Vertex arrays and textures are copied to the GPU again only when bJIT reports writes to their pages, and vertex arrays that stay unchanged are kept in GPU buffers. Where the host cannot track writes, textures are hashed each time they are bound and vertices are streamed every draw. On Windows, write tracking protects title memory read-only; the kernel's file reads into it are retried after touching the pages, which is tested only under Wine so far.
@@ -31,26 +33,30 @@ cmake --build --preset windows-cross
 ctest --preset windows-cross
 ```
 
-bJIT and bKRNL are built as shared libraries, `libbjit.so` and `libbkrnl.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which Blackout loads from its own folder: copy them with it.
+bJIT and bKRNL are built as shared libraries, `libbjit.so` and `libbkrnl.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it.
 
 Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, safetyhook and libhat are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs, at run time and not the SDK, a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. It uses graphics pipeline libraries with fast linking where the driver has them.
 
 ## Running
 
 ```sh
-out/build/linux-release/bin/blackout [path to BLACK's default.xbe]
+out/build/linux-release/bin/brunner [path to BLACK's default.xbe]
 ```
 
-Use your own copy of the game. Without a path, it runs the `default.xbe` beside the executable, with the disc's files around it. It opens a window, or renders offscreen where there is no display. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device. `--storage <folder>` puts the console's hard disk elsewhere than the user data folder. `BLACKOUT_VULKAN_VALIDATION=1` turns on the Vulkan validation layer where it is installed.
+On Windows the executable is `bRunner.exe`.
+
+Use your own copy of the game. Without a path, it runs the `default.xbe` beside the executable, with the disc's files around it. It opens a window, or renders offscreen where there is no display. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device. `--storage <folder>` puts the console's hard disk elsewhere than the user data folder. `BRUNNER_VULKAN_VALIDATION=1` turns on the Vulkan validation layer where it is installed.
 
 For testing and profiling:
-- `BLACKOUT_SKIP_FILMS=1` skips the front end's films, all but the menus' backgrounds. It works the way pressing a button does, so a run reaches gameplay in under a minute.
-- `BLACKOUT_FALLBACK_SHADERS=always` draws everything with the general shaders, to check them against the specialized ones; `0` turns them off.
-- `BLACKOUT_WRITE_TRACKING=0` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
-- `BLACKOUT_UNCAPPED=1` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs. The game's own timing is left as it is, so it runs faster than it should.
-- `BLACKOUT_GPU_THREADS` sets the threads the graphics work on apart from the game's: `2` gives the NV2A layer and the renderer one each, `1` one for both, and `0` none, decoding and rendering on the game's own thread as each draw is made. By default it is `2` on processors that run six threads or more at once, and `1` below.
-- `BLACKOUT_TITLE_ADDRESSING=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine; `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
-- `BLACKOUT_PERF_MAP=1` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
+- `BRUNNER_SKIP_FILMS=1` skips the front end's films, all but the menus' backgrounds. It works the way pressing a button does, so a run reaches gameplay in under a minute.
+- `BRUNNER_FALLBACK_SHADERS=always` draws everything with the general shaders, to check them against the specialized ones; `0` turns them off.
+- `BRUNNER_WRITE_TRACKING=0` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
+- `BRUNNER_UNCAPPED=1` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs. The game's own timing is left as it is, so it runs faster than it should.
+- `BRUNNER_GPU_THREADS` sets the threads the graphics work on apart from the game's: `2` gives the NV2A layer and the renderer one each, `1` one for both, and `0` none, decoding and rendering on the game's own thread as each draw is made. By default it is `2` on processors that run six threads or more at once, and `1` below.
+- `BRUNNER_TITLE_ADDRESSING=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine; `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
+- `BRUNNER_LOG` shows more of what bJIT and bKRNL do, on standard error and in color on a terminal, as a comma-separated list: `jit` for the blocks translated, `magnum` for what bJIT's optimizer did to them, `drops` for translations dropped, `links` for exits linked, which are many; `threads`, `memory`, `files` and `sections` for what the game asks the kernel for; or `bjit`, `bkrnl` and `all`. The game's debug output and the kernel's warnings always show. The rest costs a check where bJIT translates and links and where the game calls the kernel, so only debug builds have it by default: configure with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON` to have it in a release build.
+- `BRUNNER_MAGNUM=1` has Magnum, bJIT's optimizer, rewrite blocks as they are first translated, and reports at exit what it rewrote.
+- `BRUNNER_PERF_MAP=1` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
 
 ## License
 

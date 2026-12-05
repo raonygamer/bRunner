@@ -18,7 +18,7 @@
 //   conditions: The above copyright notice and this permission notice shall be included in
 //   all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
 //   WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
-// Blackout is distributed under the GNU General Public License, version 3.
+// bRunner is distributed under the GNU General Public License, version 3.
 
 #include "shader/nv2a/FragmentShaderTranslator.hpp"
 
@@ -26,7 +26,7 @@
 
 #include <algorithm>
 
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     namespace
     {

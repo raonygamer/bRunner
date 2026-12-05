@@ -8,7 +8,7 @@
 #include <mutex>
 #include <thread>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     // The display's vertical blank, as the library's GPU miniport kept it from its interrupt
     // (0x273C40): each one counts in the device, sets the device's vertical blank event, which

@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::render
+namespace brunner::render
 {
     // The Vulkan backend. Needs a Vulkan 1.1 device with the extensions for dynamic
     // rendering, synchronization2, timeline semaphores and extended dynamic state, which
@@ -264,7 +264,7 @@ namespace blackout::render
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
         std::unique_ptr<VulkanPipelines> m_Pipelines;
         // Every draw with fallback shaders draws with them, to check them against the
-        // specialized ones: BLACKOUT_FALLBACK_SHADERS=always.
+        // specialized ones: BRUNNER_FALLBACK_SHADERS=always.
         bool m_FallbackAlways = false;
         std::unordered_map<SamplerDescription, VkSampler, SamplerHash> m_Samplers;
         VkFormat m_DepthStencilFormat = VK_FORMAT_UNDEFINED;

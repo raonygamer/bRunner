@@ -3,14 +3,16 @@
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
 
+#include <cstdlib>
 #include <format>
 #include <system_error>
+#include <utility>
 
 #ifdef __linux__
 #include <unistd.h>
 #endif
 
-namespace blackout::platform
+namespace brunner::platform
 {
     std::filesystem::path executableDirectory()
     {
@@ -22,10 +24,55 @@ namespace blackout::platform
         return std::filesystem::current_path();
     }
 
+    std::vector<std::filesystem::path> adoptBlackoutData()
+    {
+        std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moves;
+#ifdef _WIN32
+        // The hard disk's folder, and SDL's preferences folder, which holds the caches.
+        if (const char* localAppData = std::getenv("LOCALAPPDATA"))
+        {
+            moves.emplace_back(std::filesystem::path(localAppData) / "Blackout", std::filesystem::path(localAppData) / "bRunner");
+        }
+        if (const char* appData = std::getenv("APPDATA"))
+        {
+            moves.emplace_back(std::filesystem::path(appData) / "blackout", std::filesystem::path(appData) / "brunner");
+        }
+#else
+        // Both in the one folder.
+        std::filesystem::path dataHome;
+        if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg)
+        {
+            dataHome = xdg;
+        }
+        else if (const char* home = std::getenv("HOME"))
+        {
+            dataHome = std::filesystem::path(home) / ".local" / "share";
+        }
+        if (!dataHome.empty())
+        {
+            moves.emplace_back(dataHome / "blackout", dataHome / "brunner");
+        }
+#endif
+        std::vector<std::filesystem::path> moved;
+        for (const auto& [from, to] : moves)
+        {
+            std::error_code error;
+            if (std::filesystem::is_directory(from, error) && !std::filesystem::exists(to, error))
+            {
+                std::filesystem::rename(from, to, error);
+                if (!error)
+                {
+                    moved.push_back(to);
+                }
+            }
+        }
+        return moved;
+    }
+
     std::filesystem::path cacheDirectory()
     {
         std::filesystem::path base;
-        if (char* preferences = SDL_GetPrefPath("", "blackout"))
+        if (char* preferences = SDL_GetPrefPath("", "brunner"))
         {
             base = std::filesystem::path(reinterpret_cast<const char8_t*>(preferences));
             SDL_free(preferences);

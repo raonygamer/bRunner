@@ -11,14 +11,14 @@
 #include <string>
 #include <string_view>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
-        // Renders on the GPU, so it runs only where asked to: BLACKOUT_TEST_GPU=1.
+        // Renders on the GPU, so it runs only where asked to: BRUNNER_TEST_GPU=1.
         bool gpuRequested()
         {
-            const char* value = std::getenv("BLACKOUT_TEST_GPU");
+            const char* value = std::getenv("BRUNNER_TEST_GPU");
             return value && std::string_view(value) == "1";
         }
 
@@ -26,12 +26,12 @@ namespace blackout::tests
         {
             if (!gpuRequested())
             {
-                std::println("skip: set BLACKOUT_TEST_GPU=1 to render");
+                std::println("skip: set BRUNNER_TEST_GPU=1 to render");
                 return;
             }
             std::string failure;
             auto backend = render::VulkanRenderer::create(nullptr, true, failure);
-            BLACKOUT_CHECK(backend);
+            BRUNNER_CHECK(backend);
             if (!backend)
             {
                 return;
@@ -43,7 +43,7 @@ namespace blackout::tests
             const render::ShaderHandle vertex = renderer->createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
             const render::ShaderHandle toDepth = renderer->createShader(render::ShaderStage::Fragment, shader::nv2a::writeColorToDepthShader());
             const render::ShaderHandle toColor = renderer->createShader(render::ShaderStage::Fragment, shader::nv2a::writeDepthToColorShader());
-            BLACKOUT_CHECK(color && depth && vertex && toDepth && toColor);
+            BRUNNER_CHECK(color && depth && vertex && toDepth && toColor);
             renderer->beginPass(color, {}, size, false);
             renderer->clear({ .Color = true, .ColorValue = { 0.5f, 0.25f, 0.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
             renderer->endPass();
@@ -74,7 +74,7 @@ namespace blackout::tests
             }
             renderer->present({}, size);
             renderer->finish();
-            BLACKOUT_CHECK(renderer->backend().frameIndex() == 1);
+            BRUNNER_CHECK(renderer->backend().frameIndex() == 1);
         });
     }
 }

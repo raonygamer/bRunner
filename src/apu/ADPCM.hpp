@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     // Decodes one Xbox ADPCM block: per channel a 4-byte header (the first sample and the
     // step index), then 8 groups of 4 bytes per channel, channels interleaved. Writes 65

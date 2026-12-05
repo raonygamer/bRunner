@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     // The title memory the Direct3D library's inlined calls write methods into. Nothing
     // reads it as a ring: whatever the title writes goes to the NV2A layer when the library

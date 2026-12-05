@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     // One vertex program instruction: four words of NV2A microcode.
     using VertexInstruction = std::array<std::uint32_t, 4>;

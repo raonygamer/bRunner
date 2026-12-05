@@ -2,7 +2,7 @@
 
 #include "apu/Voice.hpp"
 
-namespace blackout::apu
+namespace brunner::apu
 {
     // The listener of 3D voices, in the title's world.
     struct Listener3D

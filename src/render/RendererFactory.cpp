@@ -6,7 +6,7 @@
 
 #include <string>
 
-namespace blackout::render
+namespace brunner::render
 {
     std::unique_ptr<Renderer> createRenderer(platform::Window* window, bool paced, bool threaded)
     {

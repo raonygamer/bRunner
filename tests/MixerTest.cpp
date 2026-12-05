@@ -9,7 +9,7 @@
 #include <cstring>
 #include <vector>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
@@ -54,24 +54,24 @@ namespace blackout::tests
             std::memset(block + 4, 0x77, 4);
             std::int16_t frames[65] = {};
             apu::decodeADPCMBlock(block, 1, frames);
-            BLACKOUT_CHECK(frames[0] == 1000);
+            BRUNNER_CHECK(frames[0] == 1000);
             // Step 7: 7/8 + 7/4 + 7/2 + 7 -> 0 + 1 + 3 + 7 = 11.
-            BLACKOUT_CHECK(frames[1] == 1011);
-            BLACKOUT_CHECK(frames[8] > frames[7]);
+            BRUNNER_CHECK(frames[1] == 1011);
+            BRUNNER_CHECK(frames[8] > frames[7]);
             // Code 0 adds step / 8 and lowers the index, so the rest keeps rising, more slowly.
             bool rising = true;
             for (int i = 9; i < 65; i++)
             {
                 rising &= frames[i] >= frames[i - 1];
             }
-            BLACKOUT_CHECK(rising);
-            BLACKOUT_CHECK(frames[64] - frames[63] < frames[9] - frames[8]);
+            BRUNNER_CHECK(rising);
+            BRUNNER_CHECK(frames[64] - frames[63] < frames[9] - frames[8]);
         });
 
         const TestCase s_BufferPlays("A 2D buffer plays on the front pair and stops at its end", []
         {
             SampleMemory memory(0x1000);
-            BLACKOUT_CHECK(memory.Base != 0);
+            BRUNNER_CHECK(memory.Base != 0);
             if (!memory.Base)
             {
                 return;
@@ -90,10 +90,10 @@ namespace blackout::tests
                 voice.Playing = true;
             }
             const std::vector<float> out = renderStereo(mixer, 200);
-            BLACKOUT_CHECK(std::fabs(out[0] - 0.5f) < 1e-3f && std::fabs(out[1] - 0.5f) < 1e-3f);
-            BLACKOUT_CHECK(out[2 * 150] == 0 && out[2 * 150 + 1] == 0);
+            BRUNNER_CHECK(std::fabs(out[0] - 0.5f) < 1e-3f && std::fabs(out[1] - 0.5f) < 1e-3f);
+            BRUNNER_CHECK(out[2 * 150] == 0 && out[2 * 150 + 1] == 0);
             const auto lock = mixer.lock();
-            BLACKOUT_CHECK(!mixer.findVoice(1)->Playing);
+            BRUNNER_CHECK(!mixer.findVoice(1)->Playing);
         });
 
         const TestCase s_StreamPackets("A stream plays its packets in order and reports each", []
@@ -101,7 +101,7 @@ namespace blackout::tests
             SampleMemory memory(0x1000);
             if (!memory.Base)
             {
-                BLACKOUT_CHECK(memory.Base != 0);
+                BRUNNER_CHECK(memory.Base != 0);
                 return;
             }
             Played played;
@@ -116,11 +116,11 @@ namespace blackout::tests
                 voice.Packets.push_back({ memory.Base + 0x100, 64 * 2 });
             }
             static_cast<void>(renderStereo(mixer, 100));
-            BLACKOUT_CHECK(played.Voices.size() == 1 && played.Voices[0] == 7);
+            BRUNNER_CHECK(played.Voices.size() == 1 && played.Voices[0] == 7);
             static_cast<void>(renderStereo(mixer, 100));
-            BLACKOUT_CHECK(played.Voices.size() == 2);
+            BRUNNER_CHECK(played.Voices.size() == 2);
             const auto lock = mixer.lock();
-            BLACKOUT_CHECK(mixer.findVoice(7)->Packets.empty());
+            BRUNNER_CHECK(mixer.findVoice(7)->Packets.empty());
         });
 
         const TestCase s_SurroundFold("A 5.1 mix folds to stereo as the console's downmix", []
@@ -128,7 +128,7 @@ namespace blackout::tests
             SampleMemory memory(0x1000);
             if (!memory.Base)
             {
-                BLACKOUT_CHECK(memory.Base != 0);
+                BRUNNER_CHECK(memory.Base != 0);
                 return;
             }
             for (std::uint32_t i = 0; i < 64; i++)
@@ -147,8 +147,8 @@ namespace blackout::tests
                 voice.Bins[0] = apu::Centre;
             }
             const std::vector<float> out = renderStereo(mixer, 16);
-            BLACKOUT_CHECK(std::fabs(out[0] - 0.25f * 0.707f) < 1e-3f);
-            BLACKOUT_CHECK(std::fabs(out[1] - 0.25f * 0.707f) < 1e-3f);
+            BRUNNER_CHECK(std::fabs(out[0] - 0.25f * 0.707f) < 1e-3f);
+            BRUNNER_CHECK(std::fabs(out[1] - 0.25f * 0.707f) < 1e-3f);
         });
     }
 }

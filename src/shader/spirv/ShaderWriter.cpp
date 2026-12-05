@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cassert>
 
-namespace blackout::shader
+namespace brunner::shader
 {
     namespace
     {

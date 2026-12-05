@@ -9,7 +9,7 @@
 #include <tuple>
 #include <vector>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
@@ -46,13 +46,13 @@ namespace blackout::tests
             };
             Recorder recorder;
             const nv2a::DecodeResult result = nv2a::decodeMethods(words, recorder);
-            BLACKOUT_CHECK(result.Consumed == words.size());
-            BLACKOUT_CHECK(!result.Unsupported);
-            BLACKOUT_CHECK(recorder.Methods.size() == 4);
-            BLACKOUT_CHECK(recorder.Methods[0] == std::make_tuple(0u, 0x0300u, 1u));
-            BLACKOUT_CHECK(recorder.Methods[1] == std::make_tuple(0u, 0x0304u, 2u));
-            BLACKOUT_CHECK(recorder.Methods[2] == std::make_tuple(3u, 0x1818u, 7u));
-            BLACKOUT_CHECK(recorder.Methods[3] == std::make_tuple(3u, 0x1818u, 8u));
+            BRUNNER_CHECK(result.Consumed == words.size());
+            BRUNNER_CHECK(!result.Unsupported);
+            BRUNNER_CHECK(recorder.Methods.size() == 4);
+            BRUNNER_CHECK(recorder.Methods[0] == std::make_tuple(0u, 0x0300u, 1u));
+            BRUNNER_CHECK(recorder.Methods[1] == std::make_tuple(0u, 0x0304u, 2u));
+            BRUNNER_CHECK(recorder.Methods[2] == std::make_tuple(3u, 0x1818u, 7u));
+            BRUNNER_CHECK(recorder.Methods[3] == std::make_tuple(3u, 0x1818u, 8u));
         });
 
         const TestCase s_Incomplete("A command whose data is not all there is left for later", []
@@ -60,8 +60,8 @@ namespace blackout::tests
             const std::array<std::uint32_t, 4> words = { increasing(0, 0x0300, 1), 5, increasing(0, 0x0300, 3), 1 };
             Recorder recorder;
             const nv2a::DecodeResult result = nv2a::decodeMethods(words, recorder);
-            BLACKOUT_CHECK(result.Consumed == 2);
-            BLACKOUT_CHECK(recorder.Methods.size() == 1);
+            BRUNNER_CHECK(result.Consumed == 2);
+            BRUNNER_CHECK(recorder.Methods.size() == 1);
         });
 
         const TestCase s_Jump("Decoding stops at a jump", []
@@ -69,8 +69,8 @@ namespace blackout::tests
             const std::array<std::uint32_t, 3> words = { increasing(0, 0x0300, 1), 5, 0x00012341 };
             Recorder recorder;
             const nv2a::DecodeResult result = nv2a::decodeMethods(words, recorder);
-            BLACKOUT_CHECK(result.Unsupported);
-            BLACKOUT_CHECK(result.Consumed == 2);
+            BRUNNER_CHECK(result.Unsupported);
+            BRUNNER_CHECK(result.Consumed == 2);
         });
 
         // Hands decoded methods to Kelvin, as the GPU does.
@@ -110,11 +110,11 @@ namespace blackout::tests
                 words.push_back(std::bit_cast<std::uint32_t>(value));
             }
             const nv2a::DecodeResult result = nv2a::decodeMethods(words, sink);
-            BLACKOUT_CHECK(result.Consumed == words.size());
-            BLACKOUT_CHECK((kelvin.program()[10] == nv2a::Kelvin::Instruction{ 1, 2, 3, 4 }));
-            BLACKOUT_CHECK((kelvin.program()[11] == nv2a::Kelvin::Instruction{ 5, 6, 7, 8 }));
-            BLACKOUT_CHECK((kelvin.constants()[96] == nv2a::Kelvin::Vector{ 1.0f, -2.0f, 0.5f, 4.0f }));
-            BLACKOUT_CHECK(kelvin.value(nv2a::kelvin::SetTransformConstantLoad) == 96);
+            BRUNNER_CHECK(result.Consumed == words.size());
+            BRUNNER_CHECK((kelvin.program()[10] == nv2a::Kelvin::Instruction{ 1, 2, 3, 4 }));
+            BRUNNER_CHECK((kelvin.program()[11] == nv2a::Kelvin::Instruction{ 5, 6, 7, 8 }));
+            BRUNNER_CHECK((kelvin.constants()[96] == nv2a::Kelvin::Vector{ 1.0f, -2.0f, 0.5f, 4.0f }));
+            BRUNNER_CHECK(kelvin.value(nv2a::kelvin::SetTransformConstantLoad) == 96);
         });
 
         const TestCase s_FixedFunction("Kelvin keeps the fixed-function matrices and viewport among the constants", []
@@ -133,9 +133,9 @@ namespace blackout::tests
             }
             nv2a::decodeMethods(words, sink);
             // The second model view matrix, row by row, from constant 0x10.
-            BLACKOUT_CHECK((kelvin.constants()[0x10] == nv2a::Kelvin::Vector{ 0.0f, 1.0f, 2.0f, 3.0f }));
-            BLACKOUT_CHECK((kelvin.constants()[0x13] == nv2a::Kelvin::Vector{ 12.0f, 13.0f, 14.0f, 15.0f }));
-            BLACKOUT_CHECK((kelvin.constants()[nv2a::kelvin::ViewportOffsetRow] == nv2a::Kelvin::Vector{ 320.0f, 240.0f, 0.0f, 0.0f }));
+            BRUNNER_CHECK((kelvin.constants()[0x10] == nv2a::Kelvin::Vector{ 0.0f, 1.0f, 2.0f, 3.0f }));
+            BRUNNER_CHECK((kelvin.constants()[0x13] == nv2a::Kelvin::Vector{ 12.0f, 13.0f, 14.0f, 15.0f }));
+            BRUNNER_CHECK((kelvin.constants()[nv2a::kelvin::ViewportOffsetRow] == nv2a::Kelvin::Vector{ 320.0f, 240.0f, 0.0f, 0.0f }));
         });
 
         const TestCase s_Immediate("Writing the inline position makes an immediate-mode vertex", []
@@ -147,9 +147,9 @@ namespace blackout::tests
                 words.push_back(std::bit_cast<std::uint32_t>(value));
             }
             nv2a::decodeMethods(words, sink);
-            BLACKOUT_CHECK(sink.Vertices == 1);
-            BLACKOUT_CHECK((sink.State.inlineAttributes()[3] == nv2a::Kelvin::Vector{ 1.0f, 0.0f, 0.0f, 1.0f }));
-            BLACKOUT_CHECK((sink.State.inlineAttributes()[0] == nv2a::Kelvin::Vector{ 1.0f, 2.0f, 3.0f, 1.0f }));
+            BRUNNER_CHECK(sink.Vertices == 1);
+            BRUNNER_CHECK((sink.State.inlineAttributes()[3] == nv2a::Kelvin::Vector{ 1.0f, 0.0f, 0.0f, 1.0f }));
+            BRUNNER_CHECK((sink.State.inlineAttributes()[0] == nv2a::Kelvin::Vector{ 1.0f, 2.0f, 3.0f, 1.0f }));
         });
     }
 }

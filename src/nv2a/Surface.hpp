@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // The color formats of NV097_SET_SURFACE_FORMAT. The Z and O variants differ in what
     // the unused bits are written as: zero or one.

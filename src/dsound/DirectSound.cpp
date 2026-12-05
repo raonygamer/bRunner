@@ -7,7 +7,7 @@
 #include <bit>
 #include <cstring>
 
-namespace blackout::dsound
+namespace brunner::dsound
 {
     using bjit::Address;
     using bjit::CallFrame;
@@ -236,7 +236,7 @@ namespace blackout::dsound
             }
             frame.returns(s_OK);
         });
-        // The device lives as long as Blackout: the title makes it once, its XMV player
+        // The device lives as long as bRunner: the title makes it once, its XMV player
         // makes and releases it around each video.
         bind(symbols::IDirectSound_Release, 1, [](CallFrame& frame)
         {

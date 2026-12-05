@@ -1,6 +1,6 @@
 #include "nv2a/PrimitiveAssembly.hpp"
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     std::optional<render::Topology> topologyOf(Primitive primitive) noexcept
     {

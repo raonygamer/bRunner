@@ -9,7 +9,7 @@
 
 struct SDL_Gamepad;
 
-namespace blackout::platform
+namespace brunner::platform
 {
     // Buttons by where they sit on the pad, not by what they are labelled.
     enum class GamepadButton : std::uint32_t

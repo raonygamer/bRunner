@@ -8,7 +8,7 @@
 
 #include <string>
 
-namespace blackout::platform
+namespace brunner::platform
 {
     std::unique_ptr<Window> Window::create(std::string_view title, PixelSize size)
     {

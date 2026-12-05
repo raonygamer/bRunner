@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace blackout::render
+namespace brunner::render
 {
     class Backend;
 

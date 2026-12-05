@@ -9,7 +9,7 @@
 // significant byte down, and its blue byte the stencil.
 //
 // Both draw with writeDisplayVertexShader's triangle, reading the source texel for texel.
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     // The binding of the source surface.
     constexpr std::uint32_t SurfaceSourceBinding = 2;

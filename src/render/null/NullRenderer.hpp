@@ -2,7 +2,7 @@
 
 #include "render/Backend.hpp"
 
-namespace blackout::render
+namespace brunner::render
 {
     // Records nothing. The title runs, and observers see the frame structure, where no
     // other backend is available.

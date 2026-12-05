@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // Receives the methods a push buffer holds, one value at a time.
     class MethodSink

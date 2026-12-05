@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     namespace
     {

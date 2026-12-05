@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     namespace
     {

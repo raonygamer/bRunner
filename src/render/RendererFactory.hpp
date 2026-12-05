@@ -5,7 +5,7 @@
 
 #include <memory>
 
-namespace blackout::render
+namespace brunner::render
 {
     // The best renderer the system supports: Vulkan, or else none, which keeps the title
     // running without drawing; OpenGL is to come between them. Renders into window where

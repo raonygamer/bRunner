@@ -2,7 +2,7 @@
 
 #include "shader/spirv/ShaderWriter.hpp"
 
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     std::vector<std::uint32_t> writeDisplayVertexShader()
     {

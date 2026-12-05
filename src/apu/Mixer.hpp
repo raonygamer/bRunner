@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::apu
+namespace brunner::apu
 {
     // Names a voice; the library replacement uses the title object it stands for.
     using VoiceID = std::uint32_t;

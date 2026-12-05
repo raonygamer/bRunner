@@ -7,7 +7,7 @@
 
 #include <cstddef>
 
-namespace blackout::hooks
+namespace brunner::hooks
 {
     MidHooks::MidHooks(bjit::Recompiler& recompiler) :
         m_Recompiler(recompiler)

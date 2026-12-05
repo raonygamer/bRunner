@@ -10,15 +10,15 @@
 #include <string>
 #include <string_view>
 
-namespace blackout::tests
+namespace brunner::tests
 {
     namespace
     {
         // Opens a window, so it runs only where asked to, on a display of its own:
-        // BLACKOUT_TEST_WINDOW=1, inside a headless compositor.
+        // BRUNNER_TEST_WINDOW=1, inside a headless compositor.
         bool windowRequested()
         {
-            const char* value = std::getenv("BLACKOUT_TEST_WINDOW");
+            const char* value = std::getenv("BRUNNER_TEST_WINDOW");
             return value && std::string_view(value) == "1";
         }
 
@@ -26,18 +26,18 @@ namespace blackout::tests
         {
             if (!windowRequested())
             {
-                std::println("skip: set BLACKOUT_TEST_WINDOW=1 to open a window");
+                std::println("skip: set BRUNNER_TEST_WINDOW=1 to open a window");
                 return;
             }
-            auto window = platform::Window::create("Blackout test", { 800, 600 });
-            BLACKOUT_CHECK(window);
+            auto window = platform::Window::create("bRunner test", { 800, 600 });
+            BRUNNER_CHECK(window);
             if (!window)
             {
                 return;
             }
             std::string failure;
             auto backend = render::VulkanRenderer::create(window.get(), true, failure);
-            BLACKOUT_CHECK(backend && backend->presents());
+            BRUNNER_CHECK(backend && backend->presents());
             if (!backend)
             {
                 return;
@@ -45,7 +45,7 @@ namespace blackout::tests
             const auto renderer = std::make_unique<render::Renderer>(std::move(backend));
             const render::Extent size{ 640, 480 };
             const render::TargetHandle target = renderer->createTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
-            BLACKOUT_CHECK(target);
+            BRUNNER_CHECK(target);
             // More frames than are in flight, so that frame slots and swapchain images are
             // reused.
             for (int frame = 0; frame < 8; frame++)
@@ -55,7 +55,7 @@ namespace blackout::tests
                 renderer->present(target, size);
             }
             renderer->finish();
-            BLACKOUT_CHECK(renderer->backend().frameIndex() == 8);
+            BRUNNER_CHECK(renderer->backend().frameIndex() == 8);
             renderer->destroyTarget(target);
         });
     }

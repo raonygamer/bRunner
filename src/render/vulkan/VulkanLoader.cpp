@@ -8,7 +8,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace blackout::render
+namespace brunner::render
 {
     namespace
     {
@@ -54,9 +54,9 @@ namespace blackout::render
         {
             return nullptr;
         }
-#define BLACKOUT_VULKAN_LOAD(name) loader->name = reinterpret_cast<PFN_##name>(loader->vkGetInstanceProcAddr(nullptr, #name));
-        BLACKOUT_VULKAN_GLOBAL_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
+#define BRUNNER_VULKAN_LOAD(name) loader->name = reinterpret_cast<PFN_##name>(loader->vkGetInstanceProcAddr(nullptr, #name));
+        BRUNNER_VULKAN_GLOBAL_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
         // vkEnumerateInstanceVersion is missing from Vulkan 1.0 loaders, which are too old
         // for the renderer anyway.
         if (!loader->vkCreateInstance || !loader->vkEnumerateInstanceVersion)
@@ -79,56 +79,56 @@ namespace blackout::render
     bool VulkanLoader::loadInstanceFunctions(VkInstance instance)
     {
         bool complete = true;
-#define BLACKOUT_VULKAN_LOAD(name)                                               \
+#define BRUNNER_VULKAN_LOAD(name)                                                \
     name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name)); \
     complete = complete && name;
-        BLACKOUT_VULKAN_INSTANCE_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
+        BRUNNER_VULKAN_INSTANCE_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
         return complete;
     }
 
     void VulkanLoader::loadDebugFunctions(VkInstance instance)
     {
-#define BLACKOUT_VULKAN_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
-        BLACKOUT_VULKAN_DEBUG_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
+#define BRUNNER_VULKAN_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
+        BRUNNER_VULKAN_DEBUG_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
     }
 
     bool VulkanLoader::loadDeviceFunctions(VkDevice device)
     {
         bool complete = true;
-#define BLACKOUT_VULKAN_LOAD(name)                                           \
+#define BRUNNER_VULKAN_LOAD(name)                                            \
     name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); \
     complete = complete && name;
-        BLACKOUT_VULKAN_DEVICE_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
-#define BLACKOUT_VULKAN_LOAD(name, suffix)                                           \
+        BRUNNER_VULKAN_DEVICE_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
+#define BRUNNER_VULKAN_LOAD(name, suffix)                                            \
     name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name #suffix)); \
     complete = complete && name;
-        BLACKOUT_VULKAN_EXTENSION_DEVICE_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
+        BRUNNER_VULKAN_EXTENSION_DEVICE_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
         return complete;
     }
 
     bool VulkanLoader::loadSurfaceFunctions(VkInstance instance)
     {
         bool complete = true;
-#define BLACKOUT_VULKAN_LOAD(name)                                               \
+#define BRUNNER_VULKAN_LOAD(name)                                                \
     name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name)); \
     complete = complete && name;
-        BLACKOUT_VULKAN_SURFACE_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
+        BRUNNER_VULKAN_SURFACE_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
         return complete;
     }
 
     bool VulkanLoader::loadSwapchainFunctions(VkDevice device)
     {
         bool complete = true;
-#define BLACKOUT_VULKAN_LOAD(name)                                           \
+#define BRUNNER_VULKAN_LOAD(name)                                            \
     name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); \
     complete = complete && name;
-        BLACKOUT_VULKAN_SWAPCHAIN_FUNCTIONS(BLACKOUT_VULKAN_LOAD)
-#undef BLACKOUT_VULKAN_LOAD
+        BRUNNER_VULKAN_SWAPCHAIN_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
         return complete;
     }
 }

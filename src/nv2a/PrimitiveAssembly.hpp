@@ -7,7 +7,7 @@
 #include <span>
 #include <vector>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // NV097_SET_BEGIN_END's primitive types.
     enum class Primitive : std::uint8_t

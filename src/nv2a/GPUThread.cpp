@@ -3,8 +3,10 @@
 #include "Log.hpp"
 #include <array>
 #include <cstring>
+#include <type_traits>
+#include <utility>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     namespace
     {
@@ -63,7 +65,7 @@ namespace blackout::nv2a
             return;
         }
         const std::span<const std::byte> bytes = copy(std::as_bytes(words));
-        record(Execute{ { reinterpret_cast<const std::uint32_t*>(bytes.data()), words.size() } });
+        emplace<Execute>(std::span(reinterpret_cast<const std::uint32_t*>(bytes.data()), words.size()));
     }
 
     void GPUThread::restart()
@@ -83,18 +85,18 @@ namespace blackout::nv2a
 
     void GPUThread::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
     {
-        record(DrawArrays{ primitive, first, count });
+        emplace<DrawArrays>(primitive, first, count);
     }
 
     void GPUThread::drawElements(Primitive primitive, std::span<const std::uint16_t> elements)
     {
         const std::span<const std::byte> bytes = copy(std::as_bytes(elements));
-        record(DrawElements{ primitive, { reinterpret_cast<const std::uint16_t*>(bytes.data()), elements.size() } });
+        emplace<DrawElements>(primitive, std::span(reinterpret_cast<const std::uint16_t*>(bytes.data()), elements.size()));
     }
 
     void GPUThread::drawInline(Primitive primitive, std::span<const std::byte> vertices)
     {
-        record(DrawInline{ primitive, copy(vertices) });
+        emplace<DrawInline>(primitive, copy(vertices));
     }
 
     void GPUThread::setGammaRamp(std::span<const std::uint8_t, GPU::GammaEntries> red, std::span<const std::uint8_t, GPU::GammaEntries> green, std::span<const std::uint8_t, GPU::GammaEntries> blue)
@@ -123,7 +125,7 @@ namespace blackout::nv2a
 
     void GPUThread::reach(bjit::Address timeAddress, std::uint32_t time)
     {
-        record(Reach{ timeAddress, time });
+        emplace<Reach>(timeAddress, time);
         // The title may wait on the time without asking the layer to finish.
         if (m_Threaded)
         {
@@ -166,12 +168,30 @@ namespace blackout::nv2a
             execute(command);
             return;
         }
+        const bool present = std::holds_alternative<Present>(command);
+        m_Batch->Commands.push_back(std::move(command));
+        recorded(present);
+    }
+
+    template <typename Kind, typename... Arguments>
+    void GPUThread::emplace(Arguments&&... arguments)
+    {
+        if (!m_Threaded)
+        {
+            execute(Command(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...));
+            return;
+        }
+        m_Batch->Commands.emplace_back(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...);
+        recorded(std::is_same_v<Kind, Present>);
+    }
+
+    void GPUThread::recorded(bool present)
+    {
         Batch& batch = *m_Batch;
-        if (std::holds_alternative<Present>(command))
+        if (present)
         {
             batch.Presents++;
         }
-        batch.Commands.push_back(std::move(command));
         if (batch.Commands.size() >= BatchCommands || batch.Bytes.used() >= BatchBytes)
         {
             submit();

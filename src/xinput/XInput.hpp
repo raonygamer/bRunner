@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace blackout::xinput
+namespace brunner::xinput
 {
     // The replacement of the title's XInput library. Binds every entry of the library the
     // title reaches to host functions over the platform's game controllers, so that none

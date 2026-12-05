@@ -6,7 +6,7 @@
 #include <atomic>
 #include <cstddef>
 
-namespace blackout::d3d
+namespace brunner::d3d
 {
     namespace
     {

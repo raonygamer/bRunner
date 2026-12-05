@@ -7,7 +7,7 @@
 #include <cstring>
 #include <optional>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     namespace
     {

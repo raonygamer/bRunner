@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
-# Blackout runs BLACK (2006, original Xbox) by translating its code at run time with bJIT.
-project(Blackout VERSION 0.1.0 LANGUAGES C CXX)
+# bRunner runs BLACK (2006, original Xbox) by translating its code at run time with bJIT.
+project(bRunner VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -21,7 +21,7 @@ foreach(submodule bJIT bKRNL)
     endif()
 endforeach()
 # bJIT comes first, so that bKRNL builds on the same recompiler instead of its own copy. Both
-# are linked as shared libraries, which Blackout's binaries find beside them.
+# are linked as shared libraries, which bRunner's binaries find beside them.
 set(BJIT_BUILD_SHARED ON CACHE BOOL "" FORCE)
 set(BJIT_BUILD_RUNNER OFF CACHE BOOL "" FORCE)
 set(BJIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -55,7 +55,7 @@ foreach(submodule Vulkan-Headers SPIRV-Headers SDL)
     endif()
 endforeach()
 
-# SDL3, static, with the subsystems Blackout uses: the window and its events, audio, and
+# SDL3, static, with the subsystems bRunner uses: the window and its events, audio, and
 # game controllers.
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -70,7 +70,8 @@ add_subdirectory(vendor/SDL EXCLUDE_FROM_ALL SYSTEM)
 enable_testing()
 
 # Everything but the entry point, so that the tests link the same code.
-add_library(BlackoutCore STATIC
+add_library(bRunnerCore STATIC
+    src/Diagnostics.cpp
     src/frontend/FilmSkip.cpp
     src/hooks/MidHooks.cpp
     src/apu/ADPCM.cpp
@@ -99,6 +100,7 @@ add_library(BlackoutCore STATIC
     src/platform/AudioOutput.cpp
     src/platform/Gamepads.cpp
     src/platform/Paths.cpp
+    src/platform/Terminal.cpp
     src/platform/Window.cpp
     src/render/Renderer.cpp
     src/support/ByteArena.cpp
@@ -118,31 +120,33 @@ add_library(BlackoutCore STATIC
     src/shader/spirv/ShaderWriter.cpp
     src/xinput/XInput.cpp
 )
-target_include_directories(BlackoutCore PUBLIC src)
+target_include_directories(bRunnerCore PUBLIC src)
 # The Khronos headers only; the Vulkan loader is opened at run time.
-target_include_directories(BlackoutCore SYSTEM PUBLIC
+target_include_directories(bRunnerCore SYSTEM PUBLIC
     vendor/Vulkan-Headers/include
     vendor/SPIRV-Headers/include
 )
-target_link_libraries(BlackoutCore PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static safetyhook::safetyhook libhat::libhat ${CMAKE_DL_LIBS})
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static safetyhook::safetyhook libhat::libhat ${CMAKE_DL_LIBS})
 
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.
     set_source_files_properties(src/render/vulkan/VulkanDraw.cpp src/render/vulkan/VulkanPipelines.cpp src/render/vulkan/VulkanRenderer.cpp src/render/vulkan/VulkanResources.cpp PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
 endif()
 
-add_executable(Blackout src/Main.cpp)
-target_link_libraries(Blackout PRIVATE BlackoutCore)
-target_compile_definitions(Blackout PRIVATE BLACKOUT_VERSION="${PROJECT_VERSION}")
-set_target_properties(Blackout PROPERTIES OUTPUT_NAME blackout)
+add_executable(bRunner src/Main.cpp)
+target_link_libraries(bRunner PRIVATE bRunnerCore)
+target_compile_definitions(bRunner PRIVATE BRUNNER_VERSION="${PROJECT_VERSION}")
 if(WIN32)
+    set_target_properties(bRunner PROPERTIES OUTPUT_NAME bRunner)
     # A windowed program, which opens no console of its own, entered through main. Its
     # diagnostics still reach standard error where that is redirected.
-    set_target_properties(Blackout PROPERTIES WIN32_EXECUTABLE ON)
-    target_link_options(Blackout PRIVATE /ENTRY:mainCRTStartup)
+    set_target_properties(bRunner PROPERTIES WIN32_EXECUTABLE ON)
+    target_link_options(bRunner PRIVATE /ENTRY:mainCRTStartup)
+else()
+    set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
-foreach(target BlackoutCore Blackout)
+foreach(target bRunnerCore bRunner)
     target_compile_features(${target} PRIVATE cxx_std_23)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
     if(MSVC)
@@ -152,11 +156,11 @@ foreach(target BlackoutCore Blackout)
     endif()
 endforeach()
 
-add_test(NAME blackout-smoke COMMAND Blackout --version)
+add_test(NAME brunner-smoke COMMAND bRunner --version)
 add_subdirectory(tests)
 
-find_program(BLACKOUT_BASH NAMES bash)
-if(BLACKOUT_BASH)
-    add_test(NAME format COMMAND "${BLACKOUT_BASH}" tools/format.sh --check WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+find_program(BRUNNER_BASH NAMES bash)
+if(BRUNNER_BASH)
+    add_test(NAME format COMMAND "${BRUNNER_BASH}" tools/format.sh --check WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     set_tests_properties(format PROPERTIES LABELS format)
 endif()

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace blackout::shader
+namespace brunner::shader
 {
     // The scalar kind of a value a shader computes.
     enum class ScalarKind : std::uint8_t

@@ -15,7 +15,7 @@
 // draw's specialized shaders while those are still being built, so that no draw waits for
 // them. They do what VertexShaderTranslator.cpp and FragmentShaderTranslator.cpp generate,
 // operation for operation, and change with them.
-namespace blackout::shader::nv2a
+namespace brunner::shader::nv2a
 {
     // The vertex program slots of the NV2A.
     constexpr std::uint32_t VertexProgramSlots = 136;

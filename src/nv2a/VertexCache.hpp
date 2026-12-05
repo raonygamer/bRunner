@@ -9,7 +9,7 @@
 #include <optional>
 #include <unordered_map>
 
-namespace blackout::nv2a
+namespace brunner::nv2a
 {
     // The renderer's copies of the vertex arrays draws read, kept in buffers while the title
     // memory under them is unchanged, so that draws bind them instead of streaming their

@@ -5,7 +5,7 @@
 
 // The vocabulary of the renderer abstraction. Nothing here names a graphics API: backends
 // translate it to their own.
-namespace blackout::render
+namespace brunner::render
 {
     enum class BackendKind : std::uint8_t
     {
