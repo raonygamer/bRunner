@@ -1,6 +1,6 @@
-#include "d3d/Direct3D.hpp"
+#include <brunner/d3d/Direct3D.hpp>
 
-#include "d3d/Symbols.hpp"
+#include <brunner/d3d/Symbols.hpp>
 
 #include <algorithm>
 

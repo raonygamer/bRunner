@@ -1,7 +1,7 @@
 #include "Check.hpp"
 
-#include "apu/ADPCM.hpp"
-#include "apu/Mixer.hpp"
+#include <brunner/apu/ADPCM.hpp>
+#include <brunner/apu/Mixer.hpp>
 
 #include <bjit/Recompiler.hpp>
 

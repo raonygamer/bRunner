@@ -1,0 +1,61 @@
+#pragma once
+
+#include <brunner/Export.hpp>
+
+#include <brunner/d3d/Device.hpp>
+#include <brunner/nv2a/GPUThread.hpp>
+
+#include <bjit/HostCall.hpp>
+#include <bjit/Recompiler.hpp>
+#include <bkrnl/Kernel.hpp>
+
+#include <mutex>
+#include <vector>
+
+namespace brunner::d3d
+{
+    // The replacement of the title's Direct3D library. Binds the library functions that
+    // reach the GPU's hardware, or that decide what is rendered where, to host functions
+    // over the NV2A layer; the rest of the library stays the title's own code, and the
+    // methods it writes reach the NV2A layer through the push buffer.
+    //
+    // The title's threads call it; it serializes them, as one device serves them all.
+    class BRUNNER_API Direct3D
+    {
+    public:
+        // Unpaced, the title's frames do not wait for the display; see Device.
+        Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
+        // Stops the title first, so that no title thread is inside a replacement.
+        ~Direct3D();
+        Direct3D(const Direct3D&) = delete;
+        Direct3D& operator=(const Direct3D&) = delete;
+
+        // Whether swaps wait for the presentation interval's vertical blanks; see Device.
+        // Before the title runs.
+        void setPaced(bool paced) noexcept
+        {
+            m_Device.setPaced(paced);
+        }
+
+        // See Device.
+        void hold(bool held) noexcept
+        {
+            m_Device.hold(held);
+        }
+
+        std::uint64_t swaps() const noexcept
+        {
+            return m_Device.swaps();
+        }
+
+    private:
+        template <typename Function>
+        void bind(bjit::Address address, bjit::CallingConvention convention, std::uint32_t argumentCount, Function function);
+
+        bjit::Recompiler& m_Recompiler;
+        Device m_Device;
+        // Recursive, for replacements that call title code which calls another.
+        std::recursive_mutex m_Mutex;
+        std::vector<bjit::Address> m_Bound;
+    };
+}

@@ -1,8 +1,8 @@
-#include "d3d/VerticalBlank.hpp"
+#include <brunner/d3d/VerticalBlank.hpp>
 
 #include "Log.hpp"
-#include "d3d/D3DLayout.hpp"
-#include "platform/ThreadName.hpp"
+#include <brunner/d3d/D3DLayout.hpp>
+#include <brunner/platform/ThreadName.hpp>
 
 #include <atomic>
 #include <cstddef>

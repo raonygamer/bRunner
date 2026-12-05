@@ -1,4 +1,4 @@
-#include "platform/ThreadName.hpp"
+#include <brunner/platform/ThreadName.hpp>
 
 #ifdef _WIN32
 #include <string>

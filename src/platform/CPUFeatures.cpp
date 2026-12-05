@@ -1,4 +1,4 @@
-#include "platform/CPUFeatures.hpp"
+#include <brunner/platform/CPUFeatures.hpp>
 
 #include <SDL3/SDL_cpuinfo.h>
 

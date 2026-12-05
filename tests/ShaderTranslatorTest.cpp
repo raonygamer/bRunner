@@ -1,11 +1,11 @@
 #include "Check.hpp"
 #include "SPIRVValidation.hpp"
 
-#include "shader/nv2a/DisplayShaders.hpp"
-#include "shader/nv2a/FragmentShaderTranslator.hpp"
-#include "shader/nv2a/GeneralShaders.hpp"
-#include "shader/nv2a/SurfaceShaders.hpp"
-#include "shader/nv2a/VertexShaderTranslator.hpp"
+#include <brunner/shader/nv2a/DisplayShaders.hpp>
+#include <brunner/shader/nv2a/FragmentShaderTranslator.hpp>
+#include <brunner/shader/nv2a/GeneralShaders.hpp>
+#include <brunner/shader/nv2a/SurfaceShaders.hpp>
+#include <brunner/shader/nv2a/VertexShaderTranslator.hpp>
 
 #include <format>
 

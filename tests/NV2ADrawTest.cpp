@@ -1,7 +1,7 @@
 #include "Check.hpp"
 
-#include "nv2a/PrimitiveAssembly.hpp"
-#include "nv2a/TextureFormat.hpp"
+#include <brunner/nv2a/PrimitiveAssembly.hpp>
+#include <brunner/nv2a/TextureFormat.hpp>
 
 #include <cstring>
 #include <vector>

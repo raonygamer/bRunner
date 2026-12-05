@@ -1,7 +1,7 @@
-#include "nv2a/MemoryWatch.hpp"
+#include <brunner/nv2a/MemoryWatch.hpp>
 
 #include "Log.hpp"
-#include "nv2a/ContentHash.hpp"
+#include <brunner/nv2a/ContentHash.hpp>
 
 #include <algorithm>
 

@@ -1,6 +1,6 @@
-#include "nv2a/IndexBounds.hpp"
+#include <brunner/nv2a/IndexBounds.hpp>
 
-#include "platform/CPUFeatures.hpp"
+#include <brunner/platform/CPUFeatures.hpp>
 
 #include <initializer_list>
 

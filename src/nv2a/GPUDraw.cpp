@@ -1,4 +1,4 @@
-#include "nv2a/GPU.hpp"
+#include <brunner/nv2a/GPU.hpp>
 
 #include "Log.hpp"
 

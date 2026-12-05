@@ -1,9 +1,9 @@
 #pragma once
 
-#include "platform/Window.hpp"
-#include "render/Backend.hpp"
 #include "render/vulkan/VulkanLoader.hpp"
 #include "render/vulkan/VulkanPipelines.hpp"
+#include <brunner/platform/Window.hpp>
+#include <brunner/render/Backend.hpp>
 
 #include <array>
 #include <cstddef>

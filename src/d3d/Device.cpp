@@ -1,8 +1,8 @@
-#include "d3d/Device.hpp"
+#include <brunner/d3d/Device.hpp>
 
 #include "Log.hpp"
-#include "d3d/Symbols.hpp"
-#include "nv2a/KelvinMethods.hpp"
+#include <brunner/d3d/Symbols.hpp>
+#include <brunner/nv2a/KelvinMethods.hpp>
 
 #include <algorithm>
 #include <array>

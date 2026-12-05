@@ -1,9 +1,9 @@
 #include "Check.hpp"
 
-#include "render/Renderer.hpp"
 #include "render/vulkan/VulkanRenderer.hpp"
-#include "shader/nv2a/DisplayShaders.hpp"
-#include "shader/nv2a/SurfaceShaders.hpp"
+#include <brunner/render/Renderer.hpp>
+#include <brunner/shader/nv2a/DisplayShaders.hpp>
+#include <brunner/shader/nv2a/SurfaceShaders.hpp>
 
 #include <cstdlib>
 #include <memory>

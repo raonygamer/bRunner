@@ -1,5 +1,5 @@
-#include "dsound/DirectSound.hpp"
-#include "dsound/Symbols.hpp"
+#include <brunner/dsound/DirectSound.hpp>
+#include <brunner/dsound/Symbols.hpp>
 
 #include <algorithm>
 #include <cstring>

@@ -1,9 +1,9 @@
 #include "Check.hpp"
 
-#include "nv2a/GPU.hpp"
-#include "render/PassObserver.hpp"
-#include "render/Renderer.hpp"
 #include "render/null/NullRenderer.hpp"
+#include <brunner/nv2a/GPU.hpp>
+#include <brunner/render/PassObserver.hpp>
+#include <brunner/render/Renderer.hpp>
 
 #include <memory>
 #include <string>

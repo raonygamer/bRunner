@@ -1,4 +1,4 @@
-#include "apu/ADPCM.hpp"
+#include <brunner/apu/ADPCM.hpp>
 
 #include <algorithm>
 

@@ -91,8 +91,9 @@ namespace brunner::runtime
             }
             RuntimePackage package;
             package.Directory = folder;
-            package.Library = folder / platform::SharedLibrary::fileName("mod");
             package.ID = manifest->value("id", "");
+            // Named after the package's id, as the library that mods link against.
+            package.Library = folder / platform::SharedLibrary::fileName(package.ID);
             package.UUID = manifest->value("uuid", "");
             package.VersionText = manifest->value("version", "");
             std::ranges::transform(package.UUID, package.UUID.begin(), [](unsigned char c)

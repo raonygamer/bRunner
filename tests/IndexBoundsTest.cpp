@@ -1,6 +1,6 @@
 #include "Check.hpp"
 
-#include "nv2a/IndexBounds.hpp"
+#include <brunner/nv2a/IndexBounds.hpp>
 
 #include <algorithm>
 #include <cstddef>

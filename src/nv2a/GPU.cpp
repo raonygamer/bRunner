@@ -1,8 +1,8 @@
-#include "nv2a/GPU.hpp"
+#include <brunner/nv2a/GPU.hpp>
 
 #include "Log.hpp"
-#include "shader/nv2a/DisplayShaders.hpp"
-#include "shader/nv2a/SurfaceShaders.hpp"
+#include <brunner/shader/nv2a/DisplayShaders.hpp>
+#include <brunner/shader/nv2a/SurfaceShaders.hpp>
 
 #include <algorithm>
 

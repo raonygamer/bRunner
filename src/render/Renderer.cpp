@@ -1,6 +1,6 @@
-#include "render/Renderer.hpp"
+#include <brunner/render/Renderer.hpp>
 
-#include "platform/ThreadName.hpp"
+#include <brunner/platform/ThreadName.hpp>
 
 #include <algorithm>
 #include <type_traits>

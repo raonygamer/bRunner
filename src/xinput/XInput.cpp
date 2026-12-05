@@ -1,7 +1,7 @@
-#include "xinput/XInput.hpp"
+#include <brunner/xinput/XInput.hpp>
 
 #include "Log.hpp"
-#include "xinput/Symbols.hpp"
+#include <brunner/xinput/Symbols.hpp>
 
 #include <cstring>
 

@@ -1,6 +1,6 @@
-#include "apu/Reverb.hpp"
+#include <brunner/apu/Reverb.hpp>
 
-#include "apu/Voice.hpp"
+#include <brunner/apu/Voice.hpp>
 
 #include <algorithm>
 #include <cmath>

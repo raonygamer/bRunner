@@ -1,8 +1,8 @@
 #include "InputControl.hpp"
 
-#include "platform/Gamepads.hpp"
-#include "platform/Window.hpp"
-#include "xinput/XInput.hpp"
+#include <brunner/platform/Gamepads.hpp>
+#include <brunner/platform/Window.hpp>
+#include <brunner/xinput/XInput.hpp>
 
 #include <new>
 #include <string>

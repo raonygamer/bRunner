@@ -1,4 +1,4 @@
-#include "platform/Gamepads.hpp"
+#include <brunner/platform/Gamepads.hpp>
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"

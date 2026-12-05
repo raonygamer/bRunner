@@ -1,4 +1,4 @@
-#include "shader/spirv/ShaderWriter.hpp"
+#include <brunner/shader/spirv/ShaderWriter.hpp>
 
 #include <algorithm>
 #include <cassert>

@@ -1,7 +1,7 @@
 #include "render/vulkan/VulkanRenderer.hpp"
 
 #include "Log.hpp"
-#include "platform/Paths.hpp"
+#include <brunner/platform/Paths.hpp>
 
 #include <algorithm>
 #include <cstring>

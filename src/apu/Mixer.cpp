@@ -1,6 +1,6 @@
-#include "apu/Mixer.hpp"
+#include <brunner/apu/Mixer.hpp>
 
-#include "apu/ADPCM.hpp"
+#include <brunner/apu/ADPCM.hpp>
 
 #include <algorithm>
 #include <cmath>

@@ -1,7 +1,7 @@
-#include "shader/nv2a/DisplayShaders.hpp"
+#include <brunner/shader/nv2a/DisplayShaders.hpp>
 
-#include "shader/nv2a/ShaderInterface.hpp"
-#include "shader/spirv/ShaderWriter.hpp"
+#include <brunner/shader/nv2a/ShaderInterface.hpp>
+#include <brunner/shader/spirv/ShaderWriter.hpp>
 
 #include <array>
 

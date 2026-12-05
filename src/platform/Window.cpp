@@ -1,4 +1,4 @@
-#include "platform/Window.hpp"
+#include <brunner/platform/Window.hpp>
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"

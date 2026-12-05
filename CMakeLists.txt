@@ -35,12 +35,6 @@ set(JSON_BuildTests OFF CACHE INTERNAL "")
 set(JSON_Install OFF CACHE INTERNAL "")
 add_subdirectory(vendor/json EXCLUDE_FROM_ALL SYSTEM)
 
-# What the runtime and mods build against: bRunner's public headers, with the RunnerContext
-# bRunner hands them, and the bJIT that bRunner loads, which they share.
-add_library(bRunnerSDK INTERFACE)
-add_library(bRunner::SDK ALIAS bRunnerSDK)
-target_include_directories(bRunnerSDK INTERFACE "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(bRunnerSDK INTERFACE bJIT::Shared)
 
 foreach(submodule Vulkan-Headers SPIRV-Headers SDL)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/include")
@@ -59,11 +53,15 @@ foreach(subsystem GPU RENDER CAMERA SENSOR POWER DIALOG TRAY HAPTIC)
     set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
 endforeach()
 add_subdirectory(vendor/SDL EXCLUDE_FROM_ALL SYSTEM)
+# Linked into bRunner's shared library.
+set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 enable_testing()
 
-# Everything but the entry point, so that the tests link the same code.
-add_library(bRunnerCore STATIC
+# bRunner's code, compiled once: its library is built from it, and the tests link it as their
+# own, private parts and all.
+add_library(bRunnerObjects OBJECT
+    src/Run.cpp
     src/CommandLine.cpp
     src/Diagnostics.cpp
     src/InputControl.cpp
@@ -125,13 +123,34 @@ add_library(bRunnerCore STATIC
     src/shader/spirv/ShaderWriter.cpp
     src/xinput/XInput.cpp
 )
-target_include_directories(bRunnerCore PUBLIC src)
+target_include_directories(bRunnerObjects PUBLIC src "${PROJECT_SOURCE_DIR}/include")
 # The Khronos headers only; the Vulkan loader is opened at run time.
-target_include_directories(bRunnerCore SYSTEM PUBLIC
+target_include_directories(bRunnerObjects SYSTEM PUBLIC
     vendor/Vulkan-Headers/include
     vendor/SPIRV-Headers/include
 )
-target_link_libraries(bRunnerCore PUBLIC bRunner::SDK bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_link_libraries(bRunnerObjects PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_compile_definitions(bRunnerObjects PUBLIC BRUNNER_BUILDING PRIVATE BRUNNER_VERSION="${PROJECT_VERSION}")
+# Only what BRUNNER_API marks is exported.
+set_target_properties(bRunnerObjects PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+
+# bRunner's library: libbrunner.so or brunner.dll, beside the executable. The runtime and mods
+# link it, and reach bRunner's parts through its public headers in include/brunner.
+add_library(bRunnerCore SHARED $<TARGET_OBJECTS:bRunnerObjects>)
+add_library(bRunner::Core ALIAS bRunnerCore)
+target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_include_directories(bRunnerCore SYSTEM PUBLIC vendor/Vulkan-Headers/include)
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared PRIVATE bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+set_target_properties(bRunnerCore PROPERTIES OUTPUT_NAME brunner)
+if(NOT WIN32)
+    # The static libraries' symbols, SDL's among them, stay its own.
+    target_link_options(bRunnerCore PRIVATE "LINKER:--exclude-libs,ALL" "LINKER:--no-undefined")
+endif()
+
+# What the runtime and mods build against.
+add_library(bRunnerSDK INTERFACE)
+add_library(bRunner::SDK ALIAS bRunnerSDK)
+target_link_libraries(bRunnerSDK INTERFACE bRunnerCore)
 
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.
@@ -140,7 +159,7 @@ endif()
 
 add_executable(bRunner src/Main.cpp)
 target_link_libraries(bRunner PRIVATE bRunnerCore)
-target_compile_definitions(bRunner PRIVATE BRUNNER_VERSION="${PROJECT_VERSION}")
+target_include_directories(bRunner PRIVATE src)
 if(WIN32)
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME bRunner)
     # A windowed program, which opens no console of its own, entered through main. Its
@@ -151,7 +170,7 @@ else()
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
-foreach(target bRunnerCore bRunner)
+foreach(target bRunnerObjects bRunnerCore bRunner)
     target_compile_features(${target} PRIVATE cxx_std_23)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
     if(MSVC)
@@ -161,12 +180,16 @@ foreach(target bRunnerCore bRunner)
     endif()
 endforeach()
 
-# The runtime, built into the mods folder's bundled folder beside the executable.
-if(NOT EXISTS "${PROJECT_SOURCE_DIR}/packages/blackout-runtime/CMakeLists.txt")
-    message(FATAL_ERROR "Missing packages/blackout-runtime. Run: git submodule update --init --recursive")
+# The runtime, built into the mods folder's bundled folder beside the executable; not where
+# the runtime's own build adds bRunner for its library.
+option(BRUNNER_BUILD_RUNTIME "Build the runtime from packages/blackout-runtime" ON)
+if(BRUNNER_BUILD_RUNTIME)
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/packages/blackout-runtime/CMakeLists.txt")
+        message(FATAL_ERROR "Missing packages/blackout-runtime. Run: git submodule update --init --recursive")
+    endif()
+    add_subdirectory(packages/blackout-runtime)
+    add_dependencies(bRunner BlackoutRuntime)
 endif()
-add_subdirectory(packages/blackout-runtime)
-add_dependencies(bRunner BlackoutRuntime)
 
 # Release builds are what ships beside the game, so only debug builds have the tests.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")

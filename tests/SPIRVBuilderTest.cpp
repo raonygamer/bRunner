@@ -1,7 +1,7 @@
 #include "Check.hpp"
 #include "SPIRVValidation.hpp"
 
-#include "shader/spirv/SPIRVBuilder.hpp"
+#include <brunner/shader/spirv/SPIRVBuilder.hpp>
 
 #include <array>
 #include <cstdint>

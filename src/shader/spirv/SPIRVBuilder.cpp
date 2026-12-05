@@ -1,4 +1,4 @@
-#include "shader/spirv/SPIRVBuilder.hpp"
+#include <brunner/shader/spirv/SPIRVBuilder.hpp>
 
 #include <algorithm>
 #include <bit>

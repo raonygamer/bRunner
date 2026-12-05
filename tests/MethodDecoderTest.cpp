@@ -1,7 +1,7 @@
 #include "Check.hpp"
 
-#include "nv2a/Kelvin.hpp"
-#include "nv2a/MethodDecoder.hpp"
+#include <brunner/nv2a/Kelvin.hpp>
+#include <brunner/nv2a/MethodDecoder.hpp>
 
 #include <array>
 #include <bit>

@@ -1,7 +1,7 @@
 #include "render/vulkan/VulkanPipelines.hpp"
 
 #include "Log.hpp"
-#include "platform/ThreadName.hpp"
+#include <brunner/platform/ThreadName.hpp>
 
 #include <algorithm>
 #include <array>

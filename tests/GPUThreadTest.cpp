@@ -1,10 +1,10 @@
 #include "Check.hpp"
 
-#include "nv2a/GPU.hpp"
-#include "nv2a/GPUThread.hpp"
-#include "render/PassObserver.hpp"
-#include "render/Renderer.hpp"
 #include "render/null/NullRenderer.hpp"
+#include <brunner/nv2a/GPU.hpp>
+#include <brunner/nv2a/GPUThread.hpp>
+#include <brunner/render/PassObserver.hpp>
+#include <brunner/render/Renderer.hpp>
 
 #include <cstdint>
 #include <memory>

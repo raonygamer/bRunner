@@ -1,4 +1,4 @@
-#include "game/Revision.hpp"
+#include <brunner/game/Revision.hpp>
 
 #include "Runner.hpp"
 

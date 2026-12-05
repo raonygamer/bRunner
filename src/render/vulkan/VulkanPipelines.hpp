@@ -1,7 +1,7 @@
 #pragma once
 
-#include "render/DrawTypes.hpp"
 #include "render/vulkan/VulkanLoader.hpp"
+#include <brunner/render/DrawTypes.hpp>
 
 #include <atomic>
 #include <condition_variable>

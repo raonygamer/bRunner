@@ -13,7 +13,7 @@ add_executable(bRunnerTests
     GPUThreadTest.cpp
     ShaderTranslatorTest.cpp
 )
-target_link_libraries(bRunnerTests PRIVATE bRunnerCore)
+target_link_libraries(bRunnerTests PRIVATE bRunnerObjects)
 target_compile_features(bRunnerTests PRIVATE cxx_std_23)
 set_target_properties(bRunnerTests PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON OUTPUT_NAME brunner-tests)
 if(MSVC)

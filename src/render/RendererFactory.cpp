@@ -1,4 +1,4 @@
-#include "render/RendererFactory.hpp"
+#include <brunner/render/RendererFactory.hpp>
 
 #include "Log.hpp"
 #include "render/null/NullRenderer.hpp"

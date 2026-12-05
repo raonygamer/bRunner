@@ -1,8 +1,8 @@
 #include "Check.hpp"
 
-#include "platform/Window.hpp"
-#include "render/Renderer.hpp"
 #include "render/vulkan/VulkanRenderer.hpp"
+#include <brunner/platform/Window.hpp>
+#include <brunner/render/Renderer.hpp>
 
 #include <cstdlib>
 #include <memory>

@@ -1,8 +1,8 @@
-#include "platform/AudioOutput.hpp"
+#include <brunner/platform/AudioOutput.hpp>
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
-#include "platform/ThreadName.hpp"
+#include <brunner/platform/ThreadName.hpp>
 
 #include <SDL3/SDL.h>
 

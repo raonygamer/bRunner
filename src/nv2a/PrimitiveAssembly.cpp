@@ -1,4 +1,4 @@
-#include "nv2a/PrimitiveAssembly.hpp"
+#include <brunner/nv2a/PrimitiveAssembly.hpp>
 
 namespace brunner::nv2a
 {

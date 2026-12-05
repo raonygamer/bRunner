@@ -1,6 +1,6 @@
 #include "Check.hpp"
 
-#include "nv2a/ContentHash.hpp"
+#include <brunner/nv2a/ContentHash.hpp>
 
 #include <cstddef>
 #include <cstdint>

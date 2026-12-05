@@ -1,4 +1,4 @@
-#include "platform/Paths.hpp"
+#include <brunner/platform/Paths.hpp>
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>

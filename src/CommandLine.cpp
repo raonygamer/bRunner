@@ -1,6 +1,6 @@
 #include "CommandLine.hpp"
 
-#include "platform/Paths.hpp"
+#include <brunner/platform/Paths.hpp>
 
 #include <algorithm>
 #include <array>

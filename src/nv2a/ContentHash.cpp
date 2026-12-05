@@ -1,6 +1,6 @@
-#include "nv2a/ContentHash.hpp"
+#include <brunner/nv2a/ContentHash.hpp>
 
-#include "platform/CPUFeatures.hpp"
+#include <brunner/platform/CPUFeatures.hpp>
 
 #include <cstring>
 #include <initializer_list>

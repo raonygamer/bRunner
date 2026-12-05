@@ -1,4 +1,4 @@
-#include "nv2a/MethodDecoder.hpp"
+#include <brunner/nv2a/MethodDecoder.hpp>
 
 namespace brunner::nv2a
 {

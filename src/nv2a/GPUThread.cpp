@@ -1,8 +1,8 @@
-#include "nv2a/GPUThread.hpp"
+#include <brunner/nv2a/GPUThread.hpp>
 
 #include "Log.hpp"
-#include "platform/ThreadName.hpp"
 #include <array>
+#include <brunner/platform/ThreadName.hpp>
 #include <cstring>
 #include <type_traits>
 #include <utility>

@@ -12,9 +12,9 @@
 //   Licensed under the GNU General Public License, version 2 or (at your option) 3.
 // bRunner is distributed under the GNU General Public License, version 3.
 
-#include "shader/nv2a/GeneralShaders.hpp"
+#include <brunner/shader/nv2a/GeneralShaders.hpp>
 
-#include "shader/spirv/ShaderWriter.hpp"
+#include <brunner/shader/spirv/ShaderWriter.hpp>
 
 #include <algorithm>
 #include <limits>
