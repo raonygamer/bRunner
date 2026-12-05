@@ -311,6 +311,7 @@ namespace brunner::nv2a
         m_Source = VertexSource::None;
         m_Ranges.clear();
         m_Elements.clear();
+        m_ElementBounds = {};
         m_InlineWords.clear();
         m_ImmediateVertices.clear();
     }
@@ -342,7 +343,7 @@ namespace brunner::nv2a
         }
         beginPrimitive(primitive);
         m_Source = VertexSource::Arrays;
-        m_Elements.assign(elements.begin(), elements.end());
+        m_ElementBounds = widenIndices(elements, m_Elements);
         endPrimitive();
     }
 
@@ -636,9 +637,12 @@ namespace brunner::nv2a
         m_Sequence.clear();
         if (m_Source == VertexSource::Arrays)
         {
+            // The vertices the indices span, from the bounds gathered with them.
+            IndexBounds bounds;
             if (!m_Elements.empty())
             {
                 indexed = true;
+                bounds = m_ElementBounds;
                 // The elements are gathered again for the next primitive.
                 m_Sequence.swap(m_Elements);
             }
@@ -656,17 +660,17 @@ namespace brunner::nv2a
                     {
                         m_Sequence.push_back(range.First + i);
                     }
+                    bounds.add({ range.First, range.First + range.Count - 1 });
                 }
             }
             if (indexed)
             {
-                if (m_Sequence.empty())
+                if (m_Sequence.empty() || bounds.empty())
                 {
                     return;
                 }
-                const auto [lowest, highest] = std::ranges::minmax_element(m_Sequence);
-                first = *lowest;
-                last = *highest;
+                first = bounds.Lowest;
+                last = bounds.Highest;
             }
 
             // Attributes interleaved in one buffer share a binding, so that their vertices

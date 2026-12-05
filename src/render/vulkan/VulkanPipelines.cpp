@@ -1,10 +1,12 @@
 #include "render/vulkan/VulkanPipelines.hpp"
 
 #include "Log.hpp"
+#include "platform/ThreadName.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -170,8 +172,9 @@ namespace brunner::render
         const std::uint32_t workers = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 4u);
         for (std::uint32_t i = 0; i < workers; i++)
         {
-            m_Workers.emplace_back([this](std::stop_token stop)
+            m_Workers.emplace_back([this, i](std::stop_token stop)
             {
+                platform::nameThisThread(std::format("Shader Thread {}", i + 1));
                 work(stop);
             });
         }

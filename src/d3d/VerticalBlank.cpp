@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include "d3d/D3DLayout.hpp"
+#include "platform/ThreadName.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -28,6 +29,7 @@ namespace brunner::d3d
     {
         m_Clock = std::jthread([this, period](std::stop_token stop)
         {
+            platform::nameThisThread("VBlank Thread");
             runClock(stop, period);
         });
     }

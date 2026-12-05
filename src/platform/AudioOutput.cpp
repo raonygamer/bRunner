@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
+#include "platform/ThreadName.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -43,6 +44,7 @@ namespace brunner::platform
         output->m_Frames.resize(std::size_t(s_BlockFrames) * output->m_Channels);
         output->m_SilentThread = std::jthread([output = output.get()](std::stop_token stop)
         {
+            nameThisThread("Audio Thread");
             output->runSilently(stop);
         });
         return output;

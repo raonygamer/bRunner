@@ -86,6 +86,7 @@ add_library(bRunnerCore STATIC
     src/nv2a/GPU.cpp
     src/nv2a/GPUDraw.cpp
     src/nv2a/GPUThread.cpp
+    src/nv2a/IndexBounds.cpp
     src/nv2a/Kelvin.cpp
     src/nv2a/MemoryWatch.cpp
     src/nv2a/MethodDecoder.cpp
@@ -100,6 +101,7 @@ add_library(bRunnerCore STATIC
     src/platform/Paths.cpp
     src/platform/SharedLibrary.cpp
     src/platform/Terminal.cpp
+    src/platform/ThreadName.cpp
     src/platform/Window.cpp
     src/render/Renderer.cpp
     src/runtime/ModVersion.cpp

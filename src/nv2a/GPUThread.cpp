@@ -1,6 +1,7 @@
 #include "nv2a/GPUThread.hpp"
 
 #include "Log.hpp"
+#include "platform/ThreadName.hpp"
 #include <array>
 #include <cstring>
 #include <type_traits>
@@ -39,6 +40,7 @@ namespace brunner::nv2a
         {
             m_Thread = std::thread([this]
             {
+                platform::nameThisThread("NV2A Thread");
                 run();
             });
         }

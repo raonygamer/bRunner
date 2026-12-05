@@ -1,5 +1,7 @@
 #include "render/Renderer.hpp"
 
+#include "platform/ThreadName.hpp"
+
 #include <algorithm>
 #include <type_traits>
 #include <utility>
@@ -64,6 +66,7 @@ namespace brunner::render
         {
             m_Thread = std::thread([this]
             {
+                platform::nameThisThread("Render Thread");
                 run();
             });
         }

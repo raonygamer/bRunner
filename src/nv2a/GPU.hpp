@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nv2a/IndexBounds.hpp"
 #include "nv2a/Kelvin.hpp"
 #include "nv2a/MemoryWatch.hpp"
 #include "nv2a/MethodDecoder.hpp"
@@ -195,6 +196,7 @@ namespace brunner::nv2a
         VertexSource m_Source = VertexSource::None;
         std::vector<ArrayRange> m_Ranges;
         std::vector<std::uint32_t> m_Elements;
+        IndexBounds m_ElementBounds;
         std::vector<std::uint32_t> m_InlineWords;
         // Inline vertices drawInline gives, read in place of the words.
         std::span<const std::byte> m_InlineVertices;

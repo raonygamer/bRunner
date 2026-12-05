@@ -13,6 +13,7 @@
 #include "platform/AudioOutput.hpp"
 #include "platform/Gamepads.hpp"
 #include "platform/Paths.hpp"
+#include "platform/ThreadName.hpp"
 #include "platform/Window.hpp"
 #include "render/RendererFactory.hpp"
 #include "runtime/Runtime.hpp"
@@ -248,6 +249,7 @@ int main(int argc, char** argv)
         {
             std::thread waiter([&]
             {
+                brunner::platform::nameThisThread("Stop Waiter");
                 stop = recompiler.waitForStop();
                 window->stop();
             });

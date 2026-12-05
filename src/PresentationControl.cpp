@@ -3,6 +3,7 @@
 #include "Log.hpp"
 #include "d3d/Direct3D.hpp"
 #include "platform/AudioOutput.hpp"
+#include "platform/ThreadName.hpp"
 #include "platform/Window.hpp"
 #include "render/Renderer.hpp"
 #include "shader/nv2a/DisplayShaders.hpp"
@@ -34,6 +35,7 @@ namespace brunner
         m_Direct3D(direct3D),
         m_Watcher([this](std::stop_token stop)
     {
+        platform::nameThisThread("Presentation");
         watch(stop);
     })
     {

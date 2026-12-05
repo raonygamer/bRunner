@@ -8,6 +8,8 @@ namespace brunner::platform
     {
         bool AVX2 = false;
         bool AVX512F = false;
+        // AVX-512's byte and word instructions, which need AVX512F.
+        bool AVX512BW = false;
     };
 
     const CPUFeatures& cpuFeatures() noexcept;

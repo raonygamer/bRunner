@@ -134,6 +134,8 @@ namespace brunner::nv2a
                 m_Source = VertexSource::Arrays;
                 m_Elements.push_back(value & 0xFFFF);
                 m_Elements.push_back(value >> 16);
+                m_ElementBounds.add(value & 0xFFFF);
+                m_ElementBounds.add(value >> 16);
             }
             break;
         case kelvin::ArrayElement32:
@@ -141,6 +143,7 @@ namespace brunner::nv2a
             {
                 m_Source = VertexSource::Arrays;
                 m_Elements.push_back(value);
+                m_ElementBounds.add(value);
             }
             break;
         case kelvin::InlineArray:
