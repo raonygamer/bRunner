@@ -6,8 +6,12 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
+
+#include <brunner/Input.hpp>
 
 struct SDL_Gamepad;
+union SDL_Event;
 
 namespace brunner::platform
 {
@@ -78,21 +82,57 @@ namespace brunner::platform
         // otherwise.
         void setRumble(std::uint32_t port, std::uint16_t low, std::uint16_t high);
 
+        // The controller on port, or none, with device 0.
+        ControllerInfo info(std::uint32_t port);
+
+        // While on, the controllers' gyroscopes and accelerometers report, as events.
+        void setMotionSensors(bool on);
+
+        // Takes the oldest events gathered, at most events.size(), and returns how many.
+        std::size_t takeEvents(std::span<ControllerEvent> events);
+
+        // The number the device's driver publishes under key, or 0.
+        std::int64_t property(std::uint32_t device, const char* key);
+
+        // Sends the device's driver an effect report, as its kind of controller takes them.
+        bool sendEffect(std::uint32_t device, std::span<const std::uint8_t> report);
+
     private:
         struct Port
         {
             SDL_Gamepad* Gamepad = nullptr;
             std::uint32_t ID = 0;
+            ControllerInfo Info;
+            // The sensors enabled on it here.
+            bool Gyroscope = false;
+            bool Accelerometer = false;
             std::uint16_t RumbleLow = 0;
             std::uint16_t RumbleHigh = 0;
             std::chrono::steady_clock::time_point RumbleIssued;
         };
 
+        // The most events kept untaken; older ones give way.
+        static constexpr std::size_t EventCapacity = 1024;
+
         Gamepads() = default;
         void close(Port& port);
         void renewRumble(Port& port);
+        // Enables or disables the port's sensors as m_MotionSensors says. Needs the lock.
+        void applySensors(Port& port);
+        Port* find(std::uint32_t device);
+        // Gathers what the event says, on the thread SDL raises it on, which may hold SDL's
+        // controller lock: takes no lock but the queue's.
+        static bool watch(void* gamepads, SDL_Event* event);
+        void push(const ControllerEvent& event);
 
         std::mutex m_Mutex;
         std::array<Port, PortCount> m_Ports;
+        bool m_MotionSensors = false;
+        bool m_Watching = false;
+
+        std::mutex m_EventMutex;
+        std::array<ControllerEvent, EventCapacity> m_Events;
+        std::size_t m_EventFirst = 0;
+        std::size_t m_EventCount = 0;
     };
 }

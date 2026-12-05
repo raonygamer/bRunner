@@ -1,5 +1,6 @@
 #include "CommandLine.hpp"
 #include "Diagnostics.hpp"
+#include "InputControl.hpp"
 #include "Log.hpp"
 #include "PresentationControl.hpp"
 #include "Runner.hpp"
@@ -203,7 +204,12 @@ int main(int argc, char** argv)
         kernelOptions.LogCategories = diagnostics.kernelCategories();
         // A widescreen TV shows the console's picture, whatever its pixels, at 16:9, as the
         // titles that heed its setting draw for.
-        renderer->setDisplayAspect(kernelOptions.Widescreen ? 16.f / 9.f : 4.f / 3.f);
+        const float displayAspect = kernelOptions.Widescreen ? 16.f / 9.f : 4.f / 3.f;
+        renderer->setDisplayAspect(displayAspect);
+        if (window)
+        {
+            window->setPictureAspect(displayAspect);
+        }
         auto kernel = bkrnl::Kernel::attach(recompiler, std::move(kernelOptions));
         if (!kernel)
         {
@@ -224,6 +230,8 @@ int main(int argc, char** argv)
         runner.DirectSound = &directSound;
         brunner::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
         runner.XInput = &xinput;
+        brunner::InputControl input(window.get(), gamepads.get(), xinput);
+        runner.Input = &input;
         brunner::PresentationControl presentation(recompiler, window.get(), *renderer, *audio, direct3D);
         runner.Presentation = &presentation;
         // Last, with the runner whole, and declared after its parts, so that it stops

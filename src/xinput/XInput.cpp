@@ -26,36 +26,42 @@ namespace brunner::xinput
             return static_cast<std::uint8_t>(trigger * 255u / 32767u);
         }
 
-        layout::Gamepad toGamepad(const platform::GamepadState& state)
+        ControllerPad toPad(const platform::GamepadState& state)
         {
             constexpr std::pair<GamepadButton, std::uint16_t> digital[] = {
-                { GamepadButton::DpadUp, layout::Gamepad::DpadUp },
-                { GamepadButton::DpadDown, layout::Gamepad::DpadDown },
-                { GamepadButton::DpadLeft, layout::Gamepad::DpadLeft },
-                { GamepadButton::DpadRight, layout::Gamepad::DpadRight },
-                { GamepadButton::Start, layout::Gamepad::Start },
-                { GamepadButton::Back, layout::Gamepad::Back },
-                { GamepadButton::LeftStick, layout::Gamepad::LeftThumb },
-                { GamepadButton::RightStick, layout::Gamepad::RightThumb },
+                { GamepadButton::DpadUp, ControllerPad::DpadUp },
+                { GamepadButton::DpadDown, ControllerPad::DpadDown },
+                { GamepadButton::DpadLeft, ControllerPad::DpadLeft },
+                { GamepadButton::DpadRight, ControllerPad::DpadRight },
+                { GamepadButton::Start, ControllerPad::Start },
+                { GamepadButton::Back, ControllerPad::Back },
+                { GamepadButton::LeftStick, ControllerPad::LeftThumb },
+                { GamepadButton::RightStick, ControllerPad::RightThumb },
             };
-            layout::Gamepad pad{};
+            ControllerPad pad;
             for (const auto& [button, bit] : digital)
             {
                 pad.Buttons |= state.held(button) ? bit : 0;
             }
-            pad.AnalogButtons[layout::A] = analog(state, GamepadButton::South);
-            pad.AnalogButtons[layout::B] = analog(state, GamepadButton::East);
-            pad.AnalogButtons[layout::X] = analog(state, GamepadButton::West);
-            pad.AnalogButtons[layout::Y] = analog(state, GamepadButton::North);
-            pad.AnalogButtons[layout::Black] = analog(state, GamepadButton::RightShoulder);
-            pad.AnalogButtons[layout::White] = analog(state, GamepadButton::LeftShoulder);
-            pad.AnalogButtons[layout::LeftTrigger] = analog(state.LeftTrigger);
-            pad.AnalogButtons[layout::RightTrigger] = analog(state.RightTrigger);
-            pad.ThumbLX = state.LeftX;
-            pad.ThumbLY = state.LeftY;
-            pad.ThumbRX = state.RightX;
-            pad.ThumbRY = state.RightY;
+            pad.Analog[ControllerPad::A] = analog(state, GamepadButton::South);
+            pad.Analog[ControllerPad::B] = analog(state, GamepadButton::East);
+            pad.Analog[ControllerPad::X] = analog(state, GamepadButton::West);
+            pad.Analog[ControllerPad::Y] = analog(state, GamepadButton::North);
+            pad.Analog[ControllerPad::Black] = analog(state, GamepadButton::RightShoulder);
+            pad.Analog[ControllerPad::White] = analog(state, GamepadButton::LeftShoulder);
+            pad.Analog[ControllerPad::LeftTrigger] = analog(state.LeftTrigger);
+            pad.Analog[ControllerPad::RightTrigger] = analog(state.RightTrigger);
+            pad.LeftX = state.LeftX;
+            pad.LeftY = state.LeftY;
+            pad.RightX = state.RightX;
+            pad.RightY = state.RightY;
             return pad;
+        }
+
+        // XINPUT_GAMEPAD has the same buttons, in the same order.
+        layout::Gamepad toTitle(const ControllerPad& pad)
+        {
+            return { .Buttons = pad.Buttons, .AnalogButtons = pad.Analog, .ThumbLX = pad.LeftX, .ThumbLY = pad.LeftY, .ThumbRX = pad.RightX, .ThumbRY = pad.RightY };
         }
     }
 
@@ -160,9 +166,25 @@ namespace brunner::xinput
         }
     }
 
+    void XInput::setFilter(ControllerFilter* filter) noexcept
+    {
+        std::scoped_lock lock(m_Mutex);
+        m_Filter = filter;
+    }
+
+    bool XInput::connected(std::uint32_t port, bool controller) const noexcept
+    {
+        return m_Filter ? m_Filter->connected(port, controller) : controller;
+    }
+
     std::uint32_t XInput::refreshGamepads()
     {
-        const std::uint32_t current = m_Gamepads ? m_Gamepads->refresh() : 0;
+        const std::uint32_t controllers = m_Gamepads ? m_Gamepads->refresh() : 0;
+        std::uint32_t current = 0;
+        for (std::uint32_t port = 0; port < platform::Gamepads::PortCount; port++)
+        {
+            current |= connected(port, (controllers & 1u << port) != 0) ? 1u << port : 0u;
+        }
         bjit::store(layout::DeviceType::Gamepad + offsetof(layout::DeviceType, CurrentConnected), current);
         return current;
     }
@@ -171,17 +193,22 @@ namespace brunner::xinput
     {
         std::scoped_lock lock(m_Mutex);
         const auto it = m_Devices.find(handle);
-        if (it == m_Devices.end() || !m_Gamepads)
+        if (it == m_Devices.end())
         {
             return layout::DeviceNotConnected;
         }
         Device& device = it->second;
-        const auto current = m_Gamepads->state(device.Port);
-        if (!current)
+        const auto current = m_Gamepads ? m_Gamepads->state(device.Port) : std::nullopt;
+        if (!connected(device.Port, current.has_value()))
         {
             return layout::DeviceNotConnected;
         }
-        const layout::Gamepad pad = toGamepad(*current);
+        ControllerPad read = current ? toPad(*current) : ControllerPad{};
+        if (m_Filter)
+        {
+            m_Filter->filter(device.Port, read);
+        }
+        const layout::Gamepad pad = toTitle(read);
         if (std::memcmp(&pad, &device.Last, sizeof(pad)) != 0)
         {
             device.Last = pad;
@@ -198,16 +225,23 @@ namespace brunner::xinput
         {
             std::scoped_lock lock(m_Mutex);
             const auto it = m_Devices.find(handle);
-            const bool connected = it != m_Devices.end() && m_Gamepads && (m_Gamepads->refresh() & 1u << it->second.Port) != 0;
-            if (!connected)
+            if (it == m_Devices.end() || (refreshGamepads() & 1u << it->second.Port) == 0)
             {
                 bjit::store(feedback + layout::Feedback::Status, layout::DeviceNotConnected);
                 return layout::DeviceNotConnected;
             }
             // The left motor is the heavy, low frequency one.
-            const auto left = bjit::load<std::uint16_t>(feedback + layout::Feedback::LeftMotorSpeed);
-            const auto right = bjit::load<std::uint16_t>(feedback + layout::Feedback::RightMotorSpeed);
-            m_Gamepads->setRumble(it->second.Port, left, right);
+            auto left = bjit::load<std::uint16_t>(feedback + layout::Feedback::LeftMotorSpeed);
+            auto right = bjit::load<std::uint16_t>(feedback + layout::Feedback::RightMotorSpeed);
+            if (m_Filter)
+            {
+                m_Filter->rumble(it->second.Port, left, right);
+            }
+            // A port the filter stands a controller on may have none of the host's to rumble.
+            if (m_Gamepads)
+            {
+                m_Gamepads->setRumble(it->second.Port, left, right);
+            }
             bjit::store(feedback + layout::Feedback::Status, layout::Success);
             event = bjit::load<Address>(feedback + layout::Feedback::Event);
         }

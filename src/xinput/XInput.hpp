@@ -3,6 +3,8 @@
 #include "platform/Gamepads.hpp"
 #include "xinput/XInputLayout.hpp"
 
+#include <brunner/Input.hpp>
+
 #include <bjit/HostCall.hpp>
 #include <bjit/Recompiler.hpp>
 #include <bkrnl/Kernel.hpp>
@@ -20,7 +22,8 @@ namespace brunner::xinput
     //
     // Gamepads are the one device type: the host's controllers on the console's four
     // ports, read as the console's controller with its analog face buttons, the left
-    // shoulder as White and the right as Black. Feedback completes as it is set.
+    // shoulder as White and the right as Black, through the filter a module may set.
+    // Feedback completes as it is set.
     class XInput
     {
     public:
@@ -31,6 +34,9 @@ namespace brunner::xinput
         XInput(const XInput&) = delete;
         XInput& operator=(const XInput&) = delete;
 
+        // As Input::setControllerFilter.
+        void setFilter(ControllerFilter* filter) noexcept;
+
     private:
         struct Device
         {
@@ -40,8 +46,11 @@ namespace brunner::xinput
         };
 
         void bind(bjit::Address address, std::uint32_t argumentCount, bjit::HostFunction function);
-        // The ports with a gamepad now, kept in the library's table as the library keeps it.
-        // Needs the lock.
+        // Whether the title sees a controller on port, where controller says whether the
+        // host has one there. Needs the lock.
+        bool connected(std::uint32_t port, bool controller) const noexcept;
+        // The ports the title sees a controller on now, kept in the library's table as the
+        // library keeps it. Needs the lock.
         std::uint32_t refreshGamepads();
         std::uint32_t getState(bjit::Address handle, bjit::Address state);
         std::uint32_t setState(bjit::Address handle, bjit::Address feedback);
@@ -53,6 +62,7 @@ namespace brunner::xinput
 
         std::mutex m_Mutex;
         bool m_Initialized = false;
+        ControllerFilter* m_Filter = nullptr;
         // Handles are pool blocks, so that each is a distinct title address; keyed by it.
         std::unordered_map<bjit::Address, Device> m_Devices;
     };
