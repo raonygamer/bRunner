@@ -1,5 +1,6 @@
 add_executable(bRunnerTests
     Main.cpp
+    ContentHashTest.cpp
     MethodDecoderTest.cpp
     MixerTest.cpp
     PresentationTest.cpp

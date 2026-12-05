@@ -1,10 +1,10 @@
 #include "nv2a/TextureCache.hpp"
 
 #include "Log.hpp"
+#include "nv2a/ContentHash.hpp"
 
 #include <algorithm>
 #include <bit>
-#include <cstring>
 #include <optional>
 
 namespace brunner::nv2a
@@ -103,21 +103,8 @@ namespace brunner::nv2a
 
     std::uint64_t TextureCache::hashContents(const TextureStageState& stage, const Shape& shape) const
     {
-        // A fast hash of the texels, eight bytes at a time, and of the palette.
-        const auto* bytes = bjit::toPointer<const std::byte>(stage.Address);
-        std::uint64_t hash = 0xCBF29CE484222325ull ^ shape.TotalBytes;
-        std::size_t i = 0;
-        for (; i + 8 <= shape.TotalBytes; i += 8)
-        {
-            std::uint64_t word;
-            std::memcpy(&word, bytes + i, 8);
-            hash = (hash ^ word) * 0x100000001B3ull;
-            hash ^= hash >> 29;
-        }
-        for (; i < shape.TotalBytes; i++)
-        {
-            hash = (hash ^ static_cast<std::uint64_t>(bytes[i])) * 0x100000001B3ull;
-        }
+        // The texels, and the palette.
+        std::uint64_t hash = nv2a::hashContents(bjit::toPointer<const std::byte>(stage.Address), shape.TotalBytes);
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
             const auto* palette = bjit::toPointer<const std::uint32_t>(s_PhysicalWindow + (stage.Palette & ~0x3Fu));

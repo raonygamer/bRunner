@@ -1,34 +1,12 @@
 #include "nv2a/MemoryWatch.hpp"
 
 #include "Log.hpp"
+#include "nv2a/ContentHash.hpp"
 
 #include <algorithm>
-#include <cstring>
 
 namespace brunner::nv2a
 {
-    namespace
-    {
-        // A fast hash of a few kilobytes, eight bytes at a time.
-        std::uint64_t hashBytes(const std::byte* bytes, std::size_t size) noexcept
-        {
-            std::uint64_t hash = 0xCBF29CE484222325ull ^ size;
-            std::size_t i = 0;
-            for (; i + 8 <= size; i += 8)
-            {
-                std::uint64_t word;
-                std::memcpy(&word, bytes + i, 8);
-                hash = (hash ^ word) * 0x100000001B3ull;
-                hash ^= hash >> 29;
-            }
-            for (; i < size; i++)
-            {
-                hash = (hash ^ static_cast<std::uint64_t>(bytes[i])) * 0x100000001B3ull;
-            }
-            return hash;
-        }
-    }
-
     bool MemoryWatch::attach(bjit::Recompiler& recompiler)
     {
         if (auto tracked = recompiler.trackTitleWrites(PhysicalWindow, PhysicalSize); !tracked)
@@ -85,7 +63,7 @@ namespace brunner::nv2a
             return false;
         }
         known = m_Pages[page];
-        const std::uint64_t current = hashBytes(bjit::toPointer<const std::byte>(address), size);
+        const std::uint64_t current = hashContents(bjit::toPointer<const std::byte>(address), size);
         const bool changed = current != hash;
         hash = current;
         return changed;

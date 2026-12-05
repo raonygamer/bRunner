@@ -86,6 +86,7 @@ add_library(bRunnerCore STATIC
     src/dsound/Buffers.cpp
     src/dsound/DirectSound.cpp
     src/dsound/Streams.cpp
+    src/nv2a/ContentHash.cpp
     src/nv2a/GPU.cpp
     src/nv2a/GPUDraw.cpp
     src/nv2a/GPUThread.cpp
@@ -98,6 +99,7 @@ add_library(bRunnerCore STATIC
     src/nv2a/TextureFormat.cpp
     src/nv2a/VertexCache.cpp
     src/platform/AudioOutput.cpp
+    src/platform/CPUFeatures.cpp
     src/platform/Gamepads.cpp
     src/platform/Paths.cpp
     src/platform/Terminal.cpp
