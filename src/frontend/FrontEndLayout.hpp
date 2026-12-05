@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/Revision.hpp"
+
 #include <bjit/Memory.hpp>
 
 #include <cstddef>
@@ -56,6 +58,6 @@ namespace brunner::frontend::layout
 
     static_assert(sizeof(FilmEntry) == 12);
 
-    inline constexpr Address FilmTable = 0x0029D9C8;
+    inline constexpr game::USAAddress FilmTable{ 0x0029D9C8 };
     inline constexpr std::uint32_t FilmCount = 26;
 }

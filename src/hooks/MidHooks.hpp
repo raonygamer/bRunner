@@ -35,6 +35,9 @@ namespace brunner::hooks
         // in the image's section; empty, and logged, when there is no match or more than one.
         std::optional<bjit::Address> find(std::string_view section, std::string_view signature, std::int32_t offset = 0) const;
 
+        // Whether the image's loaded code at address is signature, in libhat's notation.
+        bool matches(bjit::Address address, std::string_view signature) const;
+
         // Runs function at the instruction at address.
         void hook(bjit::Address address, safetyhook::MidHookFn function);
 

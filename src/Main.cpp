@@ -4,7 +4,7 @@
 #include "d3d/Direct3D.hpp"
 #include "dsound/DirectSound.hpp"
 #include "frontend/FilmSkip.hpp"
-#include "game/FrameYield.hpp"
+#include "game/Revision.hpp"
 #include "hooks/MidHooks.hpp"
 #include "nv2a/GPU.hpp"
 #include "nv2a/GPUThread.hpp"
@@ -13,6 +13,7 @@
 #include "platform/Paths.hpp"
 #include "platform/Window.hpp"
 #include "render/RendererFactory.hpp"
+#include "runtime/fixes/GameFixes.hpp"
 #include "xinput/XInput.hpp"
 
 #include <bjit/Magnum.hpp>
@@ -182,6 +183,14 @@ int main(int argc, char** argv)
             std::println(stderr, "bRunner: {}", loaded.error().Message);
             return EXIT_FAILURE;
         }
+        const std::optional<brunner::game::Revision> revision = brunner::game::identify(*recompiler.image());
+        if (!revision)
+        {
+            std::println(stderr, "bRunner: {} is neither the USA nor the European release of BLACK", xbe.string());
+            return EXIT_FAILURE;
+        }
+        brunner::game::select(*revision);
+        brunner::logLine("BLACK: the {} release", *revision == brunner::game::Revision::USA ? "USA" : "European");
         if (bjit::titleAddressing() == bjit::TitleAddressing::Based)
         {
             brunner::logLine("title memory: based at {:#x}", bjit::TitleSpace::base());
@@ -206,11 +215,17 @@ int main(int argc, char** argv)
         {
             brunner::frontend::skipFilms(hooks);
         }
-        brunner::game::yieldWithoutSleeping(hooks, recompiler);
+        // For comparing: BRUNNER_CONSOLE_TIMING=1 keeps the console's 30 frames a second.
+        const char* consoleTiming = std::getenv("BRUNNER_CONSOLE_TIMING");
+        const auto fixes = brunner::runtime::fixes::GameFixes::install(hooks, recompiler, consoleTiming && std::string_view(consoleTiming) == "1");
         // For measuring: BRUNNER_UNCAPPED=1 lets the title's frames go without waiting for
-        // the display, at whatever rate it reaches; its timing is not adjusted for that.
+        // the display, at whatever rate it reaches.
         const char* uncapped = std::getenv("BRUNNER_UNCAPPED");
         const bool paced = !uncapped || std::string_view(uncapped) != "1";
+        // With the game's clock following the frames' time, frames wait for the display
+        // rather than for the console's presentation interval.
+        const bool consoleIntervals = paced && !fixes.FrameTime;
+        brunner::logLine("timing: {}", fixes.FrameTime ? "the game's clock follows the frames, which the display paces" : "the console's frame rate");
         // Twice the console's 640x480 to start with; the image scales to the window.
         const auto window = brunner::platform::Window::create("bRunner", { 1280, 960 });
         // The NV2A layer and the renderer's backend work apart from the title, each on a
@@ -250,7 +265,7 @@ int main(int argc, char** argv)
             gpu.watchWrites(recompiler);
         }
         // Declared after the kernel, so that it stops the title before the kernel goes.
-        brunner::d3d::Direct3D direct3D(recompiler, *kernel, gpuThread, paced);
+        brunner::d3d::Direct3D direct3D(recompiler, *kernel, gpuThread, consoleIntervals);
         brunner::dsound::DirectSound directSound(recompiler, *kernel, mixer);
         brunner::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
         if (auto started = kernel->start(); !started)

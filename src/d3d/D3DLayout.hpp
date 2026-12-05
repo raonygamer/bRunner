@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/Revision.hpp"
+
 #include <bjit/Memory.hpp>
 
 #include <array>
@@ -34,7 +36,7 @@ namespace brunner::d3d::layout
     {
         // The push buffer's size; Direct3D_CreateDevice makes it 0x80000 when the title
         // set none (0x26C629).
-        static constexpr Address PushBufferSize = 0x0027CEB4;
+        static constexpr game::USAAddress PushBufferSize{ 0x0027CEB4 };
         static constexpr std::uint32_t DefaultPushBufferSize = 0x80000;
     };
 
@@ -42,18 +44,18 @@ namespace brunner::d3d::layout
     // D3DDevice_SetRenderState writes (0x26E5FD, 0x26E622).
     struct RenderState
     {
-        static constexpr Address Base = 0x0027C008;
+        static constexpr game::USAAddress Base{ 0x0027C008 };
         // D3DRS_PRESENTATIONINTERVAL, 0x7F: the device's initialization sets it from
         // D3DPRESENT_PARAMETERS (0x27297F), and each swap reads it (0x276E40).
-        static constexpr Address PresentationInterval = Base + 0x7F * 4;
+        static constexpr game::USAAddress PresentationInterval = Base + 0x7F * 4;
         // D3DRS_ZENABLE and D3DRS_STENCILENABLE, which D3DDevice_SetRenderTarget turns into
         // the depth and stencil tests for a target with a depth buffer (0x26A67B, 0x26A6A2).
-        static constexpr Address ZEnable = Base + 0x8F * 4;
-        static constexpr Address StencilEnable = Base + 0x90 * 4;
+        static constexpr game::USAAddress ZEnable = Base + 0x8F * 4;
+        static constexpr game::USAAddress StencilEnable = Base + 0x90 * 4;
         // D3DRS_DXT1NOISEENABLE (D3DDevice_SetRenderState_Dxt1NoiseEnable 0x26E0D7).
-        static constexpr Address Dxt1NoiseEnable = Base + 0x9F * 4;
+        static constexpr game::USAAddress Dxt1NoiseEnable = Base + 0x9F * 4;
         // D3DRS_YUVENABLE (D3DDevice_SetRenderState_YuvEnable 0x26E0FB).
-        static constexpr Address YuvEnable = Base + 0xA0 * 4;
+        static constexpr game::USAAddress YuvEnable = Base + 0xA0 * 4;
         // D3DZB_USEW, the value of D3DRS_ZENABLE for a W buffer.
         static constexpr std::uint32_t UseW = 2;
     };
@@ -63,7 +65,7 @@ namespace brunner::d3d::layout
     {
         // The whole render target, which D3DDevice_SetRenderTarget resets the viewport to
         // (0x26A700).
-        static constexpr Address WholeTarget = 0x0027860C;
+        static constexpr game::USAAddress WholeTarget{ 0x0027860C };
     };
 
     // D3DGAMMARAMP: what the display maps each channel's value to.
@@ -94,15 +96,15 @@ namespace brunner::d3d::layout
     {
         // The static device, and the D3D_pDevice global that points at it once created
         // (Direct3D_CreateDevice 0x26C659 and 0x26C662).
-        static constexpr Address Instance = 0x00279B50;
-        static constexpr Address InstancePointer = 0x0027BFF8;
+        static constexpr game::USAAddress Instance{ 0x00279B50 };
+        static constexpr game::USAAddress InstancePointer{ 0x0027BFF8 };
         // Direct3D_CreateDevice clears 0x928 dwords on failure (0x26C69A).
         static constexpr std::uint32_t Size = 0x24A0;
         // The vertex shader object for FVF vertices (D3DDevice_SetVertexShader 0x26975A).
-        static constexpr Address FVFShader = 0x00279640;
+        static constexpr game::USAAddress FVFShader{ 0x00279640 };
         // State the library pushes again before the next draw, a bit for each kind; a
         // finished swap marks these (D3DDevice_Swap 0x277456).
-        static constexpr Address DirtyFlags = 0x0027C000;
+        static constexpr game::USAAddress DirtyFlags{ 0x0027C000 };
         static constexpr std::uint32_t DirtyAfterSwap = 0x00FF1000;
 
         // Where the next method goes; the inlined state calls write there and advance it

@@ -58,6 +58,41 @@ namespace brunner::hooks
         return std::nullopt;
     }
 
+    bool MidHooks::matches(bjit::Address address, std::string_view signature) const
+    {
+        const auto parsed = hat::parse_signature(signature);
+        if (!parsed.has_value())
+        {
+            logLine("hooks: the signature {} does not parse", signature);
+            return false;
+        }
+        const bjit::XBEImage* image = m_Recompiler.image();
+        if (!image)
+        {
+            return false;
+        }
+        const std::uint64_t end = std::uint64_t{ address } + parsed.value().size();
+        for (std::size_t index = 0; index < image->sections().size(); index++)
+        {
+            const bjit::XBESection& section = image->sections()[index];
+            if (address < section.VirtualAddress || end > std::uint64_t{ section.VirtualAddress } + section.VirtualSize || !m_Recompiler.isSectionLoaded(index))
+            {
+                continue;
+            }
+            const auto* code = bjit::toPointer<const std::byte>(address);
+            for (std::size_t i = 0; i < parsed.value().size(); i++)
+            {
+                const hat::signature_element& element = parsed.value()[i];
+                if ((code[i] & element.mask()) != element.value())
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     void MidHooks::hook(bjit::Address address, safetyhook::MidHookFn function)
     {
         m_Recompiler.watchInstruction(address, [this, function](bjit::Address watched, void* patchPoint)

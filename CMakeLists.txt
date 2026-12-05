@@ -73,8 +73,17 @@ enable_testing()
 add_library(bRunnerCore STATIC
     src/Diagnostics.cpp
     src/frontend/FilmSkip.cpp
-    src/game/FrameYield.cpp
+    src/game/Revision.cpp
     src/hooks/MidHooks.cpp
+    src/runtime/fixes/CodeSites.cpp
+    src/runtime/fixes/FrameClock.cpp
+    src/runtime/fixes/GameFixes.cpp
+    src/runtime/fixes/LoaderWait.cpp
+    src/runtime/fixes/Physics.cpp
+    src/runtime/fixes/PhysicsLayout.cpp
+    src/runtime/fixes/ProfileMessages.cpp
+    src/runtime/fixes/SoundCountdowns.cpp
+    src/runtime/fixes/Weapons.cpp
     src/apu/ADPCM.cpp
     src/apu/Mixer.cpp
     src/apu/Placement.cpp
