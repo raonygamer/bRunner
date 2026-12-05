@@ -220,14 +220,42 @@ namespace brunner::platform
         {
             return;
         }
-        std::scoped_lock lock(m_TextMutex);
         while (*text)
         {
             const Uint32 character = SDL_StepUTF8(&text, nullptr);
-            if (character != 0 && m_Text.size() < TextCapacity)
+            if (character != 0)
             {
-                m_Text.push_back(static_cast<char32_t>(character));
+                pushCharacter(static_cast<char32_t>(character));
             }
+        }
+    }
+
+    void Window::pushEditingKey(std::uint32_t usage)
+    {
+        if (!m_TextInput.load(std::memory_order_relaxed))
+        {
+            return;
+        }
+        switch (usage)
+        {
+        case SDL_SCANCODE_BACKSPACE:
+            pushCharacter(U'\b');
+            break;
+        case SDL_SCANCODE_RETURN:
+        case SDL_SCANCODE_KP_ENTER:
+            pushCharacter(U'\r');
+            break;
+        default:
+            break;
+        }
+    }
+
+    void Window::pushCharacter(char32_t character)
+    {
+        std::scoped_lock lock(m_TextMutex);
+        if (m_Text.size() < TextCapacity)
+        {
+            m_Text.push_back(character);
         }
     }
 
@@ -424,6 +452,10 @@ namespace brunner::platform
             case SDL_EVENT_KEY_UP:
                 // SDL's scancodes are the keys' USB HID usages.
                 setKey(event.key.scancode, event.key.down);
+                if (event.key.down)
+                {
+                    pushEditingKey(event.key.scancode);
+                }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
             case SDL_EVENT_MOUSE_BUTTON_UP:

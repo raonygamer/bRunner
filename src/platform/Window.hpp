@@ -118,7 +118,8 @@ namespace brunner::platform
         // system's own, with an empty path. False where the image could not be read.
         bool setCursorImage(std::string_view path, float height);
 
-        // While on, what the keys type is gathered, as the system's input method makes it.
+        // While on, what the keys type is gathered, as the system's input method makes it,
+        // with Backspace as U'\b' and Enter as U'\r', each as it repeats.
         void setTextInput(bool on) noexcept;
 
         // The next character typed, oldest first.
@@ -149,6 +150,10 @@ namespace brunner::platform
         void requestApply() noexcept;
         void updatePointer(float x, float y) noexcept;
         void pushText(const char* text);
+        // What an editing key types while text is gathered, as the system's own text
+        // events do not: Backspace and Enter.
+        void pushEditingKey(std::uint32_t usage);
+        void pushCharacter(char32_t character);
         // Makes the cursor for the picture's height, where its image or that changed. On the
         // main thread.
         void applyCursor() noexcept;

@@ -200,7 +200,8 @@ namespace brunner
         virtual bool setCursorImage(std::string_view path, float height) noexcept = 0;
 
         // While on, what the keys type is gathered, as the system's input method makes it,
-        // and the keys' presses still show in keyHeld.
+        // with Backspace as U'\b' and Enter as U'\r', each as it repeats; the keys' presses
+        // still show in keyHeld.
         virtual void setTextInput(bool on) noexcept = 0;
 
         // The next character typed while text input is on, oldest first.
