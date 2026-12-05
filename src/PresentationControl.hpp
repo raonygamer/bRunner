@@ -42,7 +42,9 @@ namespace brunner
     class PresentationControl final : public Presentation
     {
     public:
-        PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D);
+        // Uncapped, as the command line asks for measuring, frames go without waiting for
+        // the display or a limit, whatever the runtime sets.
+        PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped);
         ~PresentationControl();
         PresentationControl(const PresentationControl&) = delete;
         PresentationControl& operator=(const PresentationControl&) = delete;
@@ -74,6 +76,7 @@ namespace brunner
         nv2a::GPU& m_GPU;
         platform::AudioOutput& m_Audio;
         d3d::Direct3D& m_Direct3D;
+        const bool m_Uncapped;
         std::atomic<bool> m_PauseUnfocused{ false };
         std::atomic<bool> m_Released{ false };
         std::atomic<float> m_FramesPerSecond{ 0.f };

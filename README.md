@@ -58,7 +58,7 @@ Use your own copy of the game: an image of its disc, as an `.iso` made by extrac
 Options are written `--name=value`, and switches also as `--name` alone; `--help` lists them:
 - `--game=<disc image, folder or default.xbe>`, `--hdd=<folder>` and `--mods=<folder>` put the game, the hard disk and the mods elsewhere. A bare argument is the game too.
 - `--console-timing` keeps the console's 30 frames a second and steps of a thirtieth, for comparing.
-- `--uncapped` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs. The game's own timing is left as it is, so it runs faster than it should.
+- `--uncapped` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs, whatever vertical sync and frame rate limit the runtime sets. The game's own timing is left as it is, so it runs faster than it should.
 - `--gpu-threads=<0, 1 or 2>` sets the threads the graphics work on apart from the game's: `2` gives the NV2A layer and the renderer one each, `1` one for both, and `0` none, decoding and rendering on the game's own thread as each draw is made. By default it is `2` on processors that run six threads or more at once, and `1` below.
 - `--write-tracking=off` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine; `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.

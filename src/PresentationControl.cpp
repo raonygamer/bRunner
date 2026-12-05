@@ -29,13 +29,14 @@ namespace brunner
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 
-    PresentationControl::PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D) :
+    PresentationControl::PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped) :
         m_Recompiler(recompiler),
         m_Window(window),
         m_Renderer(renderer),
         m_GPU(gpu),
         m_Audio(audio),
         m_Direct3D(direct3D),
+        m_Uncapped(uncapped),
         m_Watcher([this](std::stop_token stop)
     {
         platform::nameThisThread("Presentation");
@@ -121,7 +122,7 @@ namespace brunner
 
     void PresentationControl::setVerticalSync(bool on) noexcept
     {
-        m_Renderer.setVerticalSync(on);
+        m_Renderer.setVerticalSync(on && !m_Uncapped);
     }
 
     void PresentationControl::setFrameLimit(std::uint32_t framesPerSecond) noexcept
@@ -132,7 +133,7 @@ namespace brunner
 
     void PresentationControl::applyFrameLimit() noexcept
     {
-        std::uint32_t limit = m_FrameLimit.load(std::memory_order_relaxed);
+        std::uint32_t limit = m_Uncapped ? 0 : m_FrameLimit.load(std::memory_order_relaxed);
         if (limit == RefreshRateLimit)
         {
             // None where the rate is unknown, as without a window.
