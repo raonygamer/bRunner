@@ -36,7 +36,7 @@ namespace brunner::tests
                 nv2a::GPUThread thread(gpu, threads >= 1);
                 const nv2a::ColorSurface back{ { 0x80100000, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8_Z8R8G8B8 };
                 const nv2a::ZetaSurface depth{ { 0x80200000, 2560, 640, 480 }, nv2a::ZetaFormat::Z24S8 };
-                thread.setBackBuffer(back.Memory.Address);
+                thread.setBackBuffer(back.Memory.Address, back.Memory.Height);
                 thread.setSurfaces(back, depth);
                 for (int frame = 0; frame < 3; frame++)
                 {

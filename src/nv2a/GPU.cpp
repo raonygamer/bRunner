@@ -70,10 +70,12 @@ namespace brunner::nv2a
         return { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
     }
 
-    void GPU::rescale(std::uint32_t presentedHeight)
+    void GPU::rescale()
     {
+        // Against the back buffer's height, which stays as the title presents surfaces of
+        // other sizes, as its films do.
         const std::uint32_t height = m_RenderHeight.load(std::memory_order_relaxed);
-        const float wanted = height != 0 && presentedHeight != 0 ? std::max(static_cast<float>(height) / static_cast<float>(presentedHeight), LeastScale) : 1.0f;
+        const float wanted = height != 0 && m_BackBufferHeight != 0 ? std::max(static_cast<float>(height) / static_cast<float>(m_BackBufferHeight), LeastScale) : 1.0f;
         if (std::fabs(wanted - m_Scale) <= ScaleTolerance)
         {
             return;
@@ -587,6 +589,6 @@ namespace brunner::nv2a
         m_Textures.sweep(m_Renderer.frameIndex());
         m_Vertices.sweep(m_Renderer.frameIndex());
         // Between frames, so that each is drawn at one scale.
-        rescale(source.Memory.Height);
+        rescale();
     }
 }

@@ -231,7 +231,7 @@ namespace brunner::d3d
             }
         }
 
-        m_GPU.setBackBuffer(colorSurface(back).Memory.Address);
+        m_GPU.setBackBuffer(colorSurface(back).Memory.Address, colorSurface(back).Memory.Height);
         m_GPU.setSurfaces(colorSurface(back), zetaSurface(depth));
         initializeEvents();
         // D3DPRESENT_INTERVAL_DEFAULT is one vertical blank.

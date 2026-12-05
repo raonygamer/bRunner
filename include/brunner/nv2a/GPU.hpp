@@ -86,10 +86,13 @@ namespace brunner::nv2a
         // view of the hardware and are not read.
         void setSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
 
-        // The surface the next present shows, which passes into it are marked as drawing.
-        void setBackBuffer(bjit::Address address) noexcept
+        // The surface the next present shows, which passes into it are marked as drawing,
+        // and its height: what the render height scales the title's surfaces against, as
+        // the title's own display resolution.
+        void setBackBuffer(bjit::Address address, std::uint32_t height) noexcept
         {
             m_BackBuffer = address;
+            m_BackBufferHeight = height;
         }
 
         void clear(const ClearRequest& request);
@@ -199,6 +202,7 @@ namespace brunner::nv2a
         ColorSurface m_Color;
         ZetaSurface m_Zeta;
         bjit::Address m_BackBuffer = 0;
+        std::uint32_t m_BackBufferHeight = 0;
         std::unordered_map<TargetKey, TargetEntry, TargetKeyHash> m_Targets;
         std::uint64_t m_WriteOrder = 0;
         bool m_ReportedSubchannel = false;
@@ -243,7 +247,7 @@ namespace brunner::nv2a
         render::Rect scaledArea(const render::Rect& area) const noexcept;
         // Takes the render height asked for, at a present: a new scale drops the targets,
         // which are made again at it as they are drawn into.
-        void rescale(std::uint32_t presentedHeight);
+        void rescale();
 
         // Wanted, from any thread; taken by present.
         std::atomic<std::uint32_t> m_RenderHeight{ 0 };
