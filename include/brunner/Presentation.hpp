@@ -41,6 +41,16 @@ namespace brunner
         std::array<std::uint32_t, 2> Size{};
     };
 
+    // How frames shown as HDR are graded from the title's SDR.
+    enum class HDRGrading : std::uint8_t
+    {
+        // As they are, white at the display's SDR white.
+        None,
+        // Brighter colours lifted toward the display's peak, white reaching it, keeping
+        // their hue.
+        ExpandHighlights
+    };
+
     // How bRunner shows the title, as far as the runtime and mods change it: whether the
     // title pauses while its window is in the background, the colours its frames are shown
     // in, the resolution it renders at, the window's display and mode, the frames' pacing,
@@ -87,6 +97,14 @@ namespace brunner
         // The most frames a second the title shows, from its next frame on: 0 for no limit,
         // or RefreshRateLimit for the rate of the display the window is on.
         virtual void setFrameLimit(std::uint32_t framesPerSecond) noexcept = 0;
+
+        // Whether frames can be shown as HDR: the renderer can, and the display the window is
+        // on shows HDR.
+        virtual bool hdrAvailable() const noexcept = 0;
+
+        // Shows frames as HDR, graded so, where it is available, from the next frame on,
+        // and again once it is; otherwise as SDR.
+        virtual void setHDROutput(bool on, HDRGrading grading) noexcept = 0;
 
     protected:
         ~Presentation() = default;

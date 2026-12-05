@@ -216,6 +216,8 @@ namespace brunner::render
         // Whether the device links pipelines from graphics pipeline libraries quickly.
         bool deviceLinksQuickly(VkPhysicalDevice device) const;
         bool deviceCanPresent(VkPhysicalDevice device, std::uint32_t family) const;
+        // Finds the window's HDR10 format, where it has one, for Capabilities::HDROutput.
+        void findHDRFormat();
         // Makes the swapchain fit the window. Returns false while there is nothing to
         // present into, such as while the window is minimized.
         bool updateSwapchain();
@@ -300,6 +302,11 @@ namespace brunner::render
         VkSurfaceKHR m_Surface = VK_NULL_HANDLE;
         VkSwapchainKHR m_Swapchain = VK_NULL_HANDLE;
         VkFormat m_SwapchainFormat = VK_FORMAT_UNDEFINED;
+        // Whether the instance has colour spaces beyond sRGB; the window's HDR10 format,
+        // where it has one; and whether the swapchain shows HDR10.
+        bool m_ColourSpaces = false;
+        VkFormat m_HDRFormat = VK_FORMAT_UNDEFINED;
+        bool m_HDR10 = false;
         // Chosen with the format, on the first swapchain.
         VkPresentModeKHR m_PresentMode = VK_PRESENT_MODE_FIFO_KHR;
         VkExtent2D m_SwapchainExtent{};

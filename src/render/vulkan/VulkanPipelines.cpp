@@ -507,6 +507,8 @@ namespace brunner::render
                 {
                 case Format::BGRA8:
                     return settings.ColorFormat;
+                case Format::RGB10A2:
+                    return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
                 case Format::Depth16:
                     return settings.Depth16Format;
                 case Format::Depth24Stencil8:

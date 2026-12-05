@@ -44,7 +44,12 @@ namespace brunner
     })
     {
         // The frames' colours are changed as they are shown, on the renderer's own thread.
-        m_Renderer.setColourFilter(m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader()), m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeColourMatrixFragmentShader()));
+        const render::ShaderHandle display = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
+        m_Renderer.setColourFilter(display, m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeColourMatrixFragmentShader()));
+        if (m_Renderer.capabilities().HDROutput)
+        {
+            m_Renderer.setHDREncoder(display, m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeHDR10FragmentShader()));
+        }
     }
 
     PresentationControl::~PresentationControl()
@@ -143,6 +148,50 @@ namespace brunner
         m_Direct3D.setFrameLimit(limit);
     }
 
+    bool PresentationControl::hdrAvailable() const noexcept
+    {
+        return m_Renderer.capabilities().HDROutput && m_Window && m_Window->hdr().Enabled;
+    }
+
+    void PresentationControl::setHDROutput(bool on, HDRGrading grading) noexcept
+    {
+        m_HDRGrading.store(grading, std::memory_order_relaxed);
+        m_HDROn.store(on, std::memory_order_relaxed);
+        applyHDROutput();
+    }
+
+    void PresentationControl::applyHDROutput() noexcept
+    {
+        // Where the system does not say: an SDR white and a peak most HDR displays show.
+        constexpr float DefaultPaperWhite = 200.f;
+        constexpr float DefaultPeak = 1000.f;
+        // Brighter is a display without calibration, reporting PQ's 10000.
+        constexpr float MostPeak = 4000.f;
+        // The system's SDR white is in units of scRGB's 80 nits.
+        constexpr float WhiteUnit = 80.f;
+        std::optional<render::HDROutput> output;
+        if (m_HDROn.load(std::memory_order_relaxed) && hdrAvailable())
+        {
+            const platform::WindowHDR hdr = m_Window->hdr();
+            render::HDROutput wanted;
+            wanted.PaperWhite = hdr.SDRWhite > 1.f ? hdr.SDRWhite * WhiteUnit : DefaultPaperWhite;
+            const float peak = wanted.PaperWhite * hdr.Headroom;
+            wanted.Peak = hdr.Headroom > 1.f && peak <= MostPeak ? peak : DefaultPeak;
+            wanted.ExpandHighlights = m_HDRGrading.load(std::memory_order_relaxed) == HDRGrading::ExpandHighlights;
+            output = wanted;
+        }
+        const std::lock_guard lock(m_HDRMutex);
+        if (output != m_HDROutput)
+        {
+            m_HDROutput = output;
+            m_Renderer.setHDROutput(output);
+            if (output)
+            {
+                logLine("presentation: HDR, SDR white at {:.0f} nits, peak {:.0f}", output->PaperWhite, output->Peak);
+            }
+        }
+    }
+
     void PresentationControl::applyRenderResolution() noexcept
     {
         const std::uint32_t percent = m_RenderPercent.load(std::memory_order_relaxed);
@@ -198,6 +247,7 @@ namespace brunner
             // The window may have been resized, or moved to another display.
             applyRenderResolution();
             applyFrameLimit();
+            applyHDROutput();
             const bool stalled = swaps != 0 && now - lastFrame > Stalled;
             m_Audio.setPaused(!m_Released && (hold || stalled));
             std::this_thread::sleep_for(WatchInterval);

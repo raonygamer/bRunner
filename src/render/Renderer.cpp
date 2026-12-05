@@ -284,7 +284,7 @@ namespace brunner::render
 
     void Renderer::setColourMatrix(std::optional<std::array<float, 9>> matrix)
     {
-        const std::lock_guard lock(m_MatrixMutex);
+        const std::lock_guard lock(m_OutputMutex);
         m_ColourMatrix = matrix;
     }
 
@@ -292,7 +292,7 @@ namespace brunner::render
     {
         std::optional<std::array<float, 9>> matrix;
         {
-            const std::lock_guard lock(m_MatrixMutex);
+            const std::lock_guard lock(m_OutputMutex);
             matrix = m_ColourMatrix;
         }
         Playback& playback = m_Playback;
@@ -339,6 +339,66 @@ namespace brunner::render
         backend.draw(pass, call);
         backend.endPass(pass);
         return m_FilterTarget;
+    }
+
+    void Renderer::setHDREncoder(ShaderHandle vertex, ShaderHandle fragment)
+    {
+        m_EncoderVertex = vertex;
+        m_EncoderFragment = fragment;
+        m_EncoderTarget = TargetHandle{ m_NextTarget++ };
+    }
+
+    void Renderer::setHDROutput(std::optional<HDROutput> output)
+    {
+        const std::lock_guard lock(m_OutputMutex);
+        m_HDROutput = output;
+    }
+
+    void Renderer::encodeHDR(Backend& backend, PresentInfo& present)
+    {
+        std::optional<HDROutput> output;
+        {
+            const std::lock_guard lock(m_OutputMutex);
+            output = m_HDROutput;
+        }
+        Playback& playback = m_Playback;
+        if (!output || !backend.capabilities().HDROutput || !present.Source || !m_EncoderVertex || !m_EncoderFragment || present.Size.Width == 0 || present.Size.Height == 0)
+        {
+            return;
+        }
+        if (playback.EncoderSize != present.Size)
+        {
+            if (playback.EncoderSize.Width != 0)
+            {
+                backend.destroyTarget(m_EncoderTarget);
+            }
+            playback.EncoderSize = present.Size;
+            backend.createTarget(m_EncoderTarget, { .Size = present.Size, .PixelFormat = Format::RGB10A2 });
+        }
+        playback.EncoderConstants = { output->PaperWhite, output->Peak, output->ExpandHighlights ? 1.f : 0.f, 0.f };
+        DrawCall call;
+        call.Pipeline.VertexShader = m_EncoderVertex;
+        call.Pipeline.FragmentShader = m_EncoderFragment;
+        call.Pipeline.ColorFormat = Format::RGB10A2;
+        call.State.Viewport = { 0, 0, present.Size.Width, present.Size.Height };
+        call.State.Scissor = call.State.Viewport;
+        call.Count = 3;
+        call.FragmentUniforms = { std::as_bytes(std::span(playback.EncoderConstants)), 0 };
+        TextureBinding& source = call.Textures[FilterSourceBinding - binding::FirstTexture];
+        source.Target = present.Source;
+        source.Sampler = {
+            .Minify = Filter::Nearest,
+            .Magnify = Filter::Nearest,
+            .U = AddressMode::ClampToEdge,
+            .V = AddressMode::ClampToEdge,
+            .W = AddressMode::ClampToEdge,
+        };
+        const PassInfo pass{ .Frame = present.Frame, .Index = UINT32_MAX, .Color = m_EncoderTarget, .Depth = {}, .Size = present.Size };
+        backend.beginPass(pass);
+        backend.draw(pass, call);
+        backend.endPass(pass);
+        present.Source = m_EncoderTarget;
+        present.HDR10 = true;
     }
 
     void Renderer::finish()
@@ -598,6 +658,7 @@ namespace brunner::render
             {
                 observer->present(backend, present);
             }
+            encodeHDR(backend, present);
             backend.present(present);
             const FrameInfo frame{ backend.m_FrameIndex };
             for (PassObserver* observer : playback.Observers)

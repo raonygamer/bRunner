@@ -116,6 +116,8 @@ namespace brunner::shader
         ShaderValue dot(ShaderValue a, ShaderValue b);
         ShaderValue minimum(ShaderValue a, ShaderValue b);
         ShaderValue maximum(ShaderValue a, ShaderValue b);
+        // a to the power of b, undefined for a below zero.
+        ShaderValue power(ShaderValue a, ShaderValue b);
         ShaderValue clamp(ShaderValue value, float low, float high);
         ShaderValue mix(ShaderValue a, ShaderValue b, ShaderValue weight);
         ShaderValue extended(GLSLstd450 instruction, ShaderValue value);

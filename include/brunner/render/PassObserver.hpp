@@ -38,6 +38,9 @@ namespace brunner::render
         float Aspect = 0.f;
         // Whether it waits for the display's vertical blank to be shown.
         bool VerticalSync = true;
+        // Whether Source is encoded as HDR10, in RGB10A2, to be shown as such; set once
+        // observers have seen the frame, which they see as the title drew it.
+        bool HDR10 = false;
     };
 
     // Sees the borders of frames and passes as the backend records them, for work that

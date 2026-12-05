@@ -31,6 +31,8 @@ namespace brunner::render
         bool FallbackShaders = false;
         // Buffers of vertex data; without, draws give their vertices.
         bool Buffers = false;
+        // The window shows frames in RGB10A2 as HDR10: PQ over BT.2020's primaries.
+        bool HDROutput = false;
     };
 
     // The pixel formats of render targets.
@@ -44,7 +46,10 @@ namespace brunner::render
         // Texture formats only, in 4 by 4 blocks of 8 or 16 bytes.
         BC1,
         BC2,
-        BC3
+        BC3,
+        // 10 bits for each of red, green and blue, red lowest, and 2 for alpha: what
+        // frames are shown in as HDR10.
+        RGB10A2
     };
 
     constexpr bool isDepth(Format format) noexcept

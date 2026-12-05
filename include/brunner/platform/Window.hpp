@@ -31,6 +31,17 @@ namespace brunner::platform
     };
 
     // A display the window can show on.
+    // The HDR the window's display shows, as the system reports it.
+    struct WindowHDR
+    {
+        // Whether it shows more than SDR's white.
+        bool Enabled = false;
+        // SDR's white in units of 80 nits, where the system says; 1 where it does not.
+        float SDRWhite = 1.f;
+        // The most it shows over SDR's white; 1 without HDR.
+        float Headroom = 1.f;
+    };
+
     struct DisplayInfo
     {
         // Its name, which tells it apart from run to run.
@@ -119,6 +130,9 @@ namespace brunner::platform
             return m_RefreshRate.load(std::memory_order_relaxed);
         }
 
+        // The HDR of the display the window is on. From any thread.
+        WindowHDR hdr() const;
+
         // Places the window as placement says, on the main thread soon after. From any
         // thread.
         void place(WindowPlacement placement);
@@ -195,6 +209,7 @@ namespace brunner::platform
         // Reads the displays and the window's one's refresh rate. On the main thread.
         void updateDisplays();
         void updateRefreshRate() noexcept;
+        void updateHDR();
         // Places the window as last asked. On the main thread.
         void applyPlacement();
         void setKey(std::uint32_t usage, bool held) noexcept;
@@ -249,6 +264,7 @@ namespace brunner::platform
         mutable std::mutex m_DisplayMutex;
         std::vector<DisplayInfo> m_Displays;
         std::optional<WindowPlacement> m_Placement;
+        WindowHDR m_HDR;
         std::atomic<float> m_RefreshRate{ 0.f };
 
         // The cursor's image, premultiplied, its opaque part's larger side and its share of

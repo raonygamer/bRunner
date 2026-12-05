@@ -1,8 +1,11 @@
 #pragma once
 
 #include <brunner/Presentation.hpp>
+#include <brunner/render/Renderer.hpp>
 
 #include <atomic>
+#include <mutex>
+#include <optional>
 #include <thread>
 
 namespace bjit
@@ -26,11 +29,6 @@ namespace brunner
     {
         class AudioOutput;
         class Window;
-    }
-
-    namespace render
-    {
-        class Renderer;
     }
 
     // bRunner's Presentation: a thread of its own watches the window and the title's
@@ -59,6 +57,8 @@ namespace brunner
         void placeWindow(const WindowPlacement& placement) override;
         void setVerticalSync(bool on) noexcept override;
         void setFrameLimit(std::uint32_t framesPerSecond) noexcept override;
+        bool hdrAvailable() const noexcept override;
+        void setHDROutput(bool on, HDRGrading grading) noexcept override;
 
         // Lets the title run and the sound play, for good: before the title is stopped.
         void release() noexcept;
@@ -69,6 +69,9 @@ namespace brunner
         void applyRenderResolution() noexcept;
         // Hands the title's swaps their limit, the display's rate where it is asked for.
         void applyFrameLimit() noexcept;
+        // Hands the renderer the HDR output asked for, at the display's luminances, where
+        // the display shows HDR.
+        void applyHDROutput() noexcept;
 
         bjit::Recompiler& m_Recompiler;
         platform::Window* m_Window;
@@ -83,6 +86,11 @@ namespace brunner
         // Of the window's height; 0 for the surfaces' own size.
         std::atomic<std::uint32_t> m_RenderPercent{ 0 };
         std::atomic<std::uint32_t> m_FrameLimit{ 0 };
+        std::atomic<bool> m_HDROn{ false };
+        std::atomic<HDRGrading> m_HDRGrading{ HDRGrading::None };
+        // What the renderer was last handed.
+        std::optional<render::HDROutput> m_HDROutput;
+        std::mutex m_HDRMutex;
         // Last, so that it stops before what it watches goes.
         std::jthread m_Watcher;
     };

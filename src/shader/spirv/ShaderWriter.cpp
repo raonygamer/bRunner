@@ -423,6 +423,12 @@ namespace brunner::shader
         return value(m_Builder.glsl(type(ScalarKind::Float, left.Components), GLSLstd450FMax, { left.ID, right.ID }), ScalarKind::Float, left.Components);
     }
 
+    ShaderValue ShaderWriter::power(ShaderValue a, ShaderValue b)
+    {
+        const auto [left, right] = match(a, b);
+        return value(m_Builder.glsl(type(ScalarKind::Float, left.Components), GLSLstd450Pow, { left.ID, right.ID }), ScalarKind::Float, left.Components);
+    }
+
     ShaderValue ShaderWriter::clamp(ShaderValue source, float low, float high)
     {
         const ShaderValue lowValue = splat(constant(low), source.Components);

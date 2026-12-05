@@ -153,6 +153,8 @@ namespace brunner::render
             return VK_FORMAT_BC2_UNORM_BLOCK;
         case Format::BC3:
             return VK_FORMAT_BC3_UNORM_BLOCK;
+        case Format::RGB10A2:
+            return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
         case Format::Unknown:
             break;
         }
@@ -289,6 +291,22 @@ namespace brunner::render
             {
                 logLine("vulkan: the window offers no surface extensions; rendering offscreen");
                 m_Window = nullptr;
+            }
+            else
+            {
+                // Colour spaces beyond sRGB, for HDR10 output, where the loader has them.
+                std::uint32_t count = 0;
+                vk.vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+                std::vector<VkExtensionProperties> available(count);
+                vk.vkEnumerateInstanceExtensionProperties(nullptr, &count, available.data());
+                m_ColourSpaces = std::ranges::any_of(available, [](const VkExtensionProperties& extension)
+                {
+                    return std::strcmp(extension.extensionName, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0;
+                });
+                if (m_ColourSpaces)
+                {
+                    extensions.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+                }
             }
         }
         if (validationRequested())
@@ -633,6 +651,7 @@ namespace brunner::render
             m_PushDescriptors = false;
         }
         vk.vkGetDeviceQueue(m_Device, m_QueueFamily, 0, &m_Queue);
+        findHDRFormat();
         return true;
     }
 
@@ -1109,6 +1128,34 @@ namespace brunner::render
         m_Pass.reset();
     }
 
+    void VulkanRenderer::findHDRFormat()
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        if (!m_Surface || !m_ColourSpaces)
+        {
+            return;
+        }
+        std::uint32_t count = 0;
+        vk.vkGetPhysicalDeviceSurfaceFormatsKHR(m_PhysicalDevice, m_Surface, &count, nullptr);
+        std::vector<VkSurfaceFormatKHR> formats(count);
+        vk.vkGetPhysicalDeviceSurfaceFormatsKHR(m_PhysicalDevice, m_Surface, &count, formats.data());
+        // Frames are encoded into an RGB10A2 target and blitted, so either order of the
+        // channels shows them.
+        for (const VkFormat wanted : { VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_A2R10G10B10_UNORM_PACK32 })
+        {
+            if (std::ranges::any_of(formats, [&](const VkSurfaceFormatKHR& format)
+            {
+                return format.format == wanted && format.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT;
+            }))
+            {
+                m_HDRFormat = wanted;
+                m_Capabilities.HDROutput = true;
+                logLine("vulkan: the window can show HDR10");
+                return;
+            }
+        }
+    }
+
     bool VulkanRenderer::updateSwapchain()
     {
         const VulkanLoader& vk = *m_Vulkan;
@@ -1195,8 +1242,8 @@ namespace brunner::render
             .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
             .surface = m_Surface,
             .minImageCount = imageCount,
-            .imageFormat = m_SwapchainFormat,
-            .imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR,
+            .imageFormat = m_HDR10 ? m_HDRFormat : m_SwapchainFormat,
+            .imageColorSpace = m_HDR10 ? VK_COLOR_SPACE_HDR10_ST2084_EXT : VK_COLOR_SPACE_SRGB_NONLINEAR_KHR,
             .imageExtent = extent,
             .imageArrayLayers = 1,
             .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
@@ -1318,6 +1365,13 @@ namespace brunner::render
             // A new swapchain, in the other present mode.
             m_Paced = present.VerticalSync;
             m_SwapchainStale = true;
+        }
+        if (present.HDR10 != m_HDR10 && (!present.HDR10 || m_HDRFormat != VK_FORMAT_UNDEFINED))
+        {
+            // A new swapchain, in the other colour space.
+            m_HDR10 = present.HDR10;
+            m_SwapchainStale = true;
+            logLine("vulkan: showing frames as {}", m_HDR10 ? "HDR10" : "SDR");
         }
 
         // Acquire an image to present into, where there is a window to show it in.

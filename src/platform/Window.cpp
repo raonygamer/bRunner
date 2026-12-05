@@ -165,6 +165,24 @@ namespace brunner::platform
             m_Displays = std::move(displays);
         }
         updateRefreshRate();
+        updateHDR();
+    }
+
+    void Window::updateHDR()
+    {
+        const SDL_PropertiesID properties = SDL_GetWindowProperties(m_Window);
+        WindowHDR hdr;
+        hdr.Enabled = SDL_GetBooleanProperty(properties, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+        hdr.SDRWhite = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1.f);
+        hdr.Headroom = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.f);
+        const std::lock_guard lock(m_DisplayMutex);
+        m_HDR = hdr;
+    }
+
+    WindowHDR Window::hdr() const
+    {
+        const std::lock_guard lock(m_DisplayMutex);
+        return m_HDR;
     }
 
     void Window::updateRefreshRate() noexcept
@@ -593,6 +611,10 @@ namespace brunner::platform
                 break;
             case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
                 updateRefreshRate();
+                updateHDR();
+                break;
+            case SDL_EVENT_WINDOW_HDR_STATE_CHANGED:
+                updateHDR();
                 break;
             case SDL_EVENT_KEY_DOWN:
             case SDL_EVENT_KEY_UP:

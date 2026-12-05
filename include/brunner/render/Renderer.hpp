@@ -24,6 +24,23 @@
 
 namespace brunner::render
 {
+    // How frames are shown as HDR10: the frame, taken as SDR, its white at PaperWhite.
+    struct HDROutput
+    {
+        // The luminance of the frame's white, and the most the display shows, in nits.
+        float PaperWhite = 200.f;
+        float Peak = 1000.f;
+        // Whether brighter colours are lifted toward Peak, white reaching it, keeping their
+        // hue; otherwise the frame is shown as it is, at PaperWhite.
+        bool ExpandHighlights = false;
+
+        bool operator==(const HDROutput&) const = default;
+    };
+
+    // The HDR encoder's fragment uniforms: one vec4 of PaperWhite, Peak, and 1 where
+    // highlights expand, else 0.
+    constexpr std::uint32_t HDROutputConstants = 1;
+
     // The renderer abstraction the NV2A layer draws through. It keeps the frame and pass
     // structure, the same way for every backend, and hands the work to its Backend.
     //
@@ -122,6 +139,16 @@ namespace brunner::render
         // The matrix from the next present on, or none to show frames as they are. From any
         // thread.
         void setColourMatrix(std::optional<std::array<float, 9>> matrix);
+
+        // HDR10 output, where the backend has it (Capabilities::HDROutput): the presenting
+        // thread draws each frame, once observers have seen it, into an RGB10A2 target of its
+        // own through vertex and fragment, the encoder's shaders, which read the frame at
+        // FilterSourceBinding and the output's HDROutputConstants at the fragment uniforms.
+        // Set before the title runs.
+        void setHDREncoder(ShaderHandle vertex, ShaderHandle fragment);
+        // Frames shown as HDR10 from the next present on, with these luminances, or as they
+        // are. From any thread.
+        void setHDROutput(std::optional<HDROutput> output);
 
         // The frame being recorded, or the next one between frames: the frames presented.
         std::uint64_t frameIndex() const noexcept
@@ -264,6 +291,9 @@ namespace brunner::render
             // matrix's rows as its shader reads them.
             Extent FilterSize;
             std::array<float, 12> FilterRows = {};
+            // The HDR encoder's, alike.
+            Extent EncoderSize;
+            std::array<float, 4> EncoderConstants = {};
         };
 
         void record(Command command);
@@ -288,6 +318,8 @@ namespace brunner::render
         // Draws present's source through the colour matrix where one is set, returning what
         // to show instead, or the source.
         TargetHandle filterColours(Backend& backend, const PresentInfo& present);
+        // Encodes present's source as HDR10 where the output is, so marking present.
+        void encodeHDR(Backend& backend, PresentInfo& present);
 
         std::unique_ptr<Backend> m_Backend;
         bool m_Threaded;
@@ -302,8 +334,12 @@ namespace brunner::render
         ShaderHandle m_FilterVertex, m_FilterFragment;
         // Given when the filter is set, made by the presenting thread.
         TargetHandle m_FilterTarget;
-        std::mutex m_MatrixMutex;
+        // Guards the colour matrix and the HDR output, set from any thread.
+        std::mutex m_OutputMutex;
         std::optional<std::array<float, 9>> m_ColourMatrix;
+        ShaderHandle m_EncoderVertex, m_EncoderFragment;
+        TargetHandle m_EncoderTarget;
+        std::optional<HDROutput> m_HDROutput;
         std::uint32_t m_PassCount = 0;
         std::optional<PassInfo> m_Pass;
         std::uint32_t m_NextTarget = 1;
