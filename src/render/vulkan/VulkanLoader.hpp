@@ -127,6 +127,10 @@
     X(vkCmdSetStencilOp, EXT)                        \
     X(vkCmdSetDepthBiasEnable, EXT)
 
+// Device functions of extensions the renderer uses where the device has them.
+#define BRUNNER_VULKAN_PUSH_DESCRIPTOR_FUNCTIONS(X) \
+    X(vkCmdPushDescriptorSetKHR)
+
 namespace brunner::render
 {
     // The system's Vulkan loader and the functions loaded from it. The members keep the
@@ -147,6 +151,7 @@ namespace brunner::render
         bool loadDeviceFunctions(VkDevice device);
         bool loadSurfaceFunctions(VkInstance instance);
         bool loadSwapchainFunctions(VkDevice device);
+        bool loadPushDescriptorFunctions(VkDevice device);
 
         PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 #define BRUNNER_VULKAN_MEMBER(name) PFN_##name name = nullptr;
@@ -159,6 +164,7 @@ namespace brunner::render
 #undef BRUNNER_VULKAN_EXTENSION_MEMBER
         BRUNNER_VULKAN_SURFACE_FUNCTIONS(BRUNNER_VULKAN_MEMBER)
         BRUNNER_VULKAN_SWAPCHAIN_FUNCTIONS(BRUNNER_VULKAN_MEMBER)
+        BRUNNER_VULKAN_PUSH_DESCRIPTOR_FUNCTIONS(BRUNNER_VULKAN_MEMBER)
 #undef BRUNNER_VULKAN_MEMBER
 
     private:

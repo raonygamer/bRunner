@@ -117,16 +117,19 @@ namespace brunner::render
     bool VulkanRenderer::createDrawResources(std::string& failure)
     {
         const VulkanLoader& vk = *m_Vulkan;
+        // Pushed uniforms are bound at their offsets; uniforms in sets take theirs as
+        // dynamic offsets when the set is bound.
+        const VkDescriptorType uniforms = m_PushDescriptors ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
         std::array<VkDescriptorSetLayoutBinding, binding::FirstTexture + binding::TextureSlots> bindings{};
         bindings[binding::VertexUniforms] = {
             .binding = binding::VertexUniforms,
-            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
+            .descriptorType = uniforms,
             .descriptorCount = 1,
             .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
         };
         bindings[binding::FragmentUniforms] = {
             .binding = binding::FragmentUniforms,
-            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
+            .descriptorType = uniforms,
             .descriptorCount = 1,
             .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
         };
@@ -141,6 +144,7 @@ namespace brunner::render
         }
         const VkDescriptorSetLayoutCreateInfo setLayout{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .flags = m_PushDescriptors ? VkDescriptorSetLayoutCreateFlags{ VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR } : 0,
             .bindingCount = static_cast<std::uint32_t>(bindings.size()),
             .pBindings = bindings.data(),
         };

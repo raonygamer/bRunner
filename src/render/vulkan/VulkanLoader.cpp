@@ -131,4 +131,15 @@ namespace brunner::render
 #undef BRUNNER_VULKAN_LOAD
         return complete;
     }
+
+    bool VulkanLoader::loadPushDescriptorFunctions(VkDevice device)
+    {
+        bool complete = true;
+#define BRUNNER_VULKAN_LOAD(name)                                            \
+    name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); \
+    complete = complete && name;
+        BRUNNER_VULKAN_PUSH_DESCRIPTOR_FUNCTIONS(BRUNNER_VULKAN_LOAD)
+#undef BRUNNER_VULKAN_LOAD
+        return complete;
+    }
 }

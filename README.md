@@ -50,6 +50,7 @@ Use your own copy of the game. Without a path, it runs the `default.xbe` beside 
 For testing and profiling:
 - `BRUNNER_SKIP_FILMS=1` skips the front end's films, all but the menus' backgrounds. It works the way pressing a button does, so a run reaches gameplay in under a minute.
 - `BRUNNER_FALLBACK_SHADERS=always` draws everything with the general shaders, to check them against the specialized ones; `0` turns them off.
+- `BRUNNER_PUSH_DESCRIPTORS=0` has draws allocate descriptor sets, as on devices without `VK_KHR_push_descriptor`, instead of pushing their descriptors.
 - `BRUNNER_WRITE_TRACKING=0` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `BRUNNER_UNCAPPED=1` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs. The game's own timing is left as it is, so it runs faster than it should.
 - `BRUNNER_GPU_THREADS` sets the threads the graphics work on apart from the game's: `2` gives the NV2A layer and the renderer one each, `1` one for both, and `0` none, decoding and rendering on the game's own thread as each draw is made. By default it is `2` on processors that run six threads or more at once, and `1` below.

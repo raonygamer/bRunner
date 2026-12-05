@@ -104,31 +104,53 @@ namespace brunner::render
             }
         }
 
-        const std::array<VkDescriptorBufferInfo, 2> buffers{ {
-            { key.VertexUniforms, 0, key.VertexRange },
-            { key.FragmentUniforms, 0, key.FragmentRange },
+        DescriptorWrites writes;
+        describe(key, set, writes);
+        vk.vkUpdateDescriptorSets(m_Device, static_cast<std::uint32_t>(writes.Writes.size()), writes.Writes.data(), 0, nullptr);
+        slot.DescriptorSets.emplace(key, set);
+        return set;
+    }
+
+    void VulkanRenderer::pushDescriptors(const DescriptorKey& key)
+    {
+        if (m_Pushed == key)
+        {
+            return;
+        }
+        DescriptorWrites writes;
+        describe(key, VK_NULL_HANDLE, writes);
+        m_Vulkan->vkCmdPushDescriptorSetKHR(m_Frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, static_cast<std::uint32_t>(writes.Writes.size()), writes.Writes.data());
+        m_Pushed = key;
+    }
+
+    void VulkanRenderer::describe(const DescriptorKey& key, VkDescriptorSet set, DescriptorWrites& writes) const
+    {
+        // Pushed uniforms are at their offsets; a set's take theirs when it is bound.
+        const VkDescriptorType uniforms = m_PushDescriptors ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+        writes.Buffers = { {
+            { key.VertexUniforms, key.Offsets[0], key.VertexRange },
+            { key.FragmentUniforms, key.Offsets[1], key.FragmentRange },
         } };
-        std::array<VkDescriptorImageInfo, binding::TextureSlots> images{};
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)
         {
-            images[i] = { key.Samplers[i], key.Views[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+            writes.Images[i] = { key.Samplers[i], key.Views[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         }
-        const std::array<VkWriteDescriptorSet, 3> writes{ {
+        writes.Writes = { {
             {
                 .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                 .dstSet = set,
                 .dstBinding = binding::VertexUniforms,
                 .descriptorCount = 1,
-                .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-                .pBufferInfo = &buffers[0],
+                .descriptorType = uniforms,
+                .pBufferInfo = &writes.Buffers[0],
             },
             {
                 .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                 .dstSet = set,
                 .dstBinding = binding::FragmentUniforms,
                 .descriptorCount = 1,
-                .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-                .pBufferInfo = &buffers[1],
+                .descriptorType = uniforms,
+                .pBufferInfo = &writes.Buffers[1],
             },
             {
                 // Consecutive bindings of one type are written as one array.
@@ -137,12 +159,9 @@ namespace brunner::render
                 .dstBinding = binding::FirstTexture,
                 .descriptorCount = binding::TextureSlots,
                 .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                .pImageInfo = images.data(),
+                .pImageInfo = writes.Images.data(),
             },
         } };
-        vk.vkUpdateDescriptorSets(m_Device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
-        slot.DescriptorSets.emplace(key, set);
-        return set;
     }
 
     void VulkanRenderer::draw(const PassInfo& pass, const DrawCall& call)
@@ -308,8 +327,13 @@ namespace brunner::render
         key.VertexRange = m_VertexUniforms.Size;
         key.FragmentUniforms = m_FragmentUniforms.Buffer;
         key.FragmentRange = m_FragmentUniforms.Size;
-        const VkDescriptorSet set = descriptorSet(key);
-        if (!set)
+        const std::array<std::uint32_t, 2> uniformOffsets{ static_cast<std::uint32_t>(m_VertexUniforms.Offset), static_cast<std::uint32_t>(m_FragmentUniforms.Offset) };
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        if (m_PushDescriptors)
+        {
+            key.Offsets = uniformOffsets;
+        }
+        else if (set = descriptorSet(key); !set)
         {
             return;
         }
@@ -320,8 +344,14 @@ namespace brunner::render
             vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, drawPipeline);
             m_BoundPipeline = drawPipeline;
         }
-        const std::array<std::uint32_t, 2> uniformOffsets{ static_cast<std::uint32_t>(m_VertexUniforms.Offset), static_cast<std::uint32_t>(m_FragmentUniforms.Offset) };
-        vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &set, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
+        if (m_PushDescriptors)
+        {
+            pushDescriptors(key);
+        }
+        else
+        {
+            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &set, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
+        }
         if (description.BindingCount)
         {
             vk.vkCmdBindVertexBuffers(commands, 0, description.BindingCount, vertexBuffers.data(), vertexOffsets.data());

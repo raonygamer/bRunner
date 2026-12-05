@@ -124,7 +124,8 @@ namespace brunner::render
             std::byte* Pointer = nullptr;
         };
 
-        // What a descriptor set holds; draws that hold the same share one set a frame.
+        // What a descriptor set holds; draws that hold the same share one set a frame. Pushed,
+        // with the uniforms' offsets.
         struct DescriptorKey
         {
             VkBuffer VertexUniforms = VK_NULL_HANDLE;
@@ -133,8 +134,18 @@ namespace brunner::render
             VkDeviceSize FragmentRange = 0;
             std::array<VkImageView, binding::TextureSlots> Views{};
             std::array<VkSampler, binding::TextureSlots> Samplers{};
+            std::array<std::uint32_t, 2> Offsets{};
 
             friend bool operator==(const DescriptorKey&, const DescriptorKey&) = default;
+        };
+
+        // The writes of a key's descriptors, which point into their own arrays: not to be
+        // copied once described.
+        struct DescriptorWrites
+        {
+            std::array<VkDescriptorBufferInfo, 2> Buffers{};
+            std::array<VkDescriptorImageInfo, binding::TextureSlots> Images{};
+            std::array<VkWriteDescriptorSet, 3> Writes{};
         };
 
         struct DescriptorKeyHash
@@ -229,7 +240,12 @@ namespace brunner::render
         StreamAllocation stream(VkDeviceSize size, VkDeviceSize alignment);
         VkDeviceMemory allocate(const VkMemoryRequirements& requirements, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags fallback);
         VkSampler sampler(const SamplerDescription& description);
+        bool devicePushesDescriptors(VkPhysicalDevice device) const;
+        // The writes of key's descriptors into set, or pushed with none.
+        void describe(const DescriptorKey& key, VkDescriptorSet set, DescriptorWrites& writes) const;
         VkDescriptorSet descriptorSet(const DescriptorKey& key);
+        // Pushes key's descriptors, unless the last push in the frame's commands was the same.
+        void pushDescriptors(const DescriptorKey& key);
         // Where the frame's uploads to a resource are recorded: ahead of the frame, or in
         // order with its draws where one already read the resource, in frame used.
         VkCommandBuffer uploadCommands(std::uint64_t used);
@@ -260,6 +276,11 @@ namespace brunner::render
         std::uint32_t m_NextInternal = 0x80000000;
         // Empty textures of each type, for slots a draw leaves empty.
         std::array<TextureHandle, 3> m_EmptyTextures{};
+        // Draws push their descriptors into the commands, with no set to allocate, where the
+        // device has VK_KHR_push_descriptor; elsewhere they allocate sets from pools reset
+        // each frame. BRUNNER_PUSH_DESCRIPTORS=0 allocates sets.
+        bool m_PushDescriptors = false;
+        std::optional<DescriptorKey> m_Pushed;
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
         std::unique_ptr<VulkanPipelines> m_Pipelines;

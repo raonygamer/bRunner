@@ -508,6 +508,27 @@ namespace brunner::render
         return feature.graphicsPipelineLibrary && property.graphicsPipelineLibraryFastLinking;
     }
 
+    bool VulkanRenderer::devicePushesDescriptors(VkPhysicalDevice device) const
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        std::uint32_t count = 0;
+        vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
+        std::vector<VkExtensionProperties> extensions(count);
+        vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
+        const bool offered = std::ranges::any_of(extensions, [](const VkExtensionProperties& extension)
+        {
+            return std::strcmp(extension.extensionName, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) == 0;
+        });
+        if (!offered)
+        {
+            return false;
+        }
+        VkPhysicalDevicePushDescriptorPropertiesKHR property{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR };
+        VkPhysicalDeviceProperties2 properties{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &property };
+        vk.vkGetPhysicalDeviceProperties2(device, &properties);
+        return property.maxPushDescriptors >= binding::FirstTexture + binding::TextureSlots;
+    }
+
     bool VulkanRenderer::deviceCanPresent(VkPhysicalDevice device, std::uint32_t family) const
     {
         const VulkanLoader& vk = *m_Vulkan;
@@ -547,6 +568,9 @@ namespace brunner::render
         const char* fallbackSetting = std::getenv("BRUNNER_FALLBACK_SHADERS");
         m_Capabilities.FallbackShaders = !(fallbackSetting && std::string_view(fallbackSetting) == "0") && deviceLinksQuickly(m_PhysicalDevice);
         m_FallbackAlways = m_Capabilities.FallbackShaders && fallbackSetting && std::string_view(fallbackSetting) == "always";
+        // Draws push their descriptors where the device pushes as many as a draw has.
+        const char* pushSetting = std::getenv("BRUNNER_PUSH_DESCRIPTORS");
+        m_PushDescriptors = !(pushSetting && std::string_view(pushSetting) == "0") && devicePushesDescriptors(m_PhysicalDevice);
         VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraries{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT,
             .graphicsPipelineLibrary = VK_TRUE,
@@ -576,6 +600,10 @@ namespace brunner::render
             extensions.push_back(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
             extensions.push_back(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
         }
+        if (m_PushDescriptors)
+        {
+            extensions.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
+        }
         const VkDeviceCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
             .pNext = &features,
@@ -599,6 +627,10 @@ namespace brunner::render
             logLine("vulkan: the driver lacks swapchain functions; rendering offscreen");
             vk.vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
             m_Surface = VK_NULL_HANDLE;
+        }
+        if (m_PushDescriptors && !vk.loadPushDescriptorFunctions(m_Device))
+        {
+            m_PushDescriptors = false;
         }
         vk.vkGetDeviceQueue(m_Device, m_QueueFamily, 0, &m_Queue);
         return true;
@@ -915,6 +947,7 @@ namespace brunner::render
         slot.DescriptorPoolIndex = 0;
         slot.DescriptorSets.clear();
         m_BoundPipeline = VK_NULL_HANDLE;
+        m_Pushed.reset();
         m_VertexUniforms = {};
         m_FragmentUniforms = {};
         const VkCommandBufferBeginInfo begin{
