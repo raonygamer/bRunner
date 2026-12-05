@@ -5,6 +5,7 @@
 #include <brunner/shader/nv2a/SurfaceShaders.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace brunner::nv2a
 {
@@ -34,6 +35,65 @@ namespace brunner::nv2a
         // the same memory are told apart.
         constexpr std::uint32_t ZetaKey = 0x100;
         constexpr std::uint32_t Z24S8Key = ZetaKey | static_cast<std::uint32_t>(ZetaFormat::Z24S8);
+        // The least scale a render height gives, and how far one must move to be taken.
+        constexpr float LeastScale = 0.1f;
+        constexpr float ScaleTolerance = 1e-4f;
+    }
+
+    render::Extent GPU::scaled(render::Extent size) const noexcept
+    {
+        if (m_Scale == 1.0f)
+        {
+            return size;
+        }
+        return {
+            std::max(1u, static_cast<std::uint32_t>(std::lround(static_cast<float>(size.Width) * m_Scale))),
+            std::max(1u, static_cast<std::uint32_t>(std::lround(static_cast<float>(size.Height) * m_Scale))),
+        };
+    }
+
+    render::Rect GPU::scaledArea(const render::Rect& area) const noexcept
+    {
+        if (m_Scale == 1.0f)
+        {
+            return area;
+        }
+        const auto edge = [this](std::int64_t position, std::uint32_t most)
+        {
+            const std::int64_t scaledPosition = std::lround(static_cast<double>(position) * m_Scale);
+            return static_cast<std::int32_t>(std::clamp<std::int64_t>(scaledPosition, 0, most));
+        };
+        const std::int32_t left = edge(area.X, m_PassTargetSize.Width);
+        const std::int32_t top = edge(area.Y, m_PassTargetSize.Height);
+        const std::int32_t right = edge(std::int64_t{ area.X } + area.Width, m_PassTargetSize.Width);
+        const std::int32_t bottom = edge(std::int64_t{ area.Y } + area.Height, m_PassTargetSize.Height);
+        return { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
+    }
+
+    void GPU::rescale(std::uint32_t presentedHeight)
+    {
+        const std::uint32_t height = m_RenderHeight.load(std::memory_order_relaxed);
+        const float wanted = height != 0 && presentedHeight != 0 ? std::max(static_cast<float>(height) / static_cast<float>(presentedHeight), LeastScale) : 1.0f;
+        if (std::fabs(wanted - m_Scale) <= ScaleTolerance)
+        {
+            return;
+        }
+        logLine("nv2a: surfaces render at {:.3f} times their size", wanted);
+        m_Renderer.endPass();
+        // The renderer keeps each target until the frames that use it are done.
+        for (const auto& [key, entry] : m_Targets)
+        {
+            if (entry.Handle)
+            {
+                m_Renderer.destroyTarget(entry.Handle);
+            }
+        }
+        m_Targets.clear();
+        m_PassColorEntry = nullptr;
+        m_PassDepthEntry = nullptr;
+        m_PassColor = {};
+        m_PassDepth = {};
+        m_Scale = wanted;
     }
 
     std::size_t GPU::TargetKeyHash::operator()(const TargetKey& key) const noexcept
@@ -168,7 +228,7 @@ namespace brunner::nv2a
             return it->second.Handle;
         }
         const render::TargetDescription description{
-            .Size = { key.Width, key.Height },
+            .Size = scaled({ key.Width, key.Height }),
             .PixelFormat = format,
             .TitleAddress = key.Address,
         };
@@ -260,7 +320,8 @@ namespace brunner::nv2a
         {
             call.Pipeline.ColorFormat = renderFormat(ColorFormat::A8R8G8B8);
         }
-        call.State.Viewport = { 0, 0, size.Width, size.Height };
+        const render::Extent target = scaled(size);
+        call.State.Viewport = { 0, 0, target.Width, target.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
         render::TextureBinding& slot = call.Textures[shader::nv2a::SurfaceSourceBinding - render::binding::FirstTexture];
@@ -273,7 +334,7 @@ namespace brunner::nv2a
             .W = render::AddressMode::ClampToEdge,
         };
         m_Renderer.endPass();
-        m_Renderer.beginPass(toDepth ? render::TargetHandle{} : destination, toDepth ? destination : render::TargetHandle{}, size, false);
+        m_Renderer.beginPass(toDepth ? render::TargetHandle{} : destination, toDepth ? destination : render::TargetHandle{}, target, false);
         m_Renderer.draw(call);
         m_Renderer.endPass();
         return true;
@@ -355,7 +416,8 @@ namespace brunner::nv2a
         m_PassColor = color;
         m_PassDepth = depth;
         m_PassSize = size;
-        m_Renderer.beginPass(color, depth, size, color && m_Color.Memory.Address == m_BackBuffer);
+        m_PassTargetSize = scaled(size);
+        m_Renderer.beginPass(color, depth, m_PassTargetSize, color && m_Color.Memory.Address == m_BackBuffer);
     }
 
     void GPU::noteWrites(bool color, bool depth)
@@ -383,7 +445,7 @@ namespace brunner::nv2a
             .Stencil = request.Stencil,
             .DepthValue = request.DepthValue,
             .StencilValue = request.StencilValue,
-            .Area = request.Area,
+            .Area = scaledArea(request.Area),
         };
         // A8R8G8B8 to red, green, blue and alpha.
         for (int channel = 0; channel < 3; channel++)
@@ -511,7 +573,7 @@ namespace brunner::nv2a
 
     void GPU::present(const ColorSurface& source)
     {
-        const render::Extent size{ source.Memory.Width, source.Memory.Height };
+        const render::Extent size = scaled({ source.Memory.Width, source.Memory.Height });
         render::TargetHandle shown = colorTarget(source);
         if (shown && !m_GammaIdentity)
         {
@@ -524,5 +586,7 @@ namespace brunner::nv2a
         m_Renderer.present(shown, size);
         m_Textures.sweep(m_Renderer.frameIndex());
         m_Vertices.sweep(m_Renderer.frameIndex());
+        // Between frames, so that each is drawn at one scale.
+        rescale(source.Memory.Height);
     }
 }

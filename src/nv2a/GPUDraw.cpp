@@ -546,7 +546,7 @@ namespace brunner::nv2a
         state.DepthBiasConstant = m_Kelvin.floatValue(SetPolygonOffsetBias);
         state.DepthBiasSlope = m_Kelvin.floatValue(SetPolygonOffsetScaleFactor);
         state.BlendConstant = colorOf(m_Kelvin.value(SetBlendColor));
-        state.Viewport = { 0, 0, m_PassSize.Width, m_PassSize.Height };
+        state.Viewport = { 0, 0, m_PassTargetSize.Width, m_PassTargetSize.Height };
         state.Scissor = state.Viewport;
     }
 

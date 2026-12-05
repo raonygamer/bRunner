@@ -133,7 +133,7 @@ namespace brunner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 4;
+        static constexpr std::uint32_t CurrentVersion = 5;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;

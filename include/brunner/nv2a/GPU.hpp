@@ -15,6 +15,7 @@
 #include <brunner/shader/nv2a/ShaderInterface.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <span>
@@ -105,6 +106,15 @@ namespace brunner::nv2a
         void setGammaRamp(std::span<const std::uint8_t, GammaEntries> red, std::span<const std::uint8_t, GammaEntries> green, std::span<const std::uint8_t, GammaEntries> blue);
         // Ends the frame, showing source through the gamma ramp.
         void present(const ColorSurface& source);
+
+        // The height, in pixels, that the title's surfaces are rendered at for the surface
+        // it presents, every other surface scaled the same; 0 renders them at their own
+        // size. Taken at the next present, which makes the surfaces anew at the new scale.
+        // From any thread.
+        void setRenderHeight(std::uint32_t pixels) noexcept
+        {
+            m_RenderHeight.store(pixels, std::memory_order_relaxed);
+        }
 
     private:
         struct TargetKey
@@ -226,10 +236,24 @@ namespace brunner::nv2a
         render::ShaderHandle m_DepthToColorShader;
         render::ShaderHandle m_ColorToDepthShader;
         bool m_ConversionFailed = false;
-        // The open pass's targets and size.
+        // The size a surface of size is rendered at, at m_Scale.
+        render::Extent scaled(render::Extent size) const noexcept;
+        // An area of the open pass's surfaces, in its targets' pixels: its edges rounded as
+        // sizes are, so that what covers a surface covers its target.
+        render::Rect scaledArea(const render::Rect& area) const noexcept;
+        // Takes the render height asked for, at a present: a new scale drops the targets,
+        // which are made again at it as they are drawn into.
+        void rescale(std::uint32_t presentedHeight);
+
+        // Wanted, from any thread; taken by present.
+        std::atomic<std::uint32_t> m_RenderHeight{ 0 };
+        // Target pixels per surface pixel, on the GPU's thread.
+        float m_Scale = 1.0f;
+        // The open pass's targets and size, in the surfaces' pixels, and its targets' size.
         render::TargetHandle m_PassColor;
         render::TargetHandle m_PassDepth;
         render::Extent m_PassSize;
+        render::Extent m_PassTargetSize;
         // The open pass's entries in m_Targets, which stay put as others are added.
         TargetEntry* m_PassColorEntry = nullptr;
         TargetEntry* m_PassDepthEntry = nullptr;

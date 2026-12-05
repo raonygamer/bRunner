@@ -17,6 +17,11 @@ namespace brunner
         class Direct3D;
     }
 
+    namespace nv2a
+    {
+        class GPU;
+    }
+
     namespace platform
     {
         class AudioOutput;
@@ -37,7 +42,7 @@ namespace brunner
     class PresentationControl final : public Presentation
     {
     public:
-        PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, platform::AudioOutput& audio, d3d::Direct3D& direct3D);
+        PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D);
         ~PresentationControl();
         PresentationControl(const PresentationControl&) = delete;
         PresentationControl& operator=(const PresentationControl&) = delete;
@@ -46,21 +51,28 @@ namespace brunner
         void setColourMatrix(std::optional<std::array<float, 9>> matrix) override;
         float framesPerSecond() const noexcept override;
         void requestExit() noexcept override;
+        void setRenderResolution(std::uint32_t percent) noexcept override;
+        std::array<std::uint32_t, 2> outputSize() const noexcept override;
 
         // Lets the title run and the sound play, for good: before the title is stopped.
         void release() noexcept;
 
     private:
         void watch(std::stop_token stop);
+        // Hands the GPU the height to render at, from the window's and the percent.
+        void applyRenderResolution() noexcept;
 
         bjit::Recompiler& m_Recompiler;
         platform::Window* m_Window;
         render::Renderer& m_Renderer;
+        nv2a::GPU& m_GPU;
         platform::AudioOutput& m_Audio;
         d3d::Direct3D& m_Direct3D;
         std::atomic<bool> m_PauseUnfocused{ false };
         std::atomic<bool> m_Released{ false };
         std::atomic<float> m_FramesPerSecond{ 0.f };
+        // Of the window's height; 0 for the surfaces' own size.
+        std::atomic<std::uint32_t> m_RenderPercent{ 0 };
         // Last, so that it stops before what it watches goes.
         std::jthread m_Watcher;
     };
