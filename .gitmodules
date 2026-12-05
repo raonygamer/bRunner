@@ -12,7 +12,8 @@
 	url = https://github.com/KhronosGroup/SPIRV-Headers.git
 [submodule "vendor/SDL"]
 	path = vendor/SDL
-	url = https://github.com/libsdl-org/SDL.git
+	url = https://github.com/raonygamer/SDL.git
+	branch = brunner-3.4.16
 [submodule "vendor/json"]
 	path = vendor/json
 	url = https://github.com/nlohmann/json.git
