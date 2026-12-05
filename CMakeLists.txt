@@ -73,6 +73,7 @@ enable_testing()
 add_library(bRunnerCore STATIC
     src/Diagnostics.cpp
     src/frontend/FilmSkip.cpp
+    src/game/FrameYield.cpp
     src/hooks/MidHooks.cpp
     src/apu/ADPCM.cpp
     src/apu/Mixer.cpp

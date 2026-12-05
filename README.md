@@ -13,6 +13,7 @@ bRunner is incomplete. On Linux, BLACK plays its videos and menus at full speed 
 - Z24S8 depth the title reads as A8R8G8B8 colors, or colors it reuses as depth, are converted on the GPU without the stencil, which reads as zero; 16-bit depth is not shared with color.
 - Vertex arrays and textures are copied to the GPU again only when bJIT reports writes to their pages, and vertex arrays that stay unchanged are kept in GPU buffers. bJIT marks the pages each of the game's stores writes, so asking costs no system call, the same on Windows and Linux.
 - Pipelines no earlier run used are built in the background while their draws use general shaders, which interpret the NV2A state at run time, linked from graphics pipeline libraries. On drivers without fast-linking graphics pipeline libraries, those draws wait for their pipelines instead. Pipelines of earlier runs are built before their draws.
+- BLACK gives its other threads the processor at the end of most frames by sleeping a millisecond every third frame, as the console had one processor for them all; bRunner has the thread yield without sleeping instead, which took the first level from 800 to 1130 fps uncapped. The longer sleeps the game paces some of its states with are left as they are.
 - There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
 - The Windows build, cross-compiled from Linux, runs the game under Wine, which serves only as a test harness; it has not been run on Windows itself yet.
 

@@ -4,6 +4,7 @@
 #include "d3d/Direct3D.hpp"
 #include "dsound/DirectSound.hpp"
 #include "frontend/FilmSkip.hpp"
+#include "game/FrameYield.hpp"
 #include "hooks/MidHooks.hpp"
 #include "nv2a/GPU.hpp"
 #include "nv2a/GPUThread.hpp"
@@ -205,6 +206,7 @@ int main(int argc, char** argv)
         {
             brunner::frontend::skipFilms(hooks);
         }
+        brunner::game::yieldWithoutSleeping(hooks, recompiler);
         // For measuring: BRUNNER_UNCAPPED=1 lets the title's frames go without waiting for
         // the display, at whatever rate it reaches; its timing is not adjusted for that.
         const char* uncapped = std::getenv("BRUNNER_UNCAPPED");
