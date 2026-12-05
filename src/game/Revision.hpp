@@ -25,7 +25,7 @@ namespace brunner::game
     // another executable.
     std::optional<Revision> identify(const bjit::XBEImage& image);
 
-    // Chooses the release that USAAddress maps to: once, before the title runs.
+    // Chooses the release that Address maps to: once, before the title runs.
     void select(Revision revision);
     Revision selected();
 
@@ -35,7 +35,7 @@ namespace brunner::game
     // by 0x20. It reorders some of the game's vtables in .rdata (0x284290 to 0x285700) and
     // changes the code of a few functions (0x118390 to 0x118460, 0x11A2C0, 0x11BAF0 and the
     // language's setup at 0x1F8100); nothing named is there.
-    struct USAAddress
+    struct Address
     {
         bjit::Address Value;
 
@@ -43,7 +43,7 @@ namespace brunner::game
         operator bjit::Address() const noexcept;
 
         template <std::integral T>
-        constexpr USAAddress operator+(T offset) const noexcept
+        constexpr Address operator+(T offset) const noexcept
         {
             return { static_cast<bjit::Address>(Value + offset) };
         }

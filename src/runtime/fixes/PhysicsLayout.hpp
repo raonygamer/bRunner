@@ -68,7 +68,7 @@ namespace brunner::runtime::fixes::layout
 
     struct PhysicsSystem
     {
-        static constexpr game::USAAddress Current{ 0x002D45F4 };
+        static constexpr game::Address Current{ 0x002D45F4 };
 
         bjit::Pointer32<PhysicsSolver> Active;
 

@@ -12,15 +12,31 @@ namespace brunner::frontend::layout
 {
     using bjit::Address;
 
+    // A playing film's decoder, which shows a frame each FrameLength of its clock and steps
+    // the clock by ClockStep each update (0x206180). Both are the game's when the film
+    // starts.
+    struct FilmMovie
+    {
+        std::byte Unknown0[0x54];
+        float FrameLength;
+        float FrameTimestamp;
+        float ClockStep;
+    };
+
+    static_assert(offsetof(FilmMovie, FrameLength) == 0x54 && offsetof(FilmMovie, ClockStep) == 0x5C);
+
     // The player of the front end's films: the logos, the attract loop, the menus'
     // backgrounds and the cinematics between missions.
     struct FilmPlayer
     {
-        std::byte Unknown0[0x84];
+        // The playing film's decoder, if any.
+        bjit::Pointer32<FilmMovie> Movie;
+        std::byte Unknown4[0x84 - 0x4];
         // The film's file name, which 0x1F3640 copies in.
         char Name[8];
         std::byte Unknown8C[0x1A8 - 0x8C];
         // From 2 to 0x1C while a film plays (0x209D40, 0x1F3600); 0x37 once it is done.
+        // From 4 on, its decoder runs.
         std::uint32_t State;
         std::byte Unknown1AC[0x1B9 - 0x1AC];
         // Ends the playing film, as a press does (0x1F3688).
@@ -58,6 +74,6 @@ namespace brunner::frontend::layout
 
     static_assert(sizeof(FilmEntry) == 12);
 
-    inline constexpr game::USAAddress FilmTable{ 0x0029D9C8 };
+    inline constexpr game::Address FilmTable{ 0x0029D9C8 };
     inline constexpr std::uint32_t FilmCount = 26;
 }

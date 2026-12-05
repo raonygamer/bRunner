@@ -72,13 +72,15 @@ namespace brunner::runtime::fixes::layout
         std::uint32_t Type;
         std::uint32_t Unknown14;
         std::uint32_t Hash;
-        std::byte Unknown1C[0x88 - 0x1C];
+        // The clip's length in frames, which a reload's blur holds for (0x17B30F).
+        float Frames;
+        std::byte Unknown20[0x88 - 0x20];
         std::array<AnimationFade, 8> Fades;
         // The fade the clip started last.
         std::int16_t FadeSlot;
     };
 
-    static_assert(offsetof(AnimationClip, Type) == 0x10 && offsetof(AnimationClip, Hash) == 0x18);
+    static_assert(offsetof(AnimationClip, Type) == 0x10 && offsetof(AnimationClip, Hash) == 0x18 && offsetof(AnimationClip, Frames) == 0x1C);
     static_assert(offsetof(AnimationClip, Fades) == 0x88 && offsetof(AnimationClip, FadeSlot) == 0x1C8);
 
     // A player's animation, which the update at 0x17B130 takes as its one argument.

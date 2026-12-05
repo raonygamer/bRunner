@@ -21,9 +21,9 @@ namespace brunner::runtime::fixes::layout
     struct GameTimer
     {
         // The frames shown, which the update compares with the last it saw (0xBE3F3).
-        static constexpr game::USAAddress Frame{ 0x002F4368 };
+        static constexpr game::Address Frame{ 0x002F4368 };
         // The seconds of a step at the console's frame rate: a thirtieth.
-        static constexpr game::USAAddress RetailStep{ 0x002F3A38 };
+        static constexpr game::Address RetailStep{ 0x002F3A38 };
 
         std::uint32_t LastFrame;
         std::byte Unknown4[0xC - 0x4];
@@ -64,7 +64,7 @@ namespace brunner::runtime::fixes::layout
     struct World
     {
         // Read as the world by the loader's wait at 0x1F9130.
-        static constexpr game::USAAddress Current{ 0x002D45D4 };
+        static constexpr game::Address Current{ 0x002D45D4 };
 
         GameTimer Timer;
         std::byte Unknown24[0x30 - sizeof(GameTimer)];
@@ -78,4 +78,22 @@ namespace brunner::runtime::fixes::layout
     };
 
     static_assert(sizeof(GameTimer) == 0x24 && offsetof(World, Local) == 0x30);
+
+    // The game, which keeps the clock the front end's films and the player's animations
+    // take their steps from (0x17B314, 0x206180).
+    struct Game
+    {
+        static constexpr game::Address Current{ 0x002D45F0 };
+
+        std::byte Unknown0[0x20120];
+        GameTimer Timer;
+
+        static Game* get()
+        {
+            const Address game = bjit::load<Address>(Current);
+            return game ? bjit::toPointer<Game>(game) : nullptr;
+        }
+    };
+
+    static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
 }

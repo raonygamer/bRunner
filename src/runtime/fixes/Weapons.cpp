@@ -214,11 +214,22 @@ namespace brunner::runtime::fixes
                 sway.Motion->Sway = sway.Gains;
             }
         }
+
+        // A reload's blur, set in the player's animation update with the clip in ECX and
+        // its frames times the game's step in XMM0: movss xmm1, [0x295C6C]; xorps xmm2, xmm2.
+        constexpr CodeSite s_ReloadBlur{ 0x0017B31C, "F3 0F 10 0D ? ? ? ? 0F 57 D2 F3 0F 59 C1" };
+
+        // The blur holds for the clip's frames at the console's frame rate, not this frame's.
+        void holdReloadBlur(bjit::InstructionContext& context)
+        {
+            const auto* clip = bjit::toPointer<const layout::AnimationClip>(context.registerValue(bjit::Register::ECX));
+            context.xmm(0).F32[0] = clip->Frames * FrameClock::retailSeconds();
+        }
     }
 
     void timeWeaponsInFrameTime(bjit::Recompiler& recompiler)
     {
-        constexpr std::array sites{ s_FireUpdate, s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimationUpdate, s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway };
+        constexpr std::array sites{ s_FireUpdate, s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimationUpdate, s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway, s_ReloadBlur };
         if (!present(game::CodeSearch(recompiler), "weapons' timing", sites))
         {
             return;
@@ -247,6 +258,7 @@ namespace brunner::runtime::fixes
         hooks.hookInstruction(s_Recoil.Address, &recoil);
         hooks.hookInstruction(s_BeginSway.Address, &beginSway);
         hooks.hookInstruction(s_EndSway.Address, &endSway);
+        hooks.hookInstruction(s_ReloadBlur.Address, &holdReloadBlur);
     }
 
     namespace

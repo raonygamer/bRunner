@@ -56,7 +56,7 @@ namespace brunner::game
         return s_Selected.load(std::memory_order_relaxed);
     }
 
-    USAAddress::operator bjit::Address() const noexcept
+    Address::operator bjit::Address() const noexcept
     {
         if (selected() == Revision::USA)
         {

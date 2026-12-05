@@ -25,7 +25,7 @@ namespace brunner::xinput::layout
         std::uint32_t PreviousConnected;
 
         // XDEVICE_TYPE_GAMEPAD, which BLACK passes (0xC22C0, 0xC2308).
-        static constexpr game::USAAddress Gamepad{ 0x0027CF4C };
+        static constexpr game::Address Gamepad{ 0x0027CF4C };
     };
 
     static_assert(sizeof(DeviceType) == 0xC);

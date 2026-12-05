@@ -67,6 +67,7 @@ add_library(bRunnerCore STATIC
     src/game/Revision.cpp
     src/runtime/fixes/CodeSite.cpp
     src/runtime/fixes/FrameClock.cpp
+    src/runtime/fixes/FrontEnd.cpp
     src/runtime/fixes/GameFixes.cpp
     src/runtime/fixes/LoaderWait.cpp
     src/runtime/fixes/Physics.cpp

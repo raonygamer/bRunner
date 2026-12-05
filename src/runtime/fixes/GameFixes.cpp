@@ -1,6 +1,7 @@
 #include "runtime/fixes/GameFixes.hpp"
 
 #include "runtime/fixes/FrameClock.hpp"
+#include "runtime/fixes/FrontEnd.hpp"
 #include "runtime/fixes/LoaderWait.hpp"
 #include "runtime/fixes/Physics.hpp"
 #include "runtime/fixes/ProfileMessages.hpp"
@@ -25,6 +26,8 @@ namespace brunner::runtime::fixes
         stepDebrisInFrameTime(recompiler);
         timeWeaponsInFrameTime(recompiler);
         movePlayerInFrameTime(recompiler);
+        timeMenusInFrameTime(recompiler);
+        timeFilmsInFrameTime(recompiler);
         return fixes;
     }
 }

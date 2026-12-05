@@ -165,8 +165,8 @@ namespace brunner::dsound::layout
     // The rest of the object is the replacement's own.
     struct Stream
     {
-        static constexpr game::USAAddress MediaObjectVtable{ 0x002838A0 };
-        static constexpr game::USAAddress SecondVtable{ 0x00283890 };
+        static constexpr game::Address MediaObjectVtable{ 0x002838A0 };
+        static constexpr game::Address SecondVtable{ 0x00283890 };
         static constexpr std::uint32_t Size = 0x40;
 
         Address Vtable;

@@ -17,7 +17,7 @@ namespace brunner::runtime::fixes
     // between the releases.
     struct CodeSite
     {
-        game::USAAddress Address;
+        game::Address Address;
         std::string_view Code;
     };
 
