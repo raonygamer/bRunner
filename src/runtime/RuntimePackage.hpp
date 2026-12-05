@@ -9,8 +9,7 @@
 namespace brunner::runtime
 {
     // A runtime installed among the mods: a folder whose mod.json has "is_runtime" true and
-    // names this system in its "os" list, with the library for it beside, mod.so or
-    // mod.dll. A manifest without "os" is one made for Windows, as all were before the list.
+    // names, in "executables", its library for this system, which is in the folder.
     struct RuntimePackage
     {
         std::filesystem::path Directory;

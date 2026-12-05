@@ -59,18 +59,26 @@ namespace brunner::runtime
             return pins;
         }
 
-        bool runsHere(const nlohmann::json& manifest)
+        // The package's library for this system, as its manifest's "executables" names it: a
+        // file in the package's own folder.
+        std::optional<std::string> executable(const nlohmann::json& manifest)
         {
-            const std::string_view system = platform::SharedLibrary::systemName();
-            if (!manifest.contains("os"))
+            const auto executables = manifest.find("executables");
+            if (executables == manifest.end() || !executables->is_object())
             {
-                return system == "windows";
+                return std::nullopt;
             }
-            const nlohmann::json& systems = manifest["os"];
-            return systems.is_array() && std::ranges::any_of(systems, [system](const nlohmann::json& name)
+            const auto file = executables->find(std::string(platform::SharedLibrary::systemName()));
+            if (file == executables->end() || !file->is_string())
             {
-                return name.is_string() && name.get<std::string>() == system;
-            });
+                return std::nullopt;
+            }
+            const std::string name = file->get<std::string>();
+            if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+            {
+                return std::nullopt;
+            }
+            return name;
         }
 
         // The runtime in folder, if it is one for this system.
@@ -85,15 +93,15 @@ namespace brunner::runtime
                 }
                 return std::nullopt;
             }
-            if (!manifest->value("is_runtime", false) || !runsHere(*manifest))
+            const std::optional<std::string> library = manifest->value("is_runtime", false) ? executable(*manifest) : std::nullopt;
+            if (!library)
             {
                 return std::nullopt;
             }
             RuntimePackage package;
             package.Directory = folder;
+            package.Library = folder / *library;
             package.ID = manifest->value("id", "");
-            // Named after the package's id, as the library that mods link against.
-            package.Library = folder / platform::SharedLibrary::fileName(package.ID);
             package.UUID = manifest->value("uuid", "");
             package.VersionText = manifest->value("version", "");
             std::ranges::transform(package.UUID, package.UUID.begin(), [](unsigned char c)

@@ -56,15 +56,6 @@ namespace brunner::platform
         return m_Handle ? SDL_LoadFunction(static_cast<SDL_SharedObject*>(m_Handle), symbol.c_str()) : nullptr;
     }
 
-    std::string SharedLibrary::fileName(std::string_view stem)
-    {
-#ifdef _WIN32
-        return std::string(stem) + ".dll";
-#else
-        return std::string(stem) + ".so";
-#endif
-    }
-
     std::string_view SharedLibrary::systemName() noexcept
     {
 #ifdef _WIN32

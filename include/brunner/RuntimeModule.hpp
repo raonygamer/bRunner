@@ -7,8 +7,8 @@
 #include <filesystem>
 
 // The runtime: the one mod that bRunner loads itself, from the mods folder, and that loads
-// the others. Its package holds mod.json, with "is_runtime" true and the systems it runs on
-// in "os", and the library: mod.so on Linux, mod.dll on Windows. The library exports
+// the others. Its package holds mod.json, with "is_runtime" true and its library for each
+// system it runs on in "executables", and the library. The library exports
 // BlackoutQueryRuntime, which bRunner calls with the version it was built for.
 namespace brunner
 {
