@@ -41,7 +41,7 @@ XWIN_ROOT=<xwin splat output> cmake --preset windows-cross
 cmake --build --preset windows-cross
 ```
 
-bJIT and bKRNL are built as shared libraries, `libbjit.so` and `libbkrnl.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it. The runtime is built into `mods/bundled/blackout-runtime` beside the executable; copy the `mods` folder with it too.
+bJIT and bKRNL are built as shared libraries, `libbJIT.so` and `libbKRNL.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it. The runtime is built into `mods/bundled/blackout-runtime` beside the executable; copy the `mods` folder with it too.
 
 Needs CMake 3.25, Ninja and GCC 14 or newer. SDL3, the Khronos headers, nlohmann/json and the runtime are submodules; on Linux, SDL3 needs the X11 or Wayland development headers to open a window. Vulkan needs, at run time and not the SDK, a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. It uses graphics pipeline libraries with fast linking where the driver has them.
 
@@ -70,7 +70,7 @@ The Vulkan backend's checks stay environment variables: `BRUNNER_VULKAN_VALIDATI
 
 ## Mods
 
-The mods folder holds packages, each a folder with a `mod.json` and its library, named as each system names libraries after the package's id without its hyphens: `libblackoutruntime.so` on Linux and `blackoutruntime.dll` on Windows for `blackout-runtime`. A manifest's `executables` names the package's library for each system it is built for. bRunner's own library is `libbrunnercore.so` on Linux and `bRunnerCore.dll` on Windows. bRunner loads one of them itself, the runtime, whose manifest has `is_runtime`: of the runtimes installed in `mods` and `mods/bundled`, the version `enabled.json` pins, else the newest. The runtime loads the rest; see its [README](packages/blackout-runtime/README.md).
+The mods folder holds packages, each a folder with a `mod.json` and its library, named as each system names libraries after the package's id in PascalCase: `libBlackoutRuntime.so` on Linux and `BlackoutRuntime.dll` on Windows for `blackout-runtime`. A manifest's `executables` names the package's library for each system it is built for. bRunner's own library is `libbRunnerCore.so` on Linux and `bRunnerCore.dll` on Windows. bRunner loads one of them itself, the runtime, whose manifest has `is_runtime`: of the runtimes installed in `mods` and `mods/bundled`, the version `enabled.json` pins, else the newest. The runtime loads the rest; see its [README](packages/blackout-runtime/README.md).
 
 Besides bRunner's parts, the context hands the runtime and mods its `Presentation` (`include/brunner/Presentation.hpp`): whether the game pauses while its window is in the background, a colour matrix each frame is shown through, applied on the renderer's thread as it presents, the frames shown a second, and a request to end the run. It hands them the `Disc` (`include/brunner/Disc.hpp`) as well, which says which files the game's disc has, an image's or an extracted folder's alike, as the runtime asks for the languages the disc carries.
 
