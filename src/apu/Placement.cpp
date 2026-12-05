@@ -7,8 +7,8 @@ namespace brunner::apu
 {
     namespace
     {
-        constexpr std::uint32_t s_HeadRelative = 1;
-        constexpr std::uint32_t s_Disabled = 2;
+        constexpr std::uint32_t HeadRelative = 1;
+        constexpr std::uint32_t Disabled = 2;
 
         // The library's octant estimate (DSOUND 0x21BC01), not atan2: it picks the 3 degree
         // HRTF entry and the interaural delay.
@@ -73,12 +73,12 @@ namespace brunner::apu
     Placement placeVoice(const Voice& voice, const Listener3D& listener, bool surround, bool headphones) noexcept
     {
         Placement placement;
-        if (!voice.Is3D || voice.Mode3D == s_Disabled)
+        if (!voice.Is3D || voice.Mode3D == Disabled)
         {
             return placement;
         }
         placement.On = true;
-        const bool relative = voice.Mode3D == s_HeadRelative;
+        const bool relative = voice.Mode3D == HeadRelative;
         float d[3] = { voice.Position3D[0], voice.Position3D[1], voice.Position3D[2] };
         if (!relative)
         {
@@ -89,14 +89,14 @@ namespace brunner::apu
         }
         const float distance = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         placement.Attenuation = attenuationAt(voice, distance);
-        static constexpr float s_HeadFront[3] = { 0, 0, 1 };
-        static constexpr float s_HeadRight[3] = { 1, 0, 0 };
+        static constexpr float HeadFront[3] = { 0, 0, 1 };
+        static constexpr float HeadRight[3] = { 1, 0, 0 };
         const float* const top = listener.Top;
         const float* const front = listener.Front;
         const float right[3] = { top[1] * front[2] - top[2] * front[1], top[2] * front[0] - top[0] * front[2], top[0] * front[1] - top[1] * front[0] };
         // The library turns sounds on the horizontal plane only.
         const float level[3] = { d[0], 0, d[2] };
-        placement.Azimuth = azimuthOf(level, relative ? s_HeadFront : front, relative ? s_HeadRight : right);
+        placement.Azimuth = azimuthOf(level, relative ? HeadFront : front, relative ? HeadRight : right);
         // Surround without headphones splits the crosstalk pairs.
         if (surround && !headphones)
         {
@@ -109,10 +109,10 @@ namespace brunner::apu
 
     float interauralDelay(float azimuth, bool surround) noexcept
     {
-        static constexpr std::uint8_t s_Delay[61] = { 0, 2, 3, 4, 4, 5, 6, 9, 10, 11, 12, 12, 13, 14, 17, 18,
-                                                      19, 20, 21, 21, 22, 23, 24, 25, 26, 28, 29, 29, 31, 30, 30, 31,
-                                                      30, 28, 27, 28, 27, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
-                                                      14, 13, 13, 12, 11, 8, 7, 6, 6, 3, 2, 2, 0 };
+        static constexpr std::uint8_t Delay[61] = { 0, 2, 3, 4, 4, 5, 6, 9, 10, 11, 12, 12, 13, 14, 17, 18,
+                                                    19, 20, 21, 21, 22, 23, 24, 25, 26, 28, 29, 29, 31, 30, 30, 31,
+                                                    30, 28, 27, 28, 27, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
+                                                    14, 13, 13, 12, 11, 8, 7, 6, 6, 3, 2, 2, 0 };
         if (surround && std::fabs(azimuth) > 90)
         {
             azimuth = std::copysign(180 - std::fabs(azimuth), azimuth);
@@ -122,7 +122,7 @@ namespace brunner::apu
             return 0;
         }
         const int degrees = int(std::fabs(azimuth) + 1.5f) / 3 * 3;
-        const float delay = s_Delay[degrees / 3];
+        const float delay = Delay[degrees / 3];
         return azimuth < 0 ? -delay : delay;
     }
 }

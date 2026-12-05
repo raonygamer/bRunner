@@ -122,9 +122,9 @@ namespace brunner::shader::nv2a
             std::uint32_t Mux;
         };
 
-        constexpr std::uint32_t s_MuxTemporary = 1;
-        constexpr std::uint32_t s_MuxInput = 2;
-        constexpr std::uint32_t s_MuxConstant = 3;
+        constexpr std::uint32_t MuxTemporary = 1;
+        constexpr std::uint32_t MuxInput = 2;
+        constexpr std::uint32_t MuxConstant = 3;
 
         enum MAC : std::uint32_t
         {
@@ -346,13 +346,13 @@ namespace brunner::shader::nv2a
                 ShaderValue base;
                 switch (o.Mux)
                 {
-                case s_MuxTemporary:
+                case MuxTemporary:
                     base = m_Writer.load(temporary(o.Register), ScalarKind::Float, 4);
                     break;
-                case s_MuxInput:
+                case MuxInput:
                     base = m_Inputs[fields.input()];
                     break;
-                case s_MuxConstant:
+                case MuxConstant:
                     if (fields.relative())
                     {
                         const ShaderValue address = m_Writer.add(m_Writer.load(m_Address, ScalarKind::Int, 1), m_Writer.constantInt(static_cast<std::int32_t>(fields.constant())));
@@ -751,7 +751,7 @@ namespace brunner::shader::nv2a
             {
                 for (std::uint32_t which = 0; which < 3; which++)
                 {
-                    if (operand(fields, which).Mux == s_MuxInput)
+                    if (operand(fields, which).Mux == MuxInput)
                     {
                         read |= static_cast<std::uint16_t>(1u << fields.input());
                     }

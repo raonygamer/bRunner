@@ -18,10 +18,10 @@ namespace brunner::nv2a
 
         // The file starts with these, so that keys of another layout are not read; a change
         // to a key's fields that keeps its size must change the version.
-        constexpr std::uint32_t s_Magic = 0x4B534E42; // BNSK
-        constexpr std::uint32_t s_Version = 1;
+        constexpr std::uint32_t Magic = 0x4B534E42; // BNSK
+        constexpr std::uint32_t Version = 1;
         using Header = std::array<std::uint32_t, 4>;
-        constexpr Header s_Header{ s_Magic, s_Version, sizeof(VertexShaderKey), sizeof(FragmentShaderKey) };
+        constexpr Header CacheHeader{ Magic, Version, sizeof(VertexShaderKey), sizeof(FragmentShaderKey) };
 
         // Each key is its kind, its size and its fields.
         enum class Kind : std::uint8_t
@@ -294,7 +294,7 @@ namespace brunner::nv2a
         // The entries read whole; a file of another layout, or one cut short, keeps what
         // came before.
         std::size_t valid = 0;
-        if (reader.get(header) && header == s_Header)
+        if (reader.get(header) && header == CacheHeader)
         {
             valid = sizeof(Header);
             while (valid < data.size())
@@ -346,7 +346,7 @@ namespace brunner::nv2a
         {
             // Started again, with the keys read so far.
             m_Out.open(m_File, std::ios::binary | std::ios::trunc);
-            m_Out.write(reinterpret_cast<const char*>(s_Header.data()), sizeof(s_Header));
+            m_Out.write(reinterpret_cast<const char*>(CacheHeader.data()), sizeof(CacheHeader));
             m_Out.write(data.data() + std::min(valid, sizeof(Header)), static_cast<std::streamsize>(valid - std::min(valid, sizeof(Header))));
             m_Out.flush();
         }

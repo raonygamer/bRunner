@@ -15,12 +15,12 @@ namespace brunner::render
 {
     namespace
     {
-        constexpr std::uint32_t s_RequiredVersion = VK_API_VERSION_1_1;
+        constexpr std::uint32_t RequiredVersion = VK_API_VERSION_1_1;
         // What the renderer uses beyond Vulkan 1.1 comes from extensions that 1.2 and 1.3
         // made core, so that drivers short of those versions run it: dynamic rendering,
         // with the extensions it needs on 1.1, synchronization2, timeline semaphores, and
         // the extended dynamic state draws set.
-        constexpr std::array s_RequiredExtensions{
+        constexpr std::array RequiredExtensions{
             VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME,
             VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,
             VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
@@ -69,7 +69,7 @@ namespace brunner::render
             }
         };
 
-        constexpr const char* s_ValidationLayer = "VK_LAYER_KHRONOS_validation";
+        constexpr const char* ValidationLayer = "VK_LAYER_KHRONOS_validation";
 
         // Validation is for development runs: BRUNNER_VULKAN_VALIDATION=1.
         bool validationRequested()
@@ -274,7 +274,7 @@ namespace brunner::render
         VulkanLoader& vk = *m_Vulkan;
         std::uint32_t version = 0;
         vk.vkEnumerateInstanceVersion(&version);
-        if (version < s_RequiredVersion)
+        if (version < RequiredVersion)
         {
             failure = std::format("the Vulkan loader is version {}.{}, 1.1 is needed", VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
             return false;
@@ -299,16 +299,16 @@ namespace brunner::render
             vk.vkEnumerateInstanceLayerProperties(&count, available.data());
             const bool found = std::ranges::any_of(available, [](const VkLayerProperties& layer)
             {
-                return std::strcmp(layer.layerName, s_ValidationLayer) == 0;
+                return std::strcmp(layer.layerName, ValidationLayer) == 0;
             });
             if (found)
             {
-                layers.push_back(s_ValidationLayer);
+                layers.push_back(ValidationLayer);
                 extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
             }
             else
             {
-                logLine("vulkan: validation was requested, but {} is not installed", s_ValidationLayer);
+                logLine("vulkan: validation was requested, but {} is not installed", ValidationLayer);
             }
         }
 
@@ -318,7 +318,7 @@ namespace brunner::render
             .applicationVersion = VK_MAKE_API_VERSION(0, 0, 1, 0),
             .pEngineName = "bRunner",
             .engineVersion = VK_MAKE_API_VERSION(0, 0, 1, 0),
-            .apiVersion = s_RequiredVersion,
+            .apiVersion = RequiredVersion,
         };
         const VkInstanceCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -380,7 +380,7 @@ namespace brunner::render
         {
             VkPhysicalDeviceProperties properties;
             vk.vkGetPhysicalDeviceProperties(device, &properties);
-            if (properties.apiVersion < s_RequiredVersion || !deviceHasRequirements(device))
+            if (properties.apiVersion < RequiredVersion || !deviceHasRequirements(device))
             {
                 continue;
             }
@@ -464,7 +464,7 @@ namespace brunner::render
         vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, nullptr);
         std::vector<VkExtensionProperties> extensions(count);
         vk.vkEnumerateDeviceExtensionProperties(device, nullptr, &count, extensions.data());
-        const bool offered = std::ranges::all_of(s_RequiredExtensions, [&](const char* name)
+        const bool offered = std::ranges::all_of(RequiredExtensions, [&](const char* name)
         {
             return std::ranges::any_of(extensions, [&](const VkExtensionProperties& extension)
             {
@@ -590,7 +590,7 @@ namespace brunner::render
             .queueCount = 1,
             .pQueuePriorities = &priority,
         };
-        std::vector<const char*> extensions(s_RequiredExtensions.begin(), s_RequiredExtensions.end());
+        std::vector<const char*> extensions(RequiredExtensions.begin(), RequiredExtensions.end());
         if (m_Surface)
         {
             extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);

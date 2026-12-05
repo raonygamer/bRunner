@@ -13,11 +13,11 @@ namespace brunner::xinput
 
     namespace
     {
-        constexpr std::uint8_t s_Pressed = 0xFF;
+        constexpr std::uint8_t Pressed = 0xFF;
 
         std::uint8_t analog(const platform::GamepadState& state, GamepadButton button)
         {
-            return state.held(button) ? s_Pressed : 0;
+            return state.held(button) ? Pressed : 0;
         }
 
         // From 0 to 32767, to the controller's 0 to 255.

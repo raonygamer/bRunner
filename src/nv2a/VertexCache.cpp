@@ -9,10 +9,10 @@ namespace brunner::nv2a
     {
         // Frames in a row an array changes in before it is streamed without checks, and for
         // how many frames.
-        constexpr std::uint32_t s_VolatileChanges = 3;
-        constexpr std::uint64_t s_StreamedFrames = 120;
+        constexpr std::uint32_t VolatileChanges = 3;
+        constexpr std::uint64_t StreamedFrames = 120;
         // Frames a copy stays without being drawn with.
-        constexpr std::uint64_t s_Lifetime = 600;
+        constexpr std::uint64_t Lifetime = 600;
     }
 
     VertexCache::VertexCache(render::Renderer& renderer, MemoryWatch& watch) :
@@ -69,11 +69,11 @@ namespace brunner::nv2a
             }
             entry.Size = covered;
             entry.Current = false;
-            if (entry.Changes >= s_VolatileChanges)
+            if (entry.Changes >= VolatileChanges)
             {
                 // Not checked meanwhile, so that its pages stay writable without faults.
                 release(entry);
-                entry.StreamedUntil = frame + s_StreamedFrames;
+                entry.StreamedUntil = frame + StreamedFrames;
                 entry.Changes = 0;
             }
             return std::nullopt;
@@ -107,7 +107,7 @@ namespace brunner::nv2a
         std::erase_if(m_Entries, [&](auto& item)
         {
             Entry& entry = item.second;
-            if (frame - entry.UsedFrame < s_Lifetime)
+            if (frame - entry.UsedFrame < Lifetime)
             {
                 return false;
             }

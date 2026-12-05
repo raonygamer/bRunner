@@ -12,11 +12,11 @@ namespace brunner::nv2a
     namespace
     {
         // Contiguous memory is mapped at 0x80000000 plus its physical address.
-        constexpr bjit::Address s_PhysicalWindow = 0x80000000;
+        constexpr bjit::Address PhysicalWindow = 0x80000000;
         // Cube faces start at multiples of 128 bytes.
-        constexpr std::size_t s_CubeFaceAlignment = 128;
+        constexpr std::size_t CubeFaceAlignment = 128;
         // Frames a texture stays without being drawn with.
-        constexpr std::uint64_t s_Lifetime = 600;
+        constexpr std::uint64_t Lifetime = 600;
 
         std::uint64_t mix(std::uint64_t hash, std::uint64_t value) noexcept
         {
@@ -95,7 +95,7 @@ namespace brunner::nv2a
         }
         if (cube)
         {
-            shape.FaceBytes = (shape.FaceBytes + s_CubeFaceAlignment - 1) / s_CubeFaceAlignment * s_CubeFaceAlignment;
+            shape.FaceBytes = (shape.FaceBytes + CubeFaceAlignment - 1) / CubeFaceAlignment * CubeFaceAlignment;
         }
         shape.TotalBytes = shape.FaceBytes * shape.Faces;
         return shape;
@@ -107,7 +107,7 @@ namespace brunner::nv2a
         std::uint64_t hash = nv2a::hashContents(bjit::toPointer<const std::byte>(stage.Address), shape.TotalBytes);
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* palette = bjit::toPointer<const std::uint32_t>(s_PhysicalWindow + (stage.Palette & ~0x3Fu));
+            const auto* palette = bjit::toPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
             const std::uint32_t entries = 256u >> (stage.Palette >> 2 & 3);
             for (std::uint32_t entry = 0; entry < entries; entry++)
             {
@@ -122,7 +122,7 @@ namespace brunner::nv2a
         bool changed = m_Watch.changed(stage.Address, shape.TotalBytes, entry.Texels);
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            changed |= m_Watch.changed(s_PhysicalWindow + (stage.Palette & ~0x3Fu), (256u >> (stage.Palette >> 2 & 3)) * 4, entry.Palette);
+            changed |= m_Watch.changed(PhysicalWindow + (stage.Palette & ~0x3Fu), (256u >> (stage.Palette >> 2 & 3)) * 4, entry.Palette);
         }
         return changed;
     }
@@ -134,7 +134,7 @@ namespace brunner::nv2a
         m_Palette.clear();
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* palette = bjit::toPointer<const std::uint32_t>(s_PhysicalWindow + (stage.Palette & ~0x3Fu));
+            const auto* palette = bjit::toPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
             m_Palette.assign(palette, palette + (256u >> (stage.Palette >> 2 & 3)));
         }
         for (std::uint32_t face = 0; face < shape.Faces; face++)
@@ -230,7 +230,7 @@ namespace brunner::nv2a
         std::erase_if(m_Entries, [&](const auto& item)
         {
             const Entry& entry = item.second;
-            if (frame - entry.UsedFrame < s_Lifetime)
+            if (frame - entry.UsedFrame < Lifetime)
             {
                 return false;
             }

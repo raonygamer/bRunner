@@ -12,10 +12,10 @@ namespace brunner::platform
     namespace
     {
         // SDL ends a rumble after at most this long; a held one is asked for again before.
-        constexpr std::uint32_t s_RumbleMilliseconds = 60'000;
-        constexpr std::chrono::milliseconds s_RumbleRenewal{ 30'000 };
+        constexpr std::uint32_t RumbleMilliseconds = 60'000;
+        constexpr std::chrono::milliseconds RumbleRenewal{ 30'000 };
 
-        constexpr std::pair<SDL_GamepadButton, GamepadButton> s_Buttons[] = {
+        constexpr std::pair<SDL_GamepadButton, GamepadButton> Buttons[] = {
             { SDL_GAMEPAD_BUTTON_SOUTH, GamepadButton::South },
             { SDL_GAMEPAD_BUTTON_EAST, GamepadButton::East },
             { SDL_GAMEPAD_BUTTON_WEST, GamepadButton::West },
@@ -130,7 +130,7 @@ namespace brunner::platform
         Port& entry = m_Ports[port];
         SDL_Gamepad* gamepad = entry.Gamepad;
         GamepadState state;
-        for (const auto& [button, bit] : s_Buttons)
+        for (const auto& [button, bit] : Buttons)
         {
             state.Buttons |= SDL_GetGamepadButton(gamepad, button) ? static_cast<std::uint32_t>(bit) : 0u;
         }
@@ -141,7 +141,7 @@ namespace brunner::platform
         state.LeftTrigger = trigger(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
         state.RightTrigger = trigger(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
         // Titles read their controllers every frame, which keeps a held rumble going.
-        if ((entry.RumbleLow || entry.RumbleHigh) && std::chrono::steady_clock::now() - entry.RumbleIssued >= s_RumbleRenewal)
+        if ((entry.RumbleLow || entry.RumbleHigh) && std::chrono::steady_clock::now() - entry.RumbleIssued >= RumbleRenewal)
         {
             renewRumble(entry);
         }
@@ -168,7 +168,7 @@ namespace brunner::platform
     void Gamepads::renewRumble(Port& port)
     {
         // Controllers without motors refuse, which changes nothing.
-        static_cast<void>(SDL_RumbleGamepad(port.Gamepad, port.RumbleLow, port.RumbleHigh, port.RumbleLow || port.RumbleHigh ? s_RumbleMilliseconds : 0));
+        static_cast<void>(SDL_RumbleGamepad(port.Gamepad, port.RumbleLow, port.RumbleHigh, port.RumbleLow || port.RumbleHigh ? RumbleMilliseconds : 0));
         port.RumbleIssued = std::chrono::steady_clock::now();
     }
 }

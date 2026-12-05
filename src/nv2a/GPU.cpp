@@ -11,7 +11,7 @@ namespace brunner::nv2a
     namespace
     {
         // The XDK binds the 3D class to subchannel 0.
-        constexpr std::uint32_t s_KelvinSubchannel = 0;
+        constexpr std::uint32_t KelvinSubchannel = 0;
 
         // Every color format renders into 8-bit channels for now; R5G6B5 and the 1555
         // formats gain precision, B8 and G8B8 waste space.
@@ -32,8 +32,8 @@ namespace brunner::nv2a
 
         // Zeta targets' keys mark their format above color ones', so that the two views of
         // the same memory are told apart.
-        constexpr std::uint32_t s_ZetaKey = 0x100;
-        constexpr std::uint32_t s_Z24S8Key = s_ZetaKey | static_cast<std::uint32_t>(ZetaFormat::Z24S8);
+        constexpr std::uint32_t ZetaKey = 0x100;
+        constexpr std::uint32_t Z24S8Key = ZetaKey | static_cast<std::uint32_t>(ZetaFormat::Z24S8);
     }
 
     std::size_t GPU::TargetKeyHash::operator()(const TargetKey& key) const noexcept
@@ -85,7 +85,7 @@ namespace brunner::nv2a
 
     void GPU::method(std::uint32_t subchannel, std::uint32_t method, std::uint32_t value)
     {
-        if (subchannel != s_KelvinSubchannel)
+        if (subchannel != KelvinSubchannel)
         {
             if (!m_ReportedSubchannel)
             {
@@ -192,11 +192,11 @@ namespace brunner::nv2a
             {
                 continue;
             }
-            if (key.Format < s_ZetaKey)
+            if (key.Format < ZetaKey)
             {
                 color = &key;
             }
-            else if (key.Format == s_Z24S8Key)
+            else if (key.Format == Z24S8Key)
             {
                 zeta = &key;
             }
@@ -323,7 +323,7 @@ namespace brunner::nv2a
         const render::TargetHandle color = colorTarget(m_Color);
         const render::TargetHandle depth = zetaTarget(m_Zeta);
         m_PassColorEntry = color ? &m_Targets.at({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 }) : nullptr;
-        m_PassDepthEntry = depth ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, s_ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
+        m_PassDepthEntry = depth ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
         if (m_PassDepthEntry && m_Zeta.Format == ZetaFormat::Z24S8)
         {
             // The title uses as depth what it drew into the memory as colors.

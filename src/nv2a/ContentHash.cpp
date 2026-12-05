@@ -22,22 +22,22 @@ namespace brunner::nv2a
     // two 32-bit multiplies, which AVX2 and AVX-512F have, and all paths agree.
     namespace
     {
-        constexpr std::uint64_t s_Basis = 0xCBF29CE484222325ull;
-        constexpr std::uint64_t s_Prime = 0x100000001B3ull;
-        constexpr std::uint32_t s_PrimeLow = 0x1B3;
-        constexpr std::size_t s_LaneCount = 32;
-        constexpr std::size_t s_StripeSize = s_LaneCount * 8;
+        constexpr std::uint64_t Basis = 0xCBF29CE484222325ull;
+        constexpr std::uint64_t Prime = 0x100000001B3ull;
+        constexpr std::uint32_t PrimeLow = 0x1B3;
+        constexpr std::size_t LaneCount = 32;
+        constexpr std::size_t StripeSize = LaneCount * 8;
 
         std::uint64_t mix(std::uint64_t hash, std::uint64_t word) noexcept
         {
-            hash = (hash ^ word) * s_Prime;
+            hash = (hash ^ word) * Prime;
             return hash ^ hash >> 29;
         }
 
         // Folds the lanes, then hashes what follows offset.
-        std::uint64_t finish(const std::uint64_t (&lanes)[s_LaneCount], const std::byte* bytes, std::size_t offset, std::size_t size) noexcept
+        std::uint64_t finish(const std::uint64_t (&lanes)[LaneCount], const std::byte* bytes, std::size_t offset, std::size_t size) noexcept
         {
-            std::uint64_t hash = s_Basis ^ size;
+            std::uint64_t hash = Basis ^ size;
             for (const std::uint64_t lane : lanes)
             {
                 hash = mix(hash, lane);
@@ -50,24 +50,24 @@ namespace brunner::nv2a
             }
             for (; offset < size; offset++)
             {
-                hash = (hash ^ static_cast<std::uint64_t>(bytes[offset])) * s_Prime;
+                hash = (hash ^ static_cast<std::uint64_t>(bytes[offset])) * Prime;
             }
             return hash;
         }
 
         std::uint64_t hashScalar(const std::byte* bytes, std::size_t size) noexcept
         {
-            std::uint64_t lanes[s_LaneCount];
-            for (std::size_t lane = 0; lane < s_LaneCount; lane++)
+            std::uint64_t lanes[LaneCount];
+            for (std::size_t lane = 0; lane < LaneCount; lane++)
             {
-                lanes[lane] = s_Basis + lane;
+                lanes[lane] = Basis + lane;
             }
             std::size_t offset = 0;
-            for (; offset + s_StripeSize <= size; offset += s_StripeSize)
+            for (; offset + StripeSize <= size; offset += StripeSize)
             {
-                std::uint64_t words[s_LaneCount];
+                std::uint64_t words[LaneCount];
                 std::memcpy(words, bytes + offset, sizeof(words));
-                for (std::size_t lane = 0; lane < s_LaneCount; lane++)
+                for (std::size_t lane = 0; lane < LaneCount; lane++)
                 {
                     lanes[lane] = mix(lanes[lane], words[lane]);
                 }
@@ -78,7 +78,7 @@ namespace brunner::nv2a
 #ifdef BRUNNER_HASH_X86
         [[gnu::target("avx2")]] __m256i mixAVX2(__m256i hash, __m256i words) noexcept
         {
-            const __m256i primeLow = _mm256_set1_epi64x(s_PrimeLow);
+            const __m256i primeLow = _mm256_set1_epi64x(PrimeLow);
             hash = _mm256_xor_si256(hash, words);
             __m256i product = _mm256_add_epi64(_mm256_slli_epi64(hash, 40), _mm256_mul_epu32(hash, primeLow));
             product = _mm256_add_epi64(product, _mm256_slli_epi64(_mm256_mul_epu32(_mm256_srli_epi64(hash, 32), primeLow), 32));
@@ -87,22 +87,22 @@ namespace brunner::nv2a
 
         [[gnu::target("avx2")]] std::uint64_t hashAVX2(const std::byte* bytes, std::size_t size) noexcept
         {
-            constexpr std::size_t VectorCount = s_LaneCount / 4;
+            constexpr std::size_t VectorCount = LaneCount / 4;
             __m256i lanes[VectorCount];
             for (std::size_t vector = 0; vector < VectorCount; vector++)
             {
-                const auto first = static_cast<long long>(s_Basis + vector * 4);
+                const auto first = static_cast<long long>(Basis + vector * 4);
                 lanes[vector] = _mm256_setr_epi64x(first, first + 1, first + 2, first + 3);
             }
             std::size_t offset = 0;
-            for (; offset + s_StripeSize <= size; offset += s_StripeSize)
+            for (; offset + StripeSize <= size; offset += StripeSize)
             {
                 for (std::size_t vector = 0; vector < VectorCount; vector++)
                 {
                     lanes[vector] = mixAVX2(lanes[vector], _mm256_loadu_si256(reinterpret_cast<const __m256i*>(bytes + offset + vector * 32)));
                 }
             }
-            std::uint64_t folded[s_LaneCount];
+            std::uint64_t folded[LaneCount];
             for (std::size_t vector = 0; vector < VectorCount; vector++)
             {
                 _mm256_storeu_si256(reinterpret_cast<__m256i*>(folded + vector * 4), lanes[vector]);
@@ -112,7 +112,7 @@ namespace brunner::nv2a
 
         [[gnu::target("avx512f")]] __m512i mixAVX512(__m512i hash, __m512i words) noexcept
         {
-            const __m512i primeLow = _mm512_set1_epi64(s_PrimeLow);
+            const __m512i primeLow = _mm512_set1_epi64(PrimeLow);
             hash = _mm512_xor_si512(hash, words);
             __m512i product = _mm512_add_epi64(_mm512_slli_epi64(hash, 40), _mm512_mul_epu32(hash, primeLow));
             product = _mm512_add_epi64(product, _mm512_slli_epi64(_mm512_mul_epu32(_mm512_srli_epi64(hash, 32), primeLow), 32));
@@ -121,22 +121,22 @@ namespace brunner::nv2a
 
         [[gnu::target("avx512f")]] std::uint64_t hashAVX512(const std::byte* bytes, std::size_t size) noexcept
         {
-            constexpr std::size_t VectorCount = s_LaneCount / 8;
+            constexpr std::size_t VectorCount = LaneCount / 8;
             const __m512i steps = _mm512_setr_epi64(0, 1, 2, 3, 4, 5, 6, 7);
             __m512i lanes[VectorCount];
             for (std::size_t vector = 0; vector < VectorCount; vector++)
             {
-                lanes[vector] = _mm512_add_epi64(_mm512_set1_epi64(static_cast<long long>(s_Basis + vector * 8)), steps);
+                lanes[vector] = _mm512_add_epi64(_mm512_set1_epi64(static_cast<long long>(Basis + vector * 8)), steps);
             }
             std::size_t offset = 0;
-            for (; offset + s_StripeSize <= size; offset += s_StripeSize)
+            for (; offset + StripeSize <= size; offset += StripeSize)
             {
                 for (std::size_t vector = 0; vector < VectorCount; vector++)
                 {
                     lanes[vector] = mixAVX512(lanes[vector], _mm512_loadu_si512(bytes + offset + vector * 64));
                 }
             }
-            std::uint64_t folded[s_LaneCount];
+            std::uint64_t folded[LaneCount];
             for (std::size_t vector = 0; vector < VectorCount; vector++)
             {
                 _mm512_storeu_si512(folded + vector * 8, lanes[vector]);

@@ -16,8 +16,8 @@ namespace brunner
     namespace
     {
         // ANSI styles.
-        constexpr std::string_view s_Reset = "\x1b[0m";
-        constexpr std::string_view s_Bold = "\x1b[1m";
+        constexpr std::string_view Reset = "\x1b[0m";
+        constexpr std::string_view Bold = "\x1b[1m";
 
         struct Name
         {
@@ -26,7 +26,7 @@ namespace brunner
             bkrnl::LogCategories Kernel;
         };
 
-        constexpr std::array s_Names = {
+        constexpr std::array Names = {
             Name{ "jit", static_cast<bjit::LogCategories>(bjit::LogCategory::Translation), 0 },
             Name{ "magnum", static_cast<bjit::LogCategories>(bjit::LogCategory::Optimization), 0 },
             Name{ "drops", static_cast<bjit::LogCategories>(bjit::LogCategory::Invalidation), 0 },
@@ -90,7 +90,7 @@ namespace brunner
             {
                 return std::format("[{}] {}", tag.Text, line);
             }
-            std::string text = std::format("{}[{}]{} ", tag.Color, tag.Text, s_Reset);
+            std::string text = std::format("{}[{}]{} ", tag.Color, tag.Text, Reset);
             text.reserve(text.size() + line.size() + 32);
             for (std::size_t i = 0; i < line.size();)
             {
@@ -101,9 +101,9 @@ namespace brunner
                     {
                         end++;
                     }
-                    text += s_Bold;
+                    text += Bold;
                     text += line.substr(i, end - i);
-                    text += s_Reset;
+                    text += Reset;
                     i = end;
                 }
                 else
@@ -130,7 +130,7 @@ namespace brunner
                 continue;
             }
             bool known = false;
-            for (const Name& name : s_Names)
+            for (const Name& name : Names)
             {
                 if (name.Text == word)
                 {

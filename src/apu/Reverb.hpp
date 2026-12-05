@@ -65,14 +65,14 @@ namespace brunner::apu
             Pole EchoLowPass[2];
         };
 
-        static constexpr std::uint32_t s_LineCount = 14;
-        static constexpr int s_LineLengths[s_LineCount] = { 6000, 6000, 6000, 6000, 680, 612, 640, 720, 1392, 1684, 2044, 2476, 24000, 24000 };
+        static constexpr std::uint32_t LineCount = 14;
+        static constexpr int LineLengths[LineCount] = { 6000, 6000, 6000, 6000, 680, 612, 640, 720, 1392, 1684, 2044, 2476, 24000, 24000 };
 
         static Pole design(int hundredths, int highFrequency, float reference, float rate);
         void frame(float x, float out[4]) noexcept;
         void updateFade() noexcept;
 
-        Line m_Lines[s_LineCount];
+        Line m_Lines[LineCount];
         Parameters m_Now{};
         Parameters m_Next{};
         bool m_On = false;

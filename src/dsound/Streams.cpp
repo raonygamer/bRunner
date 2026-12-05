@@ -12,16 +12,16 @@ namespace brunner::dsound
 
     namespace
     {
-        constexpr std::uint32_t s_OK = 0;
-        constexpr std::uint32_t s_Fail = 0x80004005;
-        constexpr std::uint32_t s_OutOfMemory = 0x8007000E;
+        constexpr std::uint32_t OK = 0;
+        constexpr std::uint32_t Fail = 0x80004005;
+        constexpr std::uint32_t OutOfMemory = 0x8007000E;
         // XMEDIASTATUS_ACCEPT_INPUT.
-        constexpr std::uint32_t s_AcceptsInput = 1;
+        constexpr std::uint32_t AcceptsInput = 1;
         // DSSTREAMPAUSE_ values.
-        constexpr std::uint32_t s_Pause = 1;
-        constexpr std::uint32_t s_PauseUntilSynchronized = 2;
+        constexpr std::uint32_t Pause = 1;
+        constexpr std::uint32_t PauseUntilSynchronized = 2;
         // DSSTREAMFLUSHEX_ASYNC: flush only a stream that is playing.
-        constexpr std::uint32_t s_FlushAsynchronously = 1;
+        constexpr std::uint32_t FlushAsynchronously = 1;
 
         float headroomFor(std::uint32_t flags)
         {
@@ -93,7 +93,7 @@ namespace brunner::dsound
             const Address object = m_Kernel.allocatePool(layout::Stream::Size);
             if (!object)
             {
-                frame.returns(s_OutOfMemory);
+                frame.returns(OutOfMemory);
                 return;
             }
             std::memset(bjit::toPointer<void>(object), 0, layout::Stream::Size);
@@ -113,7 +113,7 @@ namespace brunner::dsound
             voice.Is3D = description.Flags & layout::Caps::Control3D;
             voice.Headroom = headroomFor(description.Flags);
             bjit::store(frame.argument(1), object);
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
 
         // The stream methods: each finds the stream and its voice under the lock, or fails.
@@ -123,7 +123,7 @@ namespace brunner::dsound
             bind(address, arguments, [this, function](CallFrame& frame)
             {
                 std::vector<Completion> flushed;
-                std::uint32_t result = s_Fail;
+                std::uint32_t result = Fail;
                 {
                     const auto lock = m_Mixer.lock();
                     const Address object = frame.argument(0);
@@ -164,19 +164,19 @@ namespace brunner::dsound
             const apu::SampleFormat& format = voice.Format;
             const std::uint32_t sample = format.Coding == apu::Encoding::XboxADPCM ? apu::ADPCMBlockBytes * format.Channels : format.BlockAlign;
             bjit::store(frame.argument(1), layout::MediaInfo{ layout::MediaInfo::FixedSampleSize | layout::MediaInfo::FixedPacketAlignment, sample, 0, 0 });
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_GetStatus, 2, [](CallFrame& frame, Stream& stream, apu::Voice&, std::vector<Completion>&) -> std::uint32_t
         {
-            bjit::store(frame.argument(1), stream.Packets.size() < stream.MaxPackets ? s_AcceptsInput : 0u);
-            return s_OK;
+            bjit::store(frame.argument(1), stream.Packets.size() < stream.MaxPackets ? AcceptsInput : 0u);
+            return OK;
         });
         method(symbols::CDirectSoundStream_Process, 3, [](CallFrame& frame, Stream& stream, apu::Voice& voice, std::vector<Completion>&) -> std::uint32_t
         {
             const Address input = frame.argument(1);
             if (!input)
             {
-                return s_OK;
+                return OK;
             }
             const auto packet = bjit::load<MediaPacket>(input);
             if (packet.CompletedSize)
@@ -195,7 +195,7 @@ namespace brunner::dsound
             voice.Packets.push_back({ packet.Buffer, packet.MaxSize });
             voice.Active = true;
             voice.Ending = false;
-            return s_OK;
+            return OK;
         });
         // Plays out what is queued, then goes quiet.
         method(symbols::CDirectSoundStream_Discontinuity, 1, [this](CallFrame& frame, Stream& stream, apu::Voice& voice, std::vector<Completion>& flushed) -> std::uint32_t
@@ -208,47 +208,47 @@ namespace brunner::dsound
             {
                 flushStream(frame.argument(0), stream, voice, flushed);
             }
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_Flush, 1, [this](CallFrame& frame, Stream& stream, apu::Voice& voice, std::vector<Completion>& flushed) -> std::uint32_t
         {
             flushStream(frame.argument(0), stream, voice, flushed);
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_FlushEx, 4, [this](CallFrame& frame, Stream& stream, apu::Voice& voice, std::vector<Completion>& flushed) -> std::uint32_t
         {
-            if (frame.argument(3) & s_FlushAsynchronously && !voice.Active)
+            if (frame.argument(3) & FlushAsynchronously && !voice.Active)
             {
-                return s_OK;
+                return OK;
             }
             flushStream(frame.argument(0), stream, voice, flushed);
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_Pause, 2, [](CallFrame& frame, Stream&, apu::Voice& voice, std::vector<Completion>&) -> std::uint32_t
         {
-            voice.Paused = frame.argument(1) == s_Pause;
-            voice.Synchronized = frame.argument(1) == s_PauseUntilSynchronized;
-            return s_OK;
+            voice.Paused = frame.argument(1) == Pause;
+            voice.Synchronized = frame.argument(1) == PauseUntilSynchronized;
+            return OK;
         });
         method(symbols::CDirectSoundStream_SetVolume, 2, [](CallFrame& frame, Stream&, apu::Voice& voice, std::vector<Completion>&) -> std::uint32_t
         {
             voice.Volume = apu::gainOf(static_cast<std::int32_t>(frame.argument(1)));
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_SetHeadroom, 2, [](CallFrame& frame, Stream&, apu::Voice& voice, std::vector<Completion>&) -> std::uint32_t
         {
             voice.Headroom = apu::gainOf(-static_cast<std::int32_t>(frame.argument(1)));
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_SetMixBins, 2, [this](CallFrame& frame, Stream&, apu::Voice& voice, std::vector<Completion>&) -> std::uint32_t
         {
             setMixBins(voice, frame.argument(1));
-            return s_OK;
+            return OK;
         });
         method(symbols::CDirectSoundStream_SetMixBinVolumes, 2, [this](CallFrame& frame, Stream&, apu::Voice& voice, std::vector<Completion>&) -> std::uint32_t
         {
             setMixBinVolumes(voice, frame.argument(1));
-            return s_OK;
+            return OK;
         });
     }
 }

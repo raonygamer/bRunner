@@ -7,7 +7,7 @@ namespace brunner::shader::nv2a
     namespace
     {
         // The largest 24-bit depth, which a normalized depth of 1 is.
-        constexpr float s_DepthMaximum = 16777215.0f;
+        constexpr float DepthMaximum = 16777215.0f;
 
         ShaderValue sourceTexel(ShaderWriter& w)
         {
@@ -23,7 +23,7 @@ namespace brunner::shader::nv2a
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
         const ShaderValue depth = w.component(sourceTexel(w), 0);
-        const ShaderValue value = w.extended(GLSLstd450Round, w.multiply(w.clamp(depth, 0.0f, 1.0f), w.constant(s_DepthMaximum)));
+        const ShaderValue value = w.extended(GLSLstd450Round, w.multiply(w.clamp(depth, 0.0f, 1.0f), w.constant(DepthMaximum)));
         const ShaderValue high = w.floor(w.multiply(value, w.constant(1.0f / 65536.0f)));
         const ShaderValue rest = w.subtract(value, w.multiply(high, w.constant(65536.0f)));
         const ShaderValue middle = w.floor(w.multiply(rest, w.constant(1.0f / 256.0f)));
@@ -39,7 +39,7 @@ namespace brunner::shader::nv2a
         ShaderWriter w(spv::ExecutionModel::Fragment);
         const ShaderValue bytes = w.extended(GLSLstd450Round, w.multiply(sourceTexel(w), w.constant(255.0f)));
         const ShaderValue value = w.add(w.add(w.multiply(w.component(bytes, 3), w.constant(65536.0f)), w.multiply(w.component(bytes, 0), w.constant(256.0f))), w.component(bytes, 1));
-        w.store(w.builtInOutput(spv::BuiltIn::FragDepth, ScalarKind::Float, 1), w.divide(value, w.constant(s_DepthMaximum)));
+        w.store(w.builtInOutput(spv::BuiltIn::FragDepth, ScalarKind::Float, 1), w.divide(value, w.constant(DepthMaximum)));
         return w.finish();
     }
 }

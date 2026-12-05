@@ -10,13 +10,13 @@ namespace brunner::apu
 {
     namespace
     {
-        constexpr std::uint32_t s_MixRate = platform::AudioOutput::Rate;
+        constexpr std::uint32_t MixRate = platform::AudioOutput::Rate;
 
         // Mix bins 6 to 9 are the crosstalk front left, front right, back left and back right.
-        constexpr std::uint32_t s_CrosstalkFrontLeft = 6;
-        constexpr std::uint32_t s_CrosstalkFrontRight = 7;
-        constexpr std::uint32_t s_CrosstalkBackLeft = 8;
-        constexpr std::uint32_t s_CrosstalkBackRight = 9;
+        constexpr std::uint32_t CrosstalkFrontLeft = 6;
+        constexpr std::uint32_t CrosstalkFrontRight = 7;
+        constexpr std::uint32_t CrosstalkBackLeft = 8;
+        constexpr std::uint32_t CrosstalkBackRight = 9;
 
         // The speaker each mix bin reaches. Bins 0 to 5 are the speakers, the crosstalk bins
         // join the front and back pairs. BLACK's effects image adds bins 19 to 24 to front
@@ -25,24 +25,24 @@ namespace brunner::apu
         // and centre inverted (effects 2 to 6), with the filters the title sets at boot
         // through IDirectSound_SetEffectData (0xB8950). Its pan law sends a negative gain
         // to the inverted bins (0x8D480). The rest are effect sends.
-        constexpr std::int8_t s_NoSpeaker = -1;
-        constexpr std::int8_t s_BinSpeaker[MixBinCount] = {
+        constexpr std::int8_t NoSpeaker = -1;
+        constexpr std::int8_t BinSpeaker[MixBinCount] = {
             FrontLeft, FrontRight, Centre, LowFrequency, BackLeft, BackRight,
             FrontLeft, FrontRight, BackLeft, BackRight,
-            s_NoSpeaker, s_NoSpeaker, s_NoSpeaker,
+            NoSpeaker, NoSpeaker, NoSpeaker,
             FrontRight, BackLeft, BackRight, Centre,
-            s_NoSpeaker, s_NoSpeaker,
+            NoSpeaker, NoSpeaker,
             FrontLeft, FrontRight, BackLeft, BackRight, Centre, LowFrequency,
             FrontLeft,
-            s_NoSpeaker, s_NoSpeaker, s_NoSpeaker, s_NoSpeaker, s_NoSpeaker, s_NoSpeaker
+            NoSpeaker, NoSpeaker, NoSpeaker, NoSpeaker, NoSpeaker, NoSpeaker
         };
-        constexpr std::uint32_t s_InvertedBins = 1u << 13 | 1u << 14 | 1u << 15 | 1u << 16 | 1u << 25;
+        constexpr std::uint32_t InvertedBins = 1u << 13 | 1u << 14 | 1u << 15 | 1u << 16 | 1u << 25;
         // BLACK's reverb (effect 16 of its effects image) reads mix bin 11 alone.
-        constexpr std::uint32_t s_ReverbBins = 1u << 11;
+        constexpr std::uint32_t ReverbBins = 1u << 11;
 
         // The console's downmix of 5.1 to stereo.
-        constexpr float s_CentreFold = 0.707f;
-        constexpr float s_BackFold = 0.707f;
+        constexpr float CentreFold = 0.707f;
+        constexpr float BackFold = 0.707f;
 
         // A 3D voice's level in a bin (DSOUND 0x21E94D): the crosstalk pairs take their
         // shares, every bin the distance attenuation. Left and right come from the HRTF.
@@ -52,11 +52,11 @@ namespace brunner::apu
             {
                 return 1.0f;
             }
-            if (bin == s_CrosstalkFrontLeft || bin == s_CrosstalkFrontRight)
+            if (bin == CrosstalkFrontLeft || bin == CrosstalkFrontRight)
             {
                 return placement.Attenuation * placement.Front;
             }
-            if (bin == s_CrosstalkBackLeft || bin == s_CrosstalkBackRight)
+            if (bin == CrosstalkBackLeft || bin == CrosstalkBackRight)
             {
                 return placement.Attenuation * placement.Back;
             }
@@ -72,11 +72,11 @@ namespace brunner::apu
             {
                 return channel;
             }
-            if (bin == s_CrosstalkFrontLeft || bin == s_CrosstalkBackLeft)
+            if (bin == CrosstalkFrontLeft || bin == CrosstalkBackLeft)
             {
                 return LeftEar;
             }
-            if (bin == s_CrosstalkFrontRight || bin == s_CrosstalkBackRight)
+            if (bin == CrosstalkFrontRight || bin == CrosstalkBackRight)
             {
                 return RightEar;
             }
@@ -87,8 +87,8 @@ namespace brunner::apu
         // into the bins.
         void placeBin(std::uint32_t bin, float gain, float* row) noexcept
         {
-            const bool inverted = (s_InvertedBins >> bin & 1) != 0;
-            row[s_BinSpeaker[bin]] += inverted ? -gain : gain;
+            const bool inverted = (InvertedBins >> bin & 1) != 0;
+            row[BinSpeaker[bin]] += inverted ? -gain : gain;
         }
 
         void pushEar(Voice::State& state, float x) noexcept
@@ -154,8 +154,8 @@ namespace brunner::apu
     // channels and owns a run of bins, which alternate between them.
     Gains Mixer::levelsOf(const Voice& voice, const Placement& placement) const
     {
-        static constexpr std::uint8_t s_FrontPair[2] = { 0, 1 };
-        const std::uint8_t* const bins = voice.BinCount ? voice.Bins.data() : s_FrontPair;
+        static constexpr std::uint8_t FrontPair[2] = { 0, 1 };
+        const std::uint8_t* const bins = voice.BinCount ? voice.Bins.data() : FrontPair;
         const std::uint32_t count = voice.BinCount ? voice.BinCount : 2;
         const std::uint32_t channels = std::max<std::uint32_t>(voice.Format.Channels, 1);
         const std::uint32_t hardwareVoices = (channels - 1) / 2 + 1;
@@ -166,8 +166,8 @@ namespace brunner::apu
         for (std::uint32_t slot = 0; slot < count; slot++)
         {
             const std::uint32_t bin = bins[slot];
-            const std::int8_t speaker = s_BinSpeaker[bin];
-            speakers |= speaker != s_NoSpeaker && speaker != LowFrequency && voice.BinVolumes[bin] > -10000;
+            const std::int8_t speaker = BinSpeaker[bin];
+            speakers |= speaker != NoSpeaker && speaker != LowFrequency && voice.BinVolumes[bin] > -10000;
         }
         Gains gains;
         for (std::uint32_t channel = 0; channel < channels && channel < 2; channel++)
@@ -177,12 +177,12 @@ namespace brunner::apu
                 const std::uint32_t bin = bins[slot];
                 const float gain = gainOf(voice.BinVolumes[bin]) * voice.Volume * voice.Headroom * binScale(placement, bin);
                 const std::uint32_t row = rowOf(placement, voice, channel, bin);
-                if (s_ReverbBins >> bin & 1)
+                if (ReverbBins >> bin & 1)
                 {
                     gains.Send[row] += std::ldexp(gain, -m_BinHeadroom[bin]);
                     continue;
                 }
-                if (speakers && s_BinSpeaker[bin] == s_NoSpeaker)
+                if (speakers && BinSpeaker[bin] == NoSpeaker)
                 {
                     continue; // Another effect's send.
                 }
@@ -390,7 +390,7 @@ namespace brunner::apu
             region.Start = voice.Looping ? voice.framesOf(voice.LoopStart) : 0;
             region.End = voice.framesOf(voice.Looping ? voice.LoopStart + voice.LoopLength : voice.PlayLength);
         }
-        const double pitch = double(voice.Frequency ? voice.Frequency : voice.Format.Rate) / s_MixRate;
+        const double pitch = double(voice.Frequency ? voice.Frequency : voice.Format.Rate) / MixRate;
         // The title may have rewritten sample memory since the last block: a block left
         // behind is decoded again.
         state.SpareBlock = -1;
@@ -466,8 +466,8 @@ namespace brunner::apu
                 }
                 continue;
             }
-            const float left = mix[FrontLeft] + s_CentreFold * mix[Centre] + s_BackFold * mix[BackLeft];
-            const float right = mix[FrontRight] + s_CentreFold * mix[Centre] + s_BackFold * mix[BackRight];
+            const float left = mix[FrontLeft] + CentreFold * mix[Centre] + BackFold * mix[BackLeft];
+            const float right = mix[FrontRight] + CentreFold * mix[Centre] + BackFold * mix[BackRight];
             out[0] = std::clamp(left, -1.0f, 1.0f);
             if (channels > 1)
             {

@@ -12,28 +12,28 @@ namespace brunner::platform
 {
     namespace
     {
-        constexpr std::uint32_t s_StereoChannels = 2;
-        constexpr std::uint32_t s_SurroundChannels = 6;
+        constexpr std::uint32_t StereoChannels = 2;
+        constexpr std::uint32_t SurroundChannels = 6;
         // About 10 ms a block: low latency for the title's sound without waking too often.
-        constexpr std::uint32_t s_BlockFrames = 480;
+        constexpr std::uint32_t BlockFrames = 480;
     }
 
     std::unique_ptr<AudioOutput> AudioOutput::open(AudioSource& source)
     {
-        std::uint32_t channels = s_StereoChannels;
+        std::uint32_t channels = StereoChannels;
         const bool initialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
         if (initialized)
         {
             SDL_AudioSpec spec{};
-            if (SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) && spec.channels >= static_cast<int>(s_SurroundChannels))
+            if (SDL_GetAudioDeviceFormat(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr) && spec.channels >= static_cast<int>(SurroundChannels))
             {
-                channels = s_SurroundChannels;
+                channels = SurroundChannels;
             }
         }
         std::unique_ptr<AudioOutput> output(new AudioOutput(source, channels));
         if (initialized && output->openDevice())
         {
-            logLine("audio: {} on {}", channels == s_SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
+            logLine("audio: {} on {}", channels == SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
             return output;
         }
         logLine("audio: no output device{}{}; playing silently", initialized ? ": " : "", initialized ? SDL_GetError() : "");
@@ -41,7 +41,7 @@ namespace brunner::platform
         {
             quitSubsystem(SDL_INIT_AUDIO);
         }
-        output->m_Frames.resize(std::size_t(s_BlockFrames) * output->m_Channels);
+        output->m_Frames.resize(std::size_t(BlockFrames) * output->m_Channels);
         output->m_SilentThread = std::jthread([output = output.get()](std::stop_token stop)
         {
             nameThisThread("Audio Thread");
@@ -71,7 +71,7 @@ namespace brunner::platform
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480");
         const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(m_Channels), static_cast<int>(Rate) };
         // Room for a large device block, so that the callback does not allocate.
-        m_Frames.resize(std::size_t(s_BlockFrames) * 8 * m_Channels);
+        m_Frames.resize(std::size_t(BlockFrames) * 8 * m_Channels);
         m_Stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, [](void* output, SDL_AudioStream* stream, int additional, int)
         {
             static_cast<AudioOutput*>(output)->pull(stream, additional);
@@ -126,7 +126,7 @@ namespace brunner::platform
     void AudioOutput::runSilently(std::stop_token stop)
     {
         using Clock = std::chrono::steady_clock;
-        const auto block = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(s_BlockFrames) / Rate));
+        const auto block = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(BlockFrames) / Rate));
         auto next = Clock::now();
         while (!stop.stop_requested())
         {

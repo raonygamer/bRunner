@@ -7,7 +7,7 @@ namespace brunner::shader
 {
     namespace
     {
-        constexpr std::uint32_t s_Vec4Bytes = 16;
+        constexpr std::uint32_t Vec4Bytes = 16;
 
         template <typename Enum>
         constexpr std::uint32_t word(Enum value) noexcept
@@ -146,7 +146,7 @@ namespace brunner::shader
             const ID array = m_Builder.typeArray(vec4, m_Builder.constantUInt(length));
             if (std::ranges::find(m_StridedArrays, array) == m_StridedArrays.end())
             {
-                m_Builder.decorate(array, spv::Decoration::ArrayStride, { s_Vec4Bytes });
+                m_Builder.decorate(array, spv::Decoration::ArrayStride, { Vec4Bytes });
                 m_StridedArrays.push_back(array);
             }
             members.push_back(array);
@@ -157,7 +157,7 @@ namespace brunner::shader
         for (std::uint32_t i = 0; i < vec4ArrayLengths.size(); i++)
         {
             m_Builder.decorateMember(structure, i, spv::Decoration::Offset, { offset });
-            offset += vec4ArrayLengths[i] * s_Vec4Bytes;
+            offset += vec4ArrayLengths[i] * Vec4Bytes;
         }
         const ID variable = m_Builder.globalVariable(pointerType(spv::StorageClass::Uniform, structure), spv::StorageClass::Uniform);
         m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { 0 });

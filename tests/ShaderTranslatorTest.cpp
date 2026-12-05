@@ -17,7 +17,7 @@ namespace brunner::tests
 
         // The program BLACK's Direct3D library loads for its screen-space draws, as its
         // logo and video draws push it.
-        const std::vector<VertexInstruction> s_ScreenSpaceProgram = {
+        const std::vector<VertexInstruction> ScreenSpaceProgram = {
             { 0x00000000, 0x0077E01A, 0x08361068, 0x3070E800 },
             { 0x00000000, 0x0037E0FF, 0x0C36106C, 0x20701800 },
             { 0x00000000, 0x0020021B, 0x0836106C, 0x2070F848 },
@@ -28,7 +28,7 @@ namespace brunner::tests
         {
             VertexShaderKey key;
             key.Program = true;
-            key.Instructions = vertexProgram(s_ScreenSpaceProgram, 0);
+            key.Instructions = vertexProgram(ScreenSpaceProgram, 0);
             BRUNNER_CHECK(key.Instructions.size() == 4);
             const std::uint16_t inputs = vertexShaderInputs(key);
             BRUNNER_CHECK(inputs != 0);

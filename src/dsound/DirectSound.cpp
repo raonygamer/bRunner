@@ -14,14 +14,14 @@ namespace brunner::dsound
 
     namespace
     {
-        constexpr std::uint32_t s_OK = 0;
-        constexpr std::uint32_t s_OutOfMemory = 0x8007000E;
-        constexpr std::uint32_t s_DeviceSize = 0x40;
+        constexpr std::uint32_t OK = 0;
+        constexpr std::uint32_t OutOfMemory = 0x8007000E;
+        constexpr std::uint32_t DeviceSize = 0x40;
         // DSSPEAKER_ values, which repeat the console's audio setting.
-        constexpr std::uint32_t s_SpeakersStereo = 0;
-        constexpr std::uint32_t s_SpeakersSurround = 0x10002;
-        constexpr std::uint32_t s_MaxEffects = 64;
-        constexpr std::uint32_t s_MaxMixBins = 8;
+        constexpr std::uint32_t SpeakersStereo = 0;
+        constexpr std::uint32_t SpeakersSurround = 0x10002;
+        constexpr std::uint32_t MaxEffects = 64;
+        constexpr std::uint32_t MaxMixBins = 8;
     }
 
     void DirectSound::bind(Address address, std::uint32_t argumentCount, bjit::HostFunction function)
@@ -132,7 +132,7 @@ namespace brunner::dsound
             return;
         }
         const auto bins = bjit::load<layout::MixBins>(mixBins);
-        const std::uint32_t count = std::min(bins.Count, s_MaxMixBins);
+        const std::uint32_t count = std::min(bins.Count, MaxMixBins);
         for (std::uint32_t i = 0; i < count; i++)
         {
             const auto pair = bjit::load<layout::MixBinVolumePair>(bins.Pairs + i * sizeof(layout::MixBinVolumePair));
@@ -169,7 +169,7 @@ namespace brunner::dsound
             return offset <= size && size - offset >= 4 ? bjit::load<std::uint32_t>(image + offset) : 0;
         };
         const std::uint32_t at = layout::EffectsImage::Description + (read(layout::EffectsImage::SkipCount0) + read(layout::EffectsImage::SkipCount1)) * 4;
-        const std::uint32_t count = std::min(read(at), s_MaxEffects);
+        const std::uint32_t count = std::min(read(at), MaxEffects);
         logLine("dsound: effects image of {} effects", count);
         const std::uint32_t descriptionSize = sizeof(layout::EffectImageDescription) + std::max(count, 1u) * sizeof(layout::EffectMap);
         const Address description = m_Kernel.allocateContiguous(descriptionSize);
@@ -223,21 +223,21 @@ namespace brunner::dsound
             const auto lock = m_Mixer.lock();
             if (!m_Device)
             {
-                m_Device = m_Kernel.allocatePool(s_DeviceSize);
+                m_Device = m_Kernel.allocatePool(DeviceSize);
                 if (!m_Device)
                 {
-                    frame.returns(s_OutOfMemory);
+                    frame.returns(OutOfMemory);
                     return;
                 }
-                std::memset(bjit::toPointer<void>(m_Device), 0, s_DeviceSize);
-                bjit::TitleWrites::note(m_Device, s_DeviceSize);
+                std::memset(bjit::toPointer<void>(m_Device), 0, DeviceSize);
+                bjit::TitleWrites::note(m_Device, DeviceSize);
                 logLine("dsound: device created");
             }
             if (const Address out = frame.argument(1))
             {
                 bjit::store(out, m_Device);
             }
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         // The device lives as long as bRunner: the title makes it once, its XMV player
         // makes and releases it around each video.
@@ -259,20 +259,20 @@ namespace brunner::dsound
         });
         bind(symbols::IDirectSound_GetSpeakerConfig, 2, [this](CallFrame& frame)
         {
-            bjit::store(frame.argument(1), m_Mixer.surround() ? s_SpeakersSurround : s_SpeakersStereo);
-            frame.returns(s_OK);
+            bjit::store(frame.argument(1), m_Mixer.surround() ? SpeakersSurround : SpeakersStereo);
+            frame.returns(OK);
         });
         bind(symbols::IDirectSound_EnableHeadphones, 2, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
             m_Mixer.setHeadphones(frame.argument(1) != 0);
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         bind(symbols::IDirectSound_SetMixBinHeadroom, 3, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
             m_Mixer.setBinHeadroom(frame.argument(1), frame.argument(2));
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         bind(symbols::IDirectSound_SetI3DL2Listener, 3, [this](CallFrame& frame)
         {
@@ -290,7 +290,7 @@ namespace brunner::dsound
                 const auto lock = m_Mixer.lock();
                 m_Mixer.setReverb(values);
             }
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         bind(symbols::IDirectSound_SetPosition, 5, [this](CallFrame& frame)
         {
@@ -299,7 +299,7 @@ namespace brunner::dsound
             {
                 m_Mixer.listener().Position[i] = std::bit_cast<float>(frame.argument(1 + i));
             }
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         bind(symbols::IDirectSound_SetOrientation, 8, [this](CallFrame& frame)
         {
@@ -309,14 +309,14 @@ namespace brunner::dsound
                 m_Mixer.listener().Front[i] = std::bit_cast<float>(frame.argument(1 + i));
                 m_Mixer.listener().Top[i] = std::bit_cast<float>(frame.argument(4 + i));
             }
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         // Starts together every voice played or unpaused for a synchronized start.
         bind(symbols::IDirectSound_SynchPlayback, 1, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
             m_Mixer.startSynchronized();
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         bind(symbols::IDirectSound_DownloadEffectsImage, 5, [this](CallFrame& frame)
         {
@@ -326,7 +326,7 @@ namespace brunner::dsound
             {
                 bjit::store(out, description);
             }
-            frame.returns(description ? s_OK : s_OutOfMemory);
+            frame.returns(description ? OK : OutOfMemory);
         });
         // Effect memory keeps nothing the title writes, so it reads as zero.
         bind(symbols::IDirectSound_GetEffectData, 5, [](CallFrame& frame)
@@ -336,7 +336,7 @@ namespace brunner::dsound
                 std::memset(bjit::toPointer<void>(data), 0, frame.argument(4));
                 bjit::TitleWrites::note(data, frame.argument(4));
             }
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         // Silent meters.
         bind(symbols::IDirectSound_GetOutputLevels, 3, [](CallFrame& frame)
@@ -346,7 +346,7 @@ namespace brunner::dsound
                 std::memset(bjit::toPointer<void>(levels), 0, layout::OutputLevelsSize);
                 bjit::TitleWrites::note(levels, layout::OutputLevelsSize);
             }
-            frame.returns(s_OK);
+            frame.returns(OK);
         });
         // Settings the mixer does not reproduce: Doppler, distance and rolloff factors,
         // velocity and effect parameters. Each applies at once, so committing does nothing.
@@ -360,7 +360,7 @@ namespace brunner::dsound
         {
             bind(address, arguments, [](CallFrame& frame)
             {
-                frame.returns(s_OK);
+                frame.returns(OK);
             });
         }
     }

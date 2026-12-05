@@ -25,8 +25,8 @@ namespace brunner::shader::nv2a
     {
         using ID = ShaderWriter::ID;
 
-        constexpr ScalarKind s_Float = ScalarKind::Float;
-        constexpr ScalarKind s_UInt = ScalarKind::UInt;
+        constexpr ScalarKind Float = ScalarKind::Float;
+        constexpr ScalarKind UInt = ScalarKind::UInt;
 
         // Shared by both writers.
         class GeneralWriter
@@ -84,7 +84,7 @@ namespace brunner::shader::nv2a
 
             ShaderValue load4(ID pointer)
             {
-                return m_Writer.load(pointer, s_Float, 4);
+                return m_Writer.load(pointer, Float, 4);
             }
 
             ShaderValue at(ID array, std::uint32_t index)
@@ -126,7 +126,7 @@ namespace brunner::shader::nv2a
             std::vector<std::uint32_t> write()
             {
                 constexpr std::array<std::uint32_t, 6> lengths = { ConstantRegisters, AttributeCount, 1, 1, 1, VertexProgramSlots };
-                constexpr std::array<ScalarKind, 6> kinds = { s_Float, s_Float, s_Float, s_Float, s_UInt, s_UInt };
+                constexpr std::array<ScalarKind, 6> kinds = { Float, Float, Float, Float, UInt, UInt };
                 m_Block = m_Writer.uniformBlock(VertexConstantsBinding, lengths, kinds, "GeneralVertexConstants");
                 const ShaderValue flags = m_Writer.member(m_Block, 4, 0u);
                 const ShaderValue bits = m_Writer.component(flags, 0);
@@ -151,10 +151,10 @@ namespace brunner::shader::nv2a
             }
 
         private:
-            static constexpr std::uint32_t s_Position = 12;
-            // Output register a at s_Outputs + a; oPos is s_Position, which R12 reads.
-            static constexpr std::uint32_t s_Outputs = 16;
-            static constexpr std::uint32_t s_Registers = 32;
+            static constexpr std::uint32_t Position = 12;
+            // Output register a at Outputs + a; oPos is Position, which R12 reads.
+            static constexpr std::uint32_t Outputs = 16;
+            static constexpr std::uint32_t Registers = 32;
 
             ShaderValue constantRegister(std::uint32_t index)
             {
@@ -168,7 +168,7 @@ namespace brunner::shader::nv2a
 
             ShaderValue output(std::uint32_t address)
             {
-                return at(m_Registers, address == 0 ? s_Position : s_Outputs + address);
+                return at(m_Registers, address == 0 ? Position : Outputs + address);
             }
 
             void declareInputs()
@@ -176,9 +176,9 @@ namespace brunner::shader::nv2a
                 m_Inputs = m_Writer.arrayVariable(AttributeCount, m_Writer.constant({ 0.0f, 0.0f, 0.0f, 1.0f }));
                 for (std::uint32_t attribute = 0; attribute < AttributeCount; attribute++)
                 {
-                    const ShaderValue raw = m_Writer.load(m_Writer.input(s_Float, 4, attribute), s_Float, 4);
+                    const ShaderValue raw = m_Writer.load(m_Writer.input(Float, 4, attribute), Float, 4);
                     const ShaderValue decode = m_Writer.bits(m_Decode, attribute * 2, 2);
-                    const ShaderValue packed = unpack(m_Writer.bitcast(m_Writer.component(raw, 0), s_UInt));
+                    const ShaderValue packed = unpack(m_Writer.bitcast(m_Writer.component(raw, 0), UInt));
                     const ShaderValue forced = m_Writer.compose({ m_Writer.swizzle(raw, { 0, 1, 2 }), m_Writer.constant(1.0f) });
                     const ShaderValue decoded = m_Writer.select(m_Writer.equals(decode, static_cast<std::uint32_t>(AttributeDecode::Packed)), packed, m_Writer.select(m_Writer.equals(decode, static_cast<std::uint32_t>(AttributeDecode::ForceW1)), forced, raw));
                     const ShaderValue value = m_Writer.select(m_Writer.bitSet(m_ArrayInputs, attribute), decoded, m_Writer.member(m_Block, 1, attribute));
@@ -203,20 +203,20 @@ namespace brunner::shader::nv2a
             // VertexTranslator::declareRegisters.
             void declareRegisters()
             {
-                m_Registers = m_Writer.arrayVariable(s_Registers, zero4());
+                m_Registers = m_Writer.arrayVariable(Registers, zero4());
                 const ShaderValue opaque = m_Writer.constant({ 0.0f, 0.0f, 0.0f, 1.0f });
                 for (const std::uint32_t address : { 3u, 7u, 9u, 10u, 11u, 12u })
                 {
-                    m_Writer.store(m_Writer.element(m_Registers, u(s_Outputs + address)), opaque);
+                    m_Writer.store(m_Writer.element(m_Registers, u(Outputs + address)), opaque);
                 }
-                m_Writer.store(m_Writer.element(m_Registers, u(s_Outputs + 6)), m_Writer.constant({ 1.0f, 1.0f, 1.0f, 1.0f }));
+                m_Writer.store(m_Writer.element(m_Registers, u(Outputs + 6)), m_Writer.constant({ 1.0f, 1.0f, 1.0f, 1.0f }));
                 m_Address = m_Writer.variable(ScalarKind::Int, 1, i(0));
             }
 
             // R12 reads back as oPos.
             ShaderValue temporaryIndex(ShaderValue index)
             {
-                return m_Writer.select(m_Writer.equals(index, 12), u(s_Position), m_Writer.integer(spv::Op::OpUMod, index, u(12)));
+                return m_Writer.select(m_Writer.equals(index, 12), u(Position), m_Writer.integer(spv::Op::OpUMod, index, u(12)));
             }
 
             // VertexTranslator::source and operand.
@@ -421,8 +421,8 @@ namespace brunner::shader::nv2a
                 const ShaderValue a = source(words, 0, ilu);
                 const ShaderValue b = source(words, 1, ilu);
                 const ShaderValue c = source(words, 2, ilu);
-                const ID macVariable = m_Writer.variable(s_Float, 4, zero4());
-                const ID iluVariable = m_Writer.variable(s_Float, 4, zero4());
+                const ID macVariable = m_Writer.variable(Float, 4, zero4());
+                const ID iluVariable = m_Writer.variable(Float, 4, zero4());
                 macResult(macVariable, mac, a, b, c);
                 iluResult(iluVariable, ilu, c);
                 const ShaderValue macValue = load4(macVariable);
@@ -456,10 +456,10 @@ namespace brunner::shader::nv2a
                 m_Writer.ifThen(all({ notEquals(mask, 0), m_Writer.bitSet(words[3], 11), written, known }), [&]
                 {
                     // oFog takes one lane per mask bit, from x.
-                    const ShaderValue count{ m_Writer.builder().op(spv::Op::OpBitCount, m_Writer.type(s_UInt), { mask.ID }), s_UInt, 1 };
+                    const ShaderValue count{ m_Writer.builder().op(spv::Op::OpBitCount, m_Writer.type(UInt), { mask.ID }), UInt, 1 };
                     const ShaderValue fogLanes = m_Writer.integer(spv::Op::OpBitwiseAnd, m_Writer.integer(spv::Op::OpShiftLeftLogical, u(0xF), m_Writer.subtract(u(4), count)), u(0xF));
                     const ShaderValue lanes = m_Writer.select(m_Writer.equals(address, 5), fogLanes, mask);
-                    const ShaderValue slot = m_Writer.select(m_Writer.equals(address, 0), u(s_Position), m_Writer.add(address, u(s_Outputs)));
+                    const ShaderValue slot = m_Writer.select(m_Writer.equals(address, 0), u(Position), m_Writer.add(address, u(Outputs)));
                     storeMasked(m_Writer.element(m_Registers, slot), m_Writer.select(fromILU, iluValue, macValue), lanes);
                 });
             }
@@ -471,7 +471,7 @@ namespace brunner::shader::nv2a
 
             void setOutput(std::uint32_t address, ShaderValue value)
             {
-                m_Writer.store(m_Writer.element(m_Registers, u(address == 0 ? s_Position : s_Outputs + address)), value);
+                m_Writer.store(m_Writer.element(m_Registers, u(address == 0 ? Position : Outputs + address)), value);
             }
 
             // VertexTranslator::fixedFunction.
@@ -558,12 +558,12 @@ namespace brunner::shader::nv2a
             void writeOutputs()
             {
                 const ShaderValue fog = fogFactor();
-                m_Writer.store(m_Writer.builtInOutput(spv::BuiltIn::Position, s_Float, 4), clipPosition());
-                m_Writer.store(m_Writer.builtInOutput(spv::BuiltIn::PointSize, s_Float, 1), m_Writer.constant(1.0f));
+                m_Writer.store(m_Writer.builtInOutput(spv::BuiltIn::Position, Float, 4), clipPosition());
+                m_Writer.store(m_Writer.builtInOutput(spv::BuiltIn::PointSize, Float, 1), m_Writer.constant(1.0f));
                 const bool flat = m_Variant.FlatShading;
                 const auto color = [&](std::uint32_t address, std::uint32_t location)
                 {
-                    m_Writer.store(m_Writer.output(s_Float, 4, location, flat), m_Writer.clamp(output(address), 0.0f, 1.0f));
+                    m_Writer.store(m_Writer.output(Float, 4, location, flat), m_Writer.clamp(output(address), 0.0f, 1.0f));
                 };
                 color(3, DiffuseVarying);
                 color(4, SpecularVarying);
@@ -571,9 +571,9 @@ namespace brunner::shader::nv2a
                 color(8, BackSpecularVarying);
                 for (std::uint32_t stage = 0; stage < TextureStages; stage++)
                 {
-                    m_Writer.store(m_Writer.output(s_Float, 4, FirstTextureVarying + stage), output(9 + stage));
+                    m_Writer.store(m_Writer.output(Float, 4, FirstTextureVarying + stage), output(9 + stage));
                 }
-                m_Writer.store(m_Writer.output(s_Float, 4, FogVarying), m_Writer.splat(fog, 4));
+                m_Writer.store(m_Writer.output(Float, 4, FogVarying), m_Writer.splat(fog, 4));
             }
 
             GeneralVertexVariant m_Variant;
@@ -603,7 +603,7 @@ namespace brunner::shader::nv2a
             std::vector<std::uint32_t> write()
             {
                 constexpr std::array<std::uint32_t, 11> lengths = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, CombinerStages, 1, 1 };
-                constexpr std::array<ScalarKind, 11> kinds = { s_Float, s_Float, s_Float, s_Float, s_Float, s_Float, s_Float, s_Float, s_UInt, s_UInt, s_UInt };
+                constexpr std::array<ScalarKind, 11> kinds = { Float, Float, Float, Float, Float, Float, Float, Float, UInt, UInt, UInt };
                 m_Block = m_Writer.uniformBlock(FragmentConstantsBinding, lengths, kinds, "GeneralFragmentConstants");
                 const ShaderValue control = m_Writer.member(m_Block, 9, 0u);
                 m_CombinerControl = m_Writer.component(control, 0);
@@ -618,9 +618,9 @@ namespace brunner::shader::nv2a
                 for (std::uint32_t stage = 0; stage < TextureStages; stage++)
                 {
                     m_Samplers[stage] = m_Writer.sampler(FirstTextureBinding + stage, dimension(stage));
-                    m_Dot[stage] = m_Writer.variable(s_Float, 1, m_Writer.constant(0.0f));
+                    m_Dot[stage] = m_Writer.variable(Float, 1, m_Writer.constant(0.0f));
                 }
-                m_Registers = m_Writer.arrayVariable(s_Registers, zero4());
+                m_Registers = m_Writer.arrayVariable(Registers, zero4());
                 declareInputs();
                 for (std::uint32_t stage = 0; stage < TextureStages; stage++)
                 {
@@ -632,34 +632,34 @@ namespace brunner::shader::nv2a
                     m_Writer.discardIf(kill);
                 }
                 const ShaderValue spareAlpha = m_Writer.select(notEquals(mode(0), 0), m_Writer.component(texture(0), 3), m_Writer.constant(1.0f));
-                set(s_Spare0, m_Writer.compose({ m_Writer.constant({ 0.0f, 0.0f, 0.0f }), spareAlpha }));
-                const ShaderValue stageCount = m_Writer.bitcast(ShaderValue{ m_Writer.builder().glsl(m_Writer.type(s_UInt), GLSLstd450UMin, { m_Writer.bits(m_CombinerControl, 0, 8).ID, u(CombinerStages).ID }), s_UInt, 1 }, ScalarKind::Int);
+                set(Spare0, m_Writer.compose({ m_Writer.constant({ 0.0f, 0.0f, 0.0f }), spareAlpha }));
+                const ShaderValue stageCount = m_Writer.bitcast(ShaderValue{ m_Writer.builder().glsl(m_Writer.type(UInt), GLSLstd450UMin, { m_Writer.bits(m_CombinerControl, 0, 8).ID, u(CombinerStages).ID }), UInt, 1 }, ScalarKind::Int);
                 m_Writer.loop(stageCount, [&](ShaderValue stage)
                 {
-                    combinerStage(m_Writer.bitcast(stage, s_UInt));
+                    combinerStage(m_Writer.bitcast(stage, UInt));
                 });
                 const ShaderValue color = finalCombiner();
                 m_Writer.ifThen(m_Writer.bitSet(m_Flags, 8), [&]
                 {
                     alphaTest(m_Writer.component(color, 3));
                 });
-                m_Writer.store(m_Writer.output(s_Float, 4, 0), color);
+                m_Writer.store(m_Writer.output(Float, 4, 0), color);
                 return m_Writer.finish();
             }
 
         private:
             // The combiner registers by number; the texture registers hold the stages'
             // texels.
-            static constexpr std::uint32_t s_Registers = 16;
-            static constexpr std::uint32_t s_Factor0 = 0x1;
-            static constexpr std::uint32_t s_Factor1 = 0x2;
-            static constexpr std::uint32_t s_Fog = 0x3;
-            static constexpr std::uint32_t s_Diffuse = 0x4;
-            static constexpr std::uint32_t s_Specular = 0x5;
-            static constexpr std::uint32_t s_Texture0 = 0x8;
-            static constexpr std::uint32_t s_Spare0 = 0xC;
-            static constexpr std::uint32_t s_Sum = 0xE;
-            static constexpr std::uint32_t s_Product = 0xF;
+            static constexpr std::uint32_t Registers = 16;
+            static constexpr std::uint32_t Factor0 = 0x1;
+            static constexpr std::uint32_t Factor1 = 0x2;
+            static constexpr std::uint32_t Fog = 0x3;
+            static constexpr std::uint32_t Diffuse = 0x4;
+            static constexpr std::uint32_t Specular = 0x5;
+            static constexpr std::uint32_t Texture0 = 0x8;
+            static constexpr std::uint32_t Spare0 = 0xC;
+            static constexpr std::uint32_t Sum = 0xE;
+            static constexpr std::uint32_t Product = 0xF;
 
             spv::Dim dimension(std::uint32_t stage) const
             {
@@ -702,12 +702,12 @@ namespace brunner::shader::nv2a
 
             ShaderValue texture(std::uint32_t stage)
             {
-                return reg(s_Texture0 + stage);
+                return reg(Texture0 + stage);
             }
 
             ShaderValue texture(ShaderValue stage)
             {
-                return at(m_Registers, m_Writer.add(stage, u(s_Texture0)));
+                return at(m_Registers, m_Writer.add(stage, u(Texture0)));
             }
 
             // FragmentTranslator::declareInputs.
@@ -716,7 +716,7 @@ namespace brunner::shader::nv2a
                 const bool flat = m_Variant.FlatShading;
                 const auto load = [&](std::uint32_t location, bool flatColor)
                 {
-                    return m_Writer.load(m_Writer.input(s_Float, 4, location, flatColor), s_Float, 4);
+                    return m_Writer.load(m_Writer.input(Float, 4, location, flatColor), Float, 4);
                 };
                 const ShaderValue diffuse = load(DiffuseVarying, flat);
                 const ShaderValue specular = load(SpecularVarying, flat);
@@ -729,10 +729,10 @@ namespace brunner::shader::nv2a
                 const ShaderValue fog = m_Writer.component(load(FogVarying, false), 0);
                 const ShaderValue front = m_Writer.load(m_Writer.builtInInput(spv::BuiltIn::FrontFacing, ScalarKind::Bool, 1), ScalarKind::Bool, 1);
                 const ShaderValue back = m_Writer.logicalAnd(m_Writer.bitSet(m_Flags, 12), m_Writer.logicalNot(front));
-                set(s_Diffuse, m_Writer.select(back, backDiffuse, diffuse));
-                set(s_Specular, m_Writer.select(back, backSpecular, specular));
+                set(Diffuse, m_Writer.select(back, backDiffuse, diffuse));
+                set(Specular, m_Writer.select(back, backSpecular, specular));
                 const ShaderValue fogColor = m_Writer.member(m_Block, 3, 0u);
-                set(s_Fog, m_Writer.compose({ m_Writer.swizzle(fogColor, { 0, 1, 2 }), m_Writer.clamp(fog, 0.0f, 1.0f) }));
+                set(Fog, m_Writer.compose({ m_Writer.swizzle(fogColor, { 0, 1, 2 }), m_Writer.clamp(fog, 0.0f, 1.0f) }));
             }
 
             // FragmentTranslator::sample2D: no texture reads as opaque black.
@@ -816,7 +816,7 @@ namespace brunner::shader::nv2a
 
             ShaderValue earlierDot(std::uint32_t stage, std::uint32_t back)
             {
-                return stage < back ? m_Writer.constant(0.0f) : m_Writer.load(m_Dot[stage - back], s_Float, 1);
+                return stage < back ? m_Writer.constant(0.0f) : m_Writer.load(m_Dot[stage - back], Float, 1);
             }
 
             // FragmentTranslator::fetch, a branch per mode.
@@ -825,7 +825,7 @@ namespace brunner::shader::nv2a
                 const ShaderValue coordinates = m_Coordinates[stage];
                 const ShaderValue q = m_Writer.component(coordinates, 3);
                 const ShaderValue stageMode = mode(stage);
-                const ID result = m_Writer.variable(s_Float, 4, zero4());
+                const ID result = m_Writer.variable(Float, 4, zero4());
                 const auto when = [&](std::initializer_list<std::uint32_t> modes, auto&& body)
                 {
                     ShaderValue condition = m_Writer.constantBool(false);
@@ -925,7 +925,7 @@ namespace brunner::shader::nv2a
                 {
                     m_Writer.store(result, sample2D(stage, m_Writer.swizzle(texture(inputStage(stage)), { 1, 2 })));
                 });
-                set(s_Texture0 + stage, load4(result));
+                set(Texture0 + stage, load4(result));
             }
 
             // FragmentTranslator::input.
@@ -983,7 +983,7 @@ namespace brunner::shader::nv2a
 
             ShaderValue writable(ShaderValue number)
             {
-                return any({ m_Writer.equals(number, s_Diffuse), m_Writer.equals(number, s_Specular), m_Writer.logicalAnd(m_Writer.compare(spv::Op::OpUGreaterThanEqual, number, u(s_Texture0)), lessEqual(number, 0xD)) });
+                return any({ m_Writer.equals(number, Diffuse), m_Writer.equals(number, Specular), m_Writer.logicalAnd(m_Writer.compare(spv::Op::OpUGreaterThanEqual, number, u(Texture0)), lessEqual(number, 0xD)) });
             }
 
             // FragmentTranslator::portion.
@@ -1000,7 +1000,7 @@ namespace brunner::shader::nv2a
                 const ShaderValue cdRaw = m_Writer.select(m_Writer.bitSet(flags, 0), m_Writer.resize(m_Writer.dot(c, d), components), m_Writer.resize(m_Writer.multiply(c, d), components));
                 const ShaderValue ab = m_Writer.clamp(mapOutput(abRaw, mapping), -1.0f, 1.0f);
                 const ShaderValue cd = m_Writer.clamp(mapOutput(cdRaw, mapping), -1.0f, 1.0f);
-                const ShaderValue spareAlpha = m_Writer.component(reg(s_Spare0), 3);
+                const ShaderValue spareAlpha = m_Writer.component(reg(Spare0), 3);
                 const ShaderValue halfway = m_Writer.compare(spv::Op::OpFOrdGreaterThanEqual, spareAlpha, m_Writer.constant(0.5f));
                 const ShaderValue lowBit = m_Writer.equals(m_Writer.integer(spv::Op::OpBitwiseAnd, m_Writer.convertToInt(m_Writer.multiply(spareAlpha, m_Writer.constant(255.0f))), i(1)), 1);
                 const ShaderValue condition = m_Writer.select(m_Writer.bitSet(m_CombinerControl, 8), halfway, lowBit);
@@ -1038,8 +1038,8 @@ namespace brunner::shader::nv2a
             {
                 const ShaderValue factor0 = m_Writer.select(m_Writer.bitSet(m_CombinerControl, 12), stage, u(0));
                 const ShaderValue factor1 = m_Writer.select(m_Writer.bitSet(m_CombinerControl, 16), stage, u(0));
-                set(s_Factor0, m_Writer.member(m_Block, 0, factor0));
-                set(s_Factor1, m_Writer.member(m_Block, 1, factor1));
+                set(Factor0, m_Writer.member(m_Block, 0, factor0));
+                set(Factor1, m_Writer.member(m_Block, 1, factor1));
                 const ShaderValue words = m_Writer.member(m_Block, 8, stage);
                 std::vector<Write> writes;
                 portion(m_Writer.component(words, 0), m_Writer.component(words, 1), false, writes);
@@ -1056,19 +1056,19 @@ namespace brunner::shader::nv2a
             // FragmentTranslator::finalCombiner.
             ShaderValue finalCombiner()
             {
-                set(s_Factor0, m_Writer.member(m_Block, 2, 0u));
-                set(s_Factor1, m_Writer.member(m_Block, 2, 1u));
+                set(Factor0, m_Writer.member(m_Block, 2, 0u));
+                set(Factor1, m_Writer.member(m_Block, 2, 1u));
                 const ShaderValue flags = m_Writer.bits(m_FinalInputs1, 0, 8);
-                const ShaderValue specularRGB = m_Writer.swizzle(reg(s_Specular), { 0, 1, 2 });
-                const ShaderValue spareRGB = m_Writer.swizzle(reg(s_Spare0), { 0, 1, 2 });
+                const ShaderValue specularRGB = m_Writer.swizzle(reg(Specular), { 0, 1, 2 });
+                const ShaderValue spareRGB = m_Writer.swizzle(reg(Spare0), { 0, 1, 2 });
                 const ShaderValue specular = m_Writer.select(m_Writer.bitSet(flags, 6), m_Writer.subtract(m_Writer.constant(1.0f), specularRGB), specularRGB);
                 const ShaderValue spare = m_Writer.select(m_Writer.bitSet(flags, 5), m_Writer.subtract(m_Writer.constant(1.0f), spareRGB), spareRGB);
                 const ShaderValue sumRaw = m_Writer.add(specular, spare);
                 const ShaderValue sum = m_Writer.select(m_Writer.bitSet(flags, 7), m_Writer.clamp(sumRaw, 0.0f, 1.0f), sumRaw);
-                set(s_Sum, m_Writer.compose({ sum, m_Writer.constant(0.0f) }));
+                set(Sum, m_Writer.compose({ sum, m_Writer.constant(0.0f) }));
                 const ShaderValue e = input(inputByte(m_FinalInputs1, 24), false);
                 const ShaderValue f = input(inputByte(m_FinalInputs1, 16), false);
-                set(s_Product, m_Writer.compose({ m_Writer.multiply(e, f), m_Writer.constant(0.0f) }));
+                set(Product, m_Writer.compose({ m_Writer.multiply(e, f), m_Writer.constant(0.0f) }));
                 const ShaderValue a = input(inputByte(m_FinalInputs0, 24), false);
                 const ShaderValue b = input(inputByte(m_FinalInputs0, 16), false);
                 const ShaderValue c = input(inputByte(m_FinalInputs0, 8), false);
@@ -1077,8 +1077,8 @@ namespace brunner::shader::nv2a
                 const ShaderValue rgb = m_Writer.add(d, m_Writer.mix(c, b, a));
                 const ShaderValue combined = m_Writer.compose({ m_Writer.clamp(rgb, 0.0f, 1.0f), m_Writer.clamp(g, 0.0f, 1.0f) });
                 // Without a final combiner, the result is r0, fogged.
-                const ShaderValue fog = reg(s_Fog);
-                const ShaderValue spare0 = reg(s_Spare0);
+                const ShaderValue fog = reg(Fog);
+                const ShaderValue spare0 = reg(Spare0);
                 const ShaderValue fogged = m_Writer.mix(m_Writer.swizzle(fog, { 0, 1, 2 }), m_Writer.clamp(m_Writer.swizzle(spare0, { 0, 1, 2 }), 0.0f, 1.0f), m_Writer.component(fog, 3));
                 const ShaderValue plain = m_Writer.compose({ fogged, m_Writer.clamp(m_Writer.component(spare0, 3), 0.0f, 1.0f) });
                 return m_Writer.select(m_Writer.logicalAnd(m_Writer.equals(m_FinalInputs0, 0), m_Writer.equals(m_FinalInputs1, 0)), plain, combined);

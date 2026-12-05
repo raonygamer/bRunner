@@ -15,14 +15,14 @@ namespace brunner::render
 {
     namespace
     {
-        constexpr const char* s_CacheFile = "vulkan-pipelines.bin";
-        constexpr const char* s_RecordFile = "vulkan-pipeline-records.bin";
+        constexpr const char* CacheFile = "vulkan-pipelines.bin";
+        constexpr const char* RecordFile = "vulkan-pipeline-records.bin";
         // The records file starts with these, and the size of a record, so that records of
         // another layout are not read.
-        constexpr std::uint32_t s_RecordMagic = 0x52504F42; // BOPR
-        constexpr std::uint32_t s_RecordVersion = 1;
+        constexpr std::uint32_t RecordMagic = 0x52504F42; // BOPR
+        constexpr std::uint32_t RecordVersion = 1;
         // Records of shaders not seen for a while are dropped past this many.
-        constexpr std::size_t s_RecordLimit = 8192;
+        constexpr std::size_t RecordLimit = 8192;
 
         VkFormat vertexFormat(VertexFormat format)
         {
@@ -804,7 +804,7 @@ namespace brunner::render
         std::vector<char> data;
         if (!m_Settings.Directory.empty())
         {
-            data = readFile(m_Settings.Directory / s_CacheFile);
+            data = readFile(m_Settings.Directory / CacheFile);
         }
         // The driver checks that the data is its own, and starts empty where it is not.
         const VkPipelineCacheCreateInfo info{
@@ -835,7 +835,7 @@ namespace brunner::render
         {
             return;
         }
-        replaceFile(m_Settings.Directory / s_CacheFile, std::span(data).first(size));
+        replaceFile(m_Settings.Directory / CacheFile, std::span(data).first(size));
     }
 
     void VulkanPipelines::loadRecords()
@@ -844,14 +844,14 @@ namespace brunner::render
         {
             return;
         }
-        const std::vector<char> data = readFile(m_Settings.Directory / s_RecordFile);
+        const std::vector<char> data = readFile(m_Settings.Directory / RecordFile);
         std::array<std::uint32_t, 3> header{};
         if (data.size() < sizeof(header))
         {
             return;
         }
         std::memcpy(header.data(), data.data(), sizeof(header));
-        if (header != std::array<std::uint32_t, 3>{ s_RecordMagic, s_RecordVersion, static_cast<std::uint32_t>(sizeof(Record)) })
+        if (header != std::array<std::uint32_t, 3>{ RecordMagic, RecordVersion, static_cast<std::uint32_t>(sizeof(Record)) })
         {
             return;
         }
@@ -882,19 +882,19 @@ namespace brunner::render
         }
         for (const Record* record : unused)
         {
-            if (kept.size() >= s_RecordLimit)
+            if (kept.size() >= RecordLimit)
             {
                 break;
             }
             kept.push_back(record);
         }
-        const std::array<std::uint32_t, 3> header{ s_RecordMagic, s_RecordVersion, static_cast<std::uint32_t>(sizeof(Record)) };
+        const std::array<std::uint32_t, 3> header{ RecordMagic, RecordVersion, static_cast<std::uint32_t>(sizeof(Record)) };
         std::vector<char> data(sizeof(header) + kept.size() * sizeof(Record));
         std::memcpy(data.data(), header.data(), sizeof(header));
         for (std::size_t i = 0; i < kept.size(); i++)
         {
             std::memcpy(data.data() + sizeof(header) + i * sizeof(Record), kept[i], sizeof(Record));
         }
-        replaceFile(m_Settings.Directory / s_RecordFile, data);
+        replaceFile(m_Settings.Directory / RecordFile, data);
     }
 }

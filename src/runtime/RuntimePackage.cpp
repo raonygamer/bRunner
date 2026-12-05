@@ -20,9 +20,9 @@ namespace brunner::runtime
     {
         namespace fs = std::filesystem;
 
-        constexpr const char* s_Manifest = "mod.json";
-        constexpr const char* s_Enabled = "enabled.json";
-        constexpr const char* s_Bundled = "bundled";
+        constexpr const char* ManifestFile = "mod.json";
+        constexpr const char* EnabledFile = "enabled.json";
+        constexpr const char* BundledFolder = "bundled";
 
         std::optional<nlohmann::json> readJSON(const fs::path& path)
         {
@@ -39,7 +39,7 @@ namespace brunner::runtime
         std::map<std::string, std::string> pinnedVersions(const fs::path& mods)
         {
             std::map<std::string, std::string> pins;
-            const std::optional<nlohmann::json> document = readJSON(mods / s_Enabled);
+            const std::optional<nlohmann::json> document = readJSON(mods / EnabledFile);
             if (!document || !document->is_object() || !document->contains("versions") || !(*document)["versions"].is_object())
             {
                 return pins;
@@ -76,12 +76,12 @@ namespace brunner::runtime
         // The runtime in folder, if it is one for this system.
         std::optional<RuntimePackage> readPackage(const fs::path& folder, bool bundled, const std::map<std::string, std::string>& pins)
         {
-            const std::optional<nlohmann::json> manifest = readJSON(folder / s_Manifest);
+            const std::optional<nlohmann::json> manifest = readJSON(folder / ManifestFile);
             if (!manifest || !manifest->is_object())
             {
-                if (fs::exists(folder / s_Manifest))
+                if (fs::exists(folder / ManifestFile))
                 {
-                    logLine("mods: {} is no JSON object", (folder / s_Manifest).string());
+                    logLine("mods: {} is no JSON object", (folder / ManifestFile).string());
                 }
                 return std::nullopt;
             }
@@ -121,7 +121,7 @@ namespace brunner::runtime
     std::vector<RuntimePackage> RuntimePackage::find(const fs::path& mods)
     {
         const std::map<std::string, std::string> pins = pinnedVersions(mods);
-        const fs::path bundled = mods / s_Bundled;
+        const fs::path bundled = mods / BundledFolder;
         std::map<std::pair<std::string, std::string>, std::vector<RuntimePackage>> runtimes;
         for (const fs::path& root : { mods, bundled })
         {

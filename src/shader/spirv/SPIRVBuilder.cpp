@@ -9,7 +9,7 @@ namespace brunner::shader
 {
     namespace
     {
-        constexpr std::uint32_t s_Generator = 0;
+        constexpr std::uint32_t Generator = 0;
 
         void emit(std::vector<std::uint32_t>& section, spv::Op opcode, std::span<const std::uint32_t> operands)
         {
@@ -318,7 +318,7 @@ namespace brunner::shader
     std::vector<std::uint32_t> SPIRVBuilder::finish() const
     {
         assert(!m_InFunction);
-        std::vector<std::uint32_t> module{ spv::MagicNumber, m_Version, s_Generator, m_Bound, 0 };
+        std::vector<std::uint32_t> module{ spv::MagicNumber, m_Version, Generator, m_Bound, 0 };
         for (const spv::Capability capability : m_CapabilityList)
         {
             emit(module, spv::Op::OpCapability, { word(capability) });

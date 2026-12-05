@@ -72,7 +72,7 @@ namespace brunner::shader::nv2a
         };
 
         // The final combiner reads the stage-8 constants.
-        constexpr std::uint32_t s_FinalStage = 8;
+        constexpr std::uint32_t FinalStage = 8;
 
         struct Input
         {
@@ -384,7 +384,7 @@ namespace brunner::shader::nv2a
 
             ShaderValue factor(std::uint32_t member, std::uint32_t stage, std::uint32_t uniqueBit)
             {
-                if (stage == s_FinalStage)
+                if (stage == FinalStage)
                 {
                     return m_Writer.member(m_Constants, 2, member);
                 }
@@ -400,7 +400,7 @@ namespace brunner::shader::nv2a
                 case RegisterFactor0:
                     return factor(0, stage, 12);
                 case RegisterFactor1:
-                    return stage == s_FinalStage ? w.member(m_Constants, 2, 1u) : factor(1, stage, 16);
+                    return stage == FinalStage ? w.member(m_Constants, 2, 1u) : factor(1, stage, 16);
                 case RegisterFog:
                     return m_Fog;
                 case RegisterDiffuse:
@@ -412,13 +412,13 @@ namespace brunner::shader::nv2a
                 case RegisterSpare1:
                     return w.load(m_Spare1, ScalarKind::Float, 4);
                 case RegisterSumSpecularSpare0:
-                    if (stage == s_FinalStage)
+                    if (stage == FinalStage)
                     {
                         return m_Sum;
                     }
                     break;
                 case RegisterProductEF:
-                    if (stage == s_FinalStage)
+                    if (stage == FinalStage)
                     {
                         return m_Product;
                     }
@@ -618,14 +618,14 @@ namespace brunner::shader::nv2a
                     sum = w.clamp(sum, 0.0f, 1.0f);
                 }
                 m_Sum = w.compose({ sum, w.constant(0.0f) });
-                const ShaderValue e = input(parseInput(m_Key.FinalInputs1 >> 24), false, s_FinalStage);
-                const ShaderValue f = input(parseInput(m_Key.FinalInputs1 >> 16 & 0xFF), false, s_FinalStage);
+                const ShaderValue e = input(parseInput(m_Key.FinalInputs1 >> 24), false, FinalStage);
+                const ShaderValue f = input(parseInput(m_Key.FinalInputs1 >> 16 & 0xFF), false, FinalStage);
                 m_Product = w.compose({ w.multiply(e, f), w.constant(0.0f) });
-                const ShaderValue a = input(parseInput(m_Key.FinalInputs0 >> 24), false, s_FinalStage);
-                const ShaderValue b = input(parseInput(m_Key.FinalInputs0 >> 16 & 0xFF), false, s_FinalStage);
-                const ShaderValue c = input(parseInput(m_Key.FinalInputs0 >> 8 & 0xFF), false, s_FinalStage);
-                const ShaderValue d = input(parseInput(m_Key.FinalInputs0 & 0xFF), false, s_FinalStage);
-                const ShaderValue g = input(parseInput(m_Key.FinalInputs1 >> 8 & 0xFF), true, s_FinalStage);
+                const ShaderValue a = input(parseInput(m_Key.FinalInputs0 >> 24), false, FinalStage);
+                const ShaderValue b = input(parseInput(m_Key.FinalInputs0 >> 16 & 0xFF), false, FinalStage);
+                const ShaderValue c = input(parseInput(m_Key.FinalInputs0 >> 8 & 0xFF), false, FinalStage);
+                const ShaderValue d = input(parseInput(m_Key.FinalInputs0 & 0xFF), false, FinalStage);
+                const ShaderValue g = input(parseInput(m_Key.FinalInputs1 >> 8 & 0xFF), true, FinalStage);
                 const ShaderValue rgb = w.add(d, w.mix(c, b, a));
                 return w.compose({ w.clamp(rgb, 0.0f, 1.0f), w.clamp(g, 0.0f, 1.0f) });
             }

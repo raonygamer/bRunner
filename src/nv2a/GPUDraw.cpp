@@ -21,11 +21,11 @@ namespace brunner::nv2a
         using shader::nv2a::Vec4;
         using shader::nv2a::VertexShaderKey;
 
-        constexpr bjit::Address s_PhysicalWindow = 0x80000000;
+        constexpr bjit::Address PhysicalWindow = 0x80000000;
         // The physical memory DMA contexts reach.
-        constexpr std::uint32_t s_PhysicalSize = 128u << 20;
+        constexpr std::uint32_t PhysicalSize = 128u << 20;
         // Bytes an immediate-mode vertex takes: every attribute's inline value.
-        constexpr std::uint32_t s_ImmediateStride = kelvin::Attributes * sizeof(Kelvin::Vector);
+        constexpr std::uint32_t ImmediateStride = kelvin::Attributes * sizeof(Kelvin::Vector);
 
         // NV097_SET_VERTEX_DATA_ARRAY_FORMAT's types.
         enum ArrayType : std::uint32_t
@@ -65,7 +65,7 @@ namespace brunner::nv2a
             }
             layout.Enabled = true;
             layout.Stride = format >> 8;
-            layout.Address = s_PhysicalWindow + (kelvin.value(kelvin::SetVertexDataArrayOffset + attribute * 4) & 0x7FFFFFFF);
+            layout.Address = PhysicalWindow + (kelvin.value(kelvin::SetVertexDataArrayOffset + attribute * 4) & 0x7FFFFFFF);
             // Three 8 or 16-bit components are read as four, with w forced to 1, as not
             // every device fetches three.
             const auto widen = [&](render::VertexComponent type, std::uint32_t componentBytes)
@@ -156,7 +156,7 @@ namespace brunner::nv2a
         // Title memory in the physical window, where all of it is.
         const std::byte* physical(bjit::Address address, std::size_t bytes)
         {
-            if (address < s_PhysicalWindow || address - s_PhysicalWindow + bytes > s_PhysicalSize)
+            if (address < PhysicalWindow || address - PhysicalWindow + bytes > PhysicalSize)
             {
                 return nullptr;
             }
@@ -451,7 +451,7 @@ namespace brunner::nv2a
                 continue;
             }
             const TextureStageState state{
-                .Address = s_PhysicalWindow + (m_Kelvin.value(SetTextureOffset + base) & 0x7FFFFFFF),
+                .Address = PhysicalWindow + (m_Kelvin.value(SetTextureOffset + base) & 0x7FFFFFFF),
                 .Format = m_Kelvin.value(SetTextureFormat + base),
                 .Control1 = m_Kelvin.value(SetTextureControl1 + base),
                 .ImageRect = m_Kelvin.value(SetTextureImageRect + base),
@@ -831,7 +831,7 @@ namespace brunner::nv2a
             }
             vertexKey.ArrayInputs = inputs;
             call.Pipeline.BindingCount = 1;
-            call.Pipeline.Bindings[0] = { s_ImmediateStride };
+            call.Pipeline.Bindings[0] = { ImmediateStride };
             call.Vertices[0] = std::as_bytes(std::span(m_ImmediateVertices));
             call.Count = static_cast<std::uint32_t>(m_ImmediateVertices.size() / Attributes);
         }

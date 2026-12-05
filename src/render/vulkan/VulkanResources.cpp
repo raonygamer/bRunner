@@ -18,8 +18,8 @@ namespace brunner::render
     {
         // Each frame slot streams through blocks of this size, adding blocks, larger where
         // one copy needs it, when a frame fills the ones it has.
-        constexpr VkDeviceSize s_StreamBlockSize = VkDeviceSize{ 8 } << 20;
-        constexpr std::uint32_t s_SetsPerPool = 1024;
+        constexpr VkDeviceSize StreamBlockSize = VkDeviceSize{ 8 } << 20;
+        constexpr std::uint32_t SetsPerPool = 1024;
 
         std::size_t combine(std::size_t hash, std::uint64_t value) noexcept
         {
@@ -236,7 +236,7 @@ namespace brunner::render
         }
 
         const VulkanLoader& vk = *m_Vulkan;
-        StreamBlock block{ .Size = std::max(s_StreamBlockSize, alignUp(size, s_StreamBlockSize)) };
+        StreamBlock block{ .Size = std::max(StreamBlockSize, alignUp(size, StreamBlockSize)) };
         const VkBufferCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .size = block.Size,

@@ -16,19 +16,19 @@ namespace brunner::d3d
 {
     namespace
     {
-        constexpr std::uint32_t s_OK = 0;
-        constexpr std::uint32_t s_InvalidCall = 0x8876086C;
-        constexpr std::uint32_t s_OutOfMemory = 0x8007000E;
+        constexpr std::uint32_t OK = 0;
+        constexpr std::uint32_t InvalidCall = 0x8876086C;
+        constexpr std::uint32_t OutOfMemory = 0x8007000E;
 
         // Contiguous memory is mapped at 0x80000000 plus its physical address.
-        constexpr bjit::Address s_PhysicalWindow = 0x80000000;
+        constexpr bjit::Address PhysicalWindow = 0x80000000;
         // Rows of render targets start at multiples of 64 bytes.
-        constexpr std::uint32_t s_PitchAlignment = 64;
+        constexpr std::uint32_t PitchAlignment = 64;
         // Linear 2D, one level, in DMA context A; the format goes in bits 8 to 15.
-        constexpr std::uint32_t s_SurfaceFormatBits = 0x00010021;
+        constexpr std::uint32_t SurfaceFormatBits = 0x00010021;
         // The GPU's time, and what the library keeps beside it.
-        constexpr std::uint32_t s_GPUTimeBlock = 0x60;
-        constexpr std::uint32_t s_PureDevice = 0x10; // D3DCREATE_PUREDEVICE
+        constexpr std::uint32_t GPUTimeBlock = 0x60;
+        constexpr std::uint32_t PureDevice = 0x10; // D3DCREATE_PUREDEVICE
 
         // D3DPRESENT_INTERVAL_ONE, TWO, THREE and FOUR are the bits 1, 2, 4 and 8, which
         // D3DPRESENT_INTERVAL_IMMEDIATE, 0x80000000, may join: then a frame late for its
@@ -54,8 +54,8 @@ namespace brunner::d3d
 
         // D3DSWAP_DEFAULT is D3DSWAP_COPY | D3DSWAP_FINISH (0x2773CA); D3DSWAP_FINISH ends the
         // frame and shows it (0x277415 to 0x27744B).
-        constexpr std::uint32_t s_SwapDefault = 0x5;
-        constexpr std::uint32_t s_SwapFinish = 0x4;
+        constexpr std::uint32_t SwapDefault = 0x5;
+        constexpr std::uint32_t SwapFinish = 0x4;
 
         // A method of the 3D class with one value, as the library pushes it: subchannel 0.
         constexpr std::uint32_t methodHeader(std::uint32_t method)
@@ -114,7 +114,7 @@ namespace brunner::d3d
             return {
                 (surface.Size & 0xFFF) + 1,
                 (surface.Size >> 12 & 0xFFF) + 1,
-                ((surface.Size >> 24) + 1) * s_PitchAlignment,
+                ((surface.Size >> 24) + 1) * PitchAlignment,
             };
         }
     }
@@ -148,7 +148,7 @@ namespace brunner::d3d
         }
         if (m_Created || !presentParameters)
         {
-            return s_InvalidCall;
+            return InvalidCall;
         }
         const auto parameters = bjit::load<layout::PresentParameters>(presentParameters);
         const auto backFormat = static_cast<Format>(parameters.BackBufferFormat);
@@ -158,13 +158,13 @@ namespace brunner::d3d
         logLine("d3d: device {}x{}, format {:#x}, {} back buffers, multisample {:#x}, depth {:#x}, flags {:#x}, interval {:#x}", width, height, parameters.BackBufferFormat, parameters.BackBufferCount, parameters.MultiSampleType, parameters.EnableAutoDepthStencil ? parameters.AutoDepthStencilFormat : 0, parameters.Flags, parameters.FullScreenPresentationInterval);
         if (colorSurfaceFormat(backFormat) == nv2a::ColorFormat::None || (parameters.EnableAutoDepthStencil && zetaSurfaceFormat(depthFormat) == nv2a::ZetaFormat::None))
         {
-            return s_InvalidCall;
+            return InvalidCall;
         }
 
         std::memset(&state(), 0, sizeof(layout::Device));
         layout::Device& device = state();
         bjit::store<bjit::Address>(layout::Device::InstancePointer, layout::Device::Instance);
-        device.Flags = behaviorFlags & s_PureDevice;
+        device.Flags = behaviorFlags & PureDevice;
         device.VertexShader = layout::Device::FVFShader;
 
         std::uint32_t pushBufferSize = bjit::load<std::uint32_t>(layout::Settings::PushBufferSize);
@@ -173,13 +173,13 @@ namespace brunner::d3d
             pushBufferSize = layout::Settings::DefaultPushBufferSize;
             bjit::store(layout::Settings::PushBufferSize, pushBufferSize);
         }
-        m_GPUTime = m_Kernel.allocatePool(s_GPUTimeBlock);
+        m_GPUTime = m_Kernel.allocatePool(GPUTimeBlock);
         if (!m_GPUTime || !m_Push.allocate(pushBufferSize))
         {
-            return s_OutOfMemory;
+            return OutOfMemory;
         }
-        std::memset(bjit::toPointer<void>(m_GPUTime), 0, s_GPUTimeBlock);
-        bjit::TitleWrites::note(m_GPUTime, s_GPUTimeBlock);
+        std::memset(bjit::toPointer<void>(m_GPUTime), 0, GPUTimeBlock);
+        bjit::TitleWrites::note(m_GPUTime, GPUTimeBlock);
         device.GPUTime = m_GPUTime;
         device.Push = m_Push.base();
         device.PushThreshold = m_Push.threshold();
@@ -192,7 +192,7 @@ namespace brunner::d3d
         const bjit::Address depth = parameters.EnableAutoDepthStencil ? createSurface(width, height, depthFormat) : 0;
         if (!front || !back || (parameters.EnableAutoDepthStencil && !depth))
         {
-            return s_OutOfMemory;
+            return OutOfMemory;
         }
         device.FrontBuffer = front;
         device.BackBuffer = back;
@@ -243,7 +243,7 @@ namespace brunner::d3d
         {
             bjit::store<bjit::Address>(returnedDevice, layout::Device::Instance);
         }
-        return s_OK;
+        return OK;
     }
 
     bjit::Address Device::makeSpace(std::uint32_t bytes)
@@ -367,10 +367,10 @@ namespace brunner::d3d
         layout::Device& device = state();
         if (!flags)
         {
-            flags = s_SwapDefault;
+            flags = SwapDefault;
         }
         kickOff();
-        if (flags & s_SwapFinish)
+        if (flags & SwapFinish)
         {
             // The vertical blank that shows the swap loads the ramp the title set for it
             // (0x273BC1 to 0x273BEF).
@@ -400,7 +400,7 @@ namespace brunner::d3d
 
     bjit::Address Device::createSurface(std::uint32_t width, std::uint32_t height, Format format)
     {
-        const std::uint32_t pitch = (width * bytesPerPixel(format) + s_PitchAlignment - 1) / s_PitchAlignment * s_PitchAlignment;
+        const std::uint32_t pitch = (width * bytesPerPixel(format) + PitchAlignment - 1) / PitchAlignment * PitchAlignment;
         const bjit::Address data = m_Kernel.allocateContiguous(pitch * height);
         const bjit::Address header = m_Kernel.allocatePool(sizeof(layout::Surface));
         if (!data || !header)
@@ -417,10 +417,10 @@ namespace brunner::d3d
         }
         const layout::Surface surface{
             .Common = layout::Surface::CreatedByLibrary | layout::Surface::TypeSurface | 1,
-            .Data = data - s_PhysicalWindow,
+            .Data = data - PhysicalWindow,
             .Lock = 0,
-            .Format = s_SurfaceFormatBits | static_cast<std::uint32_t>(linearFormat(format)) << 8,
-            .Size = (width - 1) | (height - 1) << 12 | (pitch / s_PitchAlignment - 1) << 24,
+            .Format = SurfaceFormatBits | static_cast<std::uint32_t>(linearFormat(format)) << 8,
+            .Size = (width - 1) | (height - 1) << 12 | (pitch / PitchAlignment - 1) << 24,
             .Parent = 0,
         };
         bjit::store(header, surface);
@@ -431,7 +431,7 @@ namespace brunner::d3d
     void Device::destroySurface(bjit::Address header)
     {
         const auto surface = bjit::load<layout::Surface>(header);
-        m_Kernel.freeContiguous(surface.Data + s_PhysicalWindow);
+        m_Kernel.freeContiguous(surface.Data + PhysicalWindow);
         m_Kernel.freePool(header);
     }
 
@@ -583,7 +583,7 @@ namespace brunner::d3d
         const auto surface = bjit::load<layout::Surface>(header);
         const SurfaceShape shape = shapeOf(surface);
         return {
-            .Memory = { surface.Data + s_PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
+            .Memory = { surface.Data + PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
             .Format = colorSurfaceFormat(static_cast<Format>(surface.Format >> 8 & 0xFF)),
         };
     }
@@ -597,7 +597,7 @@ namespace brunner::d3d
         const auto surface = bjit::load<layout::Surface>(header);
         const SurfaceShape shape = shapeOf(surface);
         return {
-            .Memory = { surface.Data + s_PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
+            .Memory = { surface.Data + PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
             .Format = zetaSurfaceFormat(static_cast<Format>(surface.Format >> 8 & 0xFF)),
         };
     }

@@ -12,7 +12,7 @@ namespace brunner::d3d
     namespace
     {
         // How long a swap waits for a vertical blank before going on without one.
-        constexpr std::chrono::milliseconds s_LongestWait{ 100 };
+        constexpr std::chrono::milliseconds LongestWait{ 100 };
     }
 
     VerticalBlank::VerticalBlank(bkrnl::Kernel& kernel) :
@@ -66,14 +66,14 @@ namespace brunner::d3d
     std::uint64_t VerticalBlank::waitPast(std::uint64_t target)
     {
         std::unique_lock lock(m_Mutex);
-        if (!m_Signalled.wait_for(lock, s_LongestWait, [&]
+        if (!m_Signalled.wait_for(lock, LongestWait, [&]
         {
             return m_Count > target;
         }) &&
             !m_ReportedLateWait)
         {
             m_ReportedLateWait = true;
-            logLine("d3d: no vertical blank came for {} ms; swaps go on without one", s_LongestWait.count());
+            logLine("d3d: no vertical blank came for {} ms; swaps go on without one", LongestWait.count());
         }
         return m_Count;
     }

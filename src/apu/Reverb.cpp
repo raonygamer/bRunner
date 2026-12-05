@@ -9,8 +9,8 @@ namespace brunner::apu
 {
     namespace
     {
-        constexpr float s_CoreRate = 24000;
-        constexpr float s_FadeStep = 1 / 128.0f;
+        constexpr float CoreRate = 24000;
+        constexpr float FadeStep = 1 / 128.0f;
 
         float linear(float hundredths)
         {
@@ -43,9 +43,9 @@ namespace brunner::apu
 
     Reverb::Reverb()
     {
-        for (std::uint32_t i = 0; i < s_LineCount; i++)
+        for (std::uint32_t i = 0; i < LineCount; i++)
         {
-            m_Lines[i].Samples.assign(s_LineLengths[i], 0.0f);
+            m_Lines[i].Samples.assign(LineLengths[i], 0.0f);
         }
     }
 
@@ -74,13 +74,13 @@ namespace brunner::apu
     // The library's own conversion of the listener's values.
     void Reverb::set(const Listener& listener)
     {
-        static constexpr float s_Gain[4] = { 0.57f, 0.52f, 0.54f, 0.6f };
-        static constexpr float s_Tap[4] = { 0.1052f, 0.0673f, 0.1737f, 0.2404f };
-        static constexpr float s_Comb[4] = { 0.2469f, 0.2209f, 0.2311f, 0.2608f };
-        static constexpr float s_CombBase[4] = { 0.003651f, 0.003515f, 0.003673f, 0.003946f };
-        static constexpr float s_Chain[8] = { 0.040023f, 0.288186f, 0.603764f, 0.851905f, 0.021224f, 0.37542f, 0.623583f, 0.759229f };
-        static constexpr float s_Sign[8] = { 1, -1, -1, 1, 1, 1, -1, -1 };
-        static constexpr int s_Input[4] = { 0, 58, 134, 232 };
+        static constexpr float Gain[4] = { 0.57f, 0.52f, 0.54f, 0.6f };
+        static constexpr float Tap[4] = { 0.1052f, 0.0673f, 0.1737f, 0.2404f };
+        static constexpr float Comb[4] = { 0.2469f, 0.2209f, 0.2311f, 0.2608f };
+        static constexpr float CombBase[4] = { 0.003651f, 0.003515f, 0.003673f, 0.003946f };
+        static constexpr float Chain[8] = { 0.040023f, 0.288186f, 0.603764f, 0.851905f, 0.021224f, 0.37542f, 0.623583f, 0.759229f };
+        static constexpr float Sign[8] = { 1, -1, -1, 1, 1, 1, -1, -1 };
+        static constexpr int Input[4] = { 0, 58, 134, 232 };
         const float* const p = listener.Values;
         const auto align = [](int n)
         {
@@ -100,29 +100,29 @@ namespace brunner::apu
         // ratio.
         const auto loop = [&](int n)
         {
-            const float x = float(n) / s_CoreRate / decay * -6000.0f;
+            const float x = float(n) / CoreRate / decay * -6000.0f;
             const int low = int(x);
             const int high = int(ratio < 1 ? x / ratio : x);
-            return design(low, high - low, p[11], s_CoreRate);
+            return design(low, high - low, p[11], CoreRate);
         };
         Parameters q{};
         q.InputLowPass = design(0, int(p[1]), p[11], 48000);
-        const int reflections = align(int(p[6] * s_CoreRate));
-        const int reverb = int(p[8] * s_CoreRate);
-        const int echo = int(factor * s_CoreRate);
+        const int reflections = align(int(p[6] * CoreRate));
+        const int reverb = int(p[8] * CoreRate);
+        const int echo = int(factor * CoreRate);
         int previous = 0;
         q.Reflections = tap(reflections);
         q.Late = linear(p[7] + p[0]);
         for (int k = 0; k < 4; k++)
         {
-            q.Early[k] = linear(p[5] + p[0]) * s_Gain[k];
-            q.Taps[k] = tap(reflections + align(int(float(reverb) * s_Tap[k])));
-            q.Inputs[k] = tap(reflections + align(reverb) + s_Input[k]);
-            q.Combs[k] = tap(std::min(align(int((p[8] * s_Comb[k] + s_CombBase[k]) * s_CoreRate)), s_LineLengths[4 + k] - 1));
-            q.LoopLowPass[k] = loop(s_LineLengths[8 + k]);
+            q.Early[k] = linear(p[5] + p[0]) * Gain[k];
+            q.Taps[k] = tap(reflections + align(int(float(reverb) * Tap[k])));
+            q.Inputs[k] = tap(reflections + align(reverb) + Input[k]);
+            q.Combs[k] = tap(std::min(align(int((p[8] * Comb[k] + CombBase[k]) * CoreRate)), LineLengths[4 + k] - 1));
+            q.LoopLowPass[k] = loop(LineLengths[8 + k]);
             // Echo times count from the input; a stage of the chain holds 250 ms.
-            const int a = align(int(factor * s_Chain[k] * s_CoreRate));
-            const int b = align(int(factor * s_Chain[4 + k] * s_CoreRate));
+            const int a = align(int(factor * Chain[k] * CoreRate));
+            const int b = align(int(factor * Chain[4 + k] * CoreRate));
             const int most = std::max(a, b) - previous;
             const float shrink = most > 5999 ? 5999.0f / float(most) : 0;
             q.Chain[k * 2] = tap(shrink != 0 ? align(int(float(a - previous) * shrink)) : a - previous);
@@ -137,7 +137,7 @@ namespace brunner::apu
         q.EchoLowPass[0] = q.EchoLowPass[1] = loop(echo);
         for (int k = 0; k < 8; k++)
         {
-            q.Diffusion[k] = diffusion * s_Sign[k];
+            q.Diffusion[k] = diffusion * Sign[k];
         }
         q.Rest = diffusion > 0 ? 1 - diffusion : -1;
         q.Cross = 0.2f * diffusion;
@@ -149,7 +149,7 @@ namespace brunner::apu
     // One 24 kHz sample in; front left, front right, back left and back right out.
     void Reverb::frame(float x, float out[4]) noexcept
     {
-        static constexpr float s_Feed[4] = { -0.4f, 0.4f, -0.4f, -0.4f };
+        static constexpr float Feed[4] = { -0.4f, 0.4f, -0.4f, -0.4f };
         Parameters& q = m_Now;
         Line* const l = m_Lines;
         const float t = l[0].at(q.Reflections);
@@ -160,7 +160,7 @@ namespace brunner::apu
         float sum = 0;
         for (int k = 0; k < 4; k++)
         {
-            early[k] = t + l[0].at(q.Taps[k]) + s_Feed[k] * l[4 + k].at(q.Combs[k]);
+            early[k] = t + l[0].at(q.Taps[k]) + Feed[k] * l[4 + k].at(q.Combs[k]);
             input[k] = l[0].at(q.Inputs[k]);
             chain[k * 2] = l[k].at(q.Chain[k * 2]);
             chain[k * 2 + 1] = l[k].at(q.Chain[k * 2 + 1]);
@@ -196,10 +196,10 @@ namespace brunner::apu
     {
         if (!m_Pending)
         {
-            m_Fade = std::min(m_Fade + s_FadeStep, 1.0f);
+            m_Fade = std::min(m_Fade + FadeStep, 1.0f);
             return;
         }
-        m_Fade -= s_FadeStep;
+        m_Fade -= FadeStep;
         if (m_Fade > 0)
         {
             return;
@@ -211,7 +211,7 @@ namespace brunner::apu
 
     void Reverb::run(std::span<const float> send, std::span<float> out)
     {
-        static constexpr Speaker s_Outputs[4] = { FrontLeft, FrontRight, BackLeft, BackRight };
+        static constexpr Speaker Outputs[4] = { FrontLeft, FrontRight, BackLeft, BackRight };
         if (!m_On)
         {
             return;
@@ -232,7 +232,7 @@ namespace brunner::apu
             }
             for (int k = 0; k < 4; k++)
             {
-                out[i * SpeakerCount + s_Outputs[k]] += m_Held[k];
+                out[i * SpeakerCount + Outputs[k]] += m_Held[k];
             }
         }
     }
