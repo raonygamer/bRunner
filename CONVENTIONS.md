@@ -12,6 +12,9 @@ Use C++23 for bRunner.
 | Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |
 | Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
+| `constexpr` variable, at any scope: namespace, class, function or template | PascalCase, without `s_` | `MaxQueuedFrames`, `PushBufferSize` |
+
+A `constexpr` variable is named in PascalCase wherever it is declared, as a value fixed at compile time, rather than by the rules for its scope.
 
 Reserve PascalCase function names for plain freestanding functions in the global namespace. Determine scope at the declaration, even when a call site uses an unqualified name. Constructors, destructors, operators and externally mandated entry point spellings retain their language or ABI names.
 
