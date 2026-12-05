@@ -44,6 +44,7 @@ namespace brunner::platform
 
         // The size of the window's drawable area, zero while minimized.
         PixelSize pixelSize() const noexcept;
+
         // Whether the window has the keyboard's focus and is not minimized, or has not had
         // the focus yet. From any thread.
         bool focused() const noexcept
