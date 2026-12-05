@@ -92,6 +92,15 @@ namespace brunner::platform
         m_PixelSize.store(std::uint64_t(static_cast<std::uint32_t>(width)) << 32 | static_cast<std::uint32_t>(height), std::memory_order_relaxed);
     }
 
+    void Window::updateFocus() noexcept
+    {
+        const bool focused = (SDL_GetWindowFlags(m_Window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_INPUT_FOCUS)) == SDL_WINDOW_INPUT_FOCUS;
+        // Until it first has the focus, the window counts as focused: a compositor may show
+        // it, and so give it the focus, only once a frame is presented into it.
+        m_HadFocus = m_HadFocus || focused;
+        m_Focused.store(focused || !m_HadFocus, std::memory_order_relaxed);
+    }
+
     bool Window::run()
     {
         SDL_Event event;
@@ -106,6 +115,11 @@ namespace brunner::platform
             case SDL_EVENT_WINDOW_MINIMIZED:
             case SDL_EVENT_WINDOW_RESTORED:
                 updatePixelSize();
+                updateFocus();
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                updateFocus();
                 break;
             default:
                 if (event.type == m_StopEvent)

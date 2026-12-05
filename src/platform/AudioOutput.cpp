@@ -101,6 +101,26 @@ namespace brunner::platform
         }
     }
 
+    void AudioOutput::setPaused(bool paused)
+    {
+        if (m_Paused.exchange(paused) == paused)
+        {
+            return;
+        }
+        if (m_Stream)
+        {
+            // The device stops asking, rather than playing what the source no longer feeds.
+            if (paused)
+            {
+                SDL_PauseAudioStreamDevice(m_Stream);
+            }
+            else
+            {
+                SDL_ResumeAudioStreamDevice(m_Stream);
+            }
+        }
+    }
+
     void AudioOutput::runSilently(std::stop_token stop)
     {
         using Clock = std::chrono::steady_clock;
@@ -108,7 +128,10 @@ namespace brunner::platform
         auto next = Clock::now();
         while (!stop.stop_requested())
         {
-            m_Source.render(m_Frames, m_Channels);
+            if (!m_Paused.load(std::memory_order_relaxed))
+            {
+                m_Source.render(m_Frames, m_Channels);
+            }
             next += block;
             std::this_thread::sleep_until(next);
         }

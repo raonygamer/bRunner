@@ -1,6 +1,7 @@
 #include "CommandLine.hpp"
 #include "Diagnostics.hpp"
 #include "Log.hpp"
+#include "PresentationControl.hpp"
 #include "Runner.hpp"
 #include "apu/Mixer.hpp"
 #include "d3d/Direct3D.hpp"
@@ -222,6 +223,8 @@ int main(int argc, char** argv)
         runner.DirectSound = &directSound;
         brunner::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
         runner.XInput = &xinput;
+        brunner::PresentationControl presentation(recompiler, window.get(), *renderer, *audio, direct3D);
+        runner.Presentation = &presentation;
         // Last, with the runner whole, and declared after its parts, so that it stops
         // before they go. It fixes what the game assumed of the console and loads the mods.
         const std::optional<brunner::runtime::Runtime> runtime = brunner::runtime::Runtime::start(runner);
@@ -250,6 +253,8 @@ int main(int argc, char** argv)
             });
             if (window->run())
             {
+                // A title held in the background would not reach its next stop.
+                presentation.release();
                 recompiler.requestStop();
             }
             waiter.join();

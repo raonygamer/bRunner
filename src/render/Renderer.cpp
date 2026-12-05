@@ -272,6 +272,72 @@ namespace brunner::render
         }
     }
 
+    void Renderer::setColourFilter(ShaderHandle vertex, ShaderHandle fragment)
+    {
+        m_FilterVertex = vertex;
+        m_FilterFragment = fragment;
+        m_FilterTarget = TargetHandle{ m_NextTarget++ };
+    }
+
+    void Renderer::setColourMatrix(std::optional<std::array<float, 9>> matrix)
+    {
+        const std::lock_guard lock(m_MatrixMutex);
+        m_ColourMatrix = matrix;
+    }
+
+    TargetHandle Renderer::filterColours(Backend& backend, const PresentInfo& present)
+    {
+        std::optional<std::array<float, 9>> matrix;
+        {
+            const std::lock_guard lock(m_MatrixMutex);
+            matrix = m_ColourMatrix;
+        }
+        Playback& playback = m_Playback;
+        if (!matrix || !present.Source || !m_FilterVertex || !m_FilterFragment || present.Size.Width == 0 || present.Size.Height == 0)
+        {
+            return present.Source;
+        }
+        if (playback.FilterSize != present.Size)
+        {
+            if (playback.FilterSize.Width != 0)
+            {
+                backend.destroyTarget(m_FilterTarget);
+            }
+            playback.FilterSize = present.Size;
+            backend.createTarget(m_FilterTarget, { .Size = present.Size, .PixelFormat = Format::BGRA8 });
+        }
+        for (std::size_t row = 0; row < 3; row++)
+        {
+            for (std::size_t column = 0; column < 3; column++)
+            {
+                playback.FilterRows[row * 4 + column] = (*matrix)[row * 3 + column];
+            }
+        }
+        DrawCall call;
+        call.Pipeline.VertexShader = m_FilterVertex;
+        call.Pipeline.FragmentShader = m_FilterFragment;
+        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.State.Viewport = { 0, 0, present.Size.Width, present.Size.Height };
+        call.State.Scissor = call.State.Viewport;
+        call.Count = 3;
+        call.FragmentUniforms = { std::as_bytes(std::span(playback.FilterRows)), 0 };
+        // The frame is read pixel for pixel.
+        TextureBinding& source = call.Textures[FilterSourceBinding - binding::FirstTexture];
+        source.Target = present.Source;
+        source.Sampler = {
+            .Minify = Filter::Nearest,
+            .Magnify = Filter::Nearest,
+            .U = AddressMode::ClampToEdge,
+            .V = AddressMode::ClampToEdge,
+            .W = AddressMode::ClampToEdge,
+        };
+        const PassInfo pass{ .Frame = present.Frame, .Index = UINT32_MAX, .Color = m_FilterTarget, .Depth = {}, .Size = present.Size };
+        backend.beginPass(pass);
+        backend.draw(pass, call);
+        backend.endPass(pass);
+        return m_FilterTarget;
+    }
+
     void Renderer::finish()
     {
         if (m_Threaded)
@@ -523,11 +589,13 @@ namespace brunner::render
                        [&](const Present& c)
         {
             beginFrame();
+            PresentInfo present = c.Info;
+            present.Source = filterColours(backend, present);
             for (PassObserver* observer : playback.Observers)
             {
-                observer->present(backend, c.Info);
+                observer->present(backend, present);
             }
-            backend.present(c.Info);
+            backend.present(present);
             const FrameInfo frame{ backend.m_FrameIndex };
             for (PassObserver* observer : playback.Observers)
             {

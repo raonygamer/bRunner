@@ -1,0 +1,67 @@
+#pragma once
+
+#include <brunner/Presentation.hpp>
+
+#include <atomic>
+#include <thread>
+
+namespace bjit
+{
+    class Recompiler;
+}
+
+namespace brunner
+{
+    namespace d3d
+    {
+        class Direct3D;
+    }
+
+    namespace platform
+    {
+        class AudioOutput;
+        class Window;
+    }
+
+    namespace render
+    {
+        class Renderer;
+    }
+
+    // bRunner's Presentation: a thread of its own watches the window and the title's
+    // frames. While the window is in the background and the title is to pause, it holds
+    // the title at its next frame. Whenever the title shows no frames, held or stalled,
+    // as while the compositor holds its presents, the sound stops too: the title's thread
+    // feeds the streams the mixer plays, which would run dry and repeat. Made once the
+    // parts it uses are, and destroyed before them; window may be null.
+    class PresentationControl final : public Presentation
+    {
+    public:
+        PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, platform::AudioOutput& audio, d3d::Direct3D& direct3D);
+        ~PresentationControl();
+        PresentationControl(const PresentationControl&) = delete;
+        PresentationControl& operator=(const PresentationControl&) = delete;
+
+        void setPauseUnfocused(bool pausing) noexcept override;
+        void setColourMatrix(std::optional<std::array<float, 9>> matrix) override;
+        float framesPerSecond() const noexcept override;
+        void requestExit() noexcept override;
+
+        // Lets the title run and the sound play, for good: before the title is stopped.
+        void release() noexcept;
+
+    private:
+        void watch(std::stop_token stop);
+
+        bjit::Recompiler& m_Recompiler;
+        platform::Window* m_Window;
+        render::Renderer& m_Renderer;
+        platform::AudioOutput& m_Audio;
+        d3d::Direct3D& m_Direct3D;
+        std::atomic<bool> m_PauseUnfocused{ false };
+        std::atomic<bool> m_Released{ false };
+        std::atomic<float> m_FramesPerSecond{ 0.f };
+        // Last, so that it stops before what it watches goes.
+        std::jthread m_Watcher;
+    };
+}

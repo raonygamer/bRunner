@@ -19,6 +19,8 @@ namespace bkrnl
 
 namespace brunner
 {
+    class Presentation;
+
     namespace apu
     {
         class Mixer;
@@ -129,7 +131,7 @@ namespace brunner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 1;
+        static constexpr std::uint32_t CurrentVersion = 2;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;
@@ -147,6 +149,8 @@ namespace brunner
         d3d::Direct3D* Direct3D = nullptr;
         dsound::DirectSound* DirectSound = nullptr;
         xinput::XInput* XInput = nullptr;
+        // How the title is shown, which modules may change: public, in Presentation.hpp.
+        brunner::Presentation* Presentation = nullptr;
 
         // Set by the runtime as it starts, when the game's clock follows the time frames
         // take rather than the console's thirtieth: frames then wait for the display

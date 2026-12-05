@@ -35,6 +35,17 @@ namespace brunner::d3d
             m_Device.setPaced(paced);
         }
 
+        // See Device.
+        void hold(bool held) noexcept
+        {
+            m_Device.hold(held);
+        }
+
+        std::uint64_t swaps() const noexcept
+        {
+            return m_Device.swaps();
+        }
+
     private:
         template <typename Function>
         void bind(bjit::Address address, bjit::CallingConvention convention, std::uint32_t argumentCount, Function function);

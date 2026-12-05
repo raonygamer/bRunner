@@ -50,6 +50,10 @@ namespace brunner::platform
             return m_Stream != nullptr;
         }
 
+        // Stops pulling from the source until resumed, so that its voices hold where they
+        // are, as while the title does not run to feed them. From any thread.
+        void setPaused(bool paused);
+
     private:
         AudioOutput(AudioSource& source, std::uint32_t channels) noexcept;
         bool openDevice();
@@ -60,6 +64,7 @@ namespace brunner::platform
         std::uint32_t m_Channels;
         SDL_AudioStream* m_Stream = nullptr;
         std::vector<float> m_Frames;
+        std::atomic<bool> m_Paused{ false };
         std::jthread m_SilentThread;
     };
 }

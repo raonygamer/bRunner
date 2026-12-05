@@ -351,6 +351,10 @@ namespace brunner::d3d
 
     void Device::waitToSwap()
     {
+        while (m_Held.load())
+        {
+            m_Held.wait(true);
+        }
         const std::uint32_t blanks = m_Created && m_Paced ? verticalBlanksOf(bjit::load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;
         if (blanks)
         {
@@ -385,6 +389,7 @@ namespace brunner::d3d
             // The state the frame's end pushed must be pushed again (0x277456).
             bjit::store(layout::Device::DirtyFlags, bjit::load<std::uint32_t>(layout::Device::DirtyFlags) | layout::Device::DirtyAfterSwap);
         }
+        m_Swaps.fetch_add(1, std::memory_order_relaxed);
         return device.SwapCount;
     }
 

@@ -53,7 +53,7 @@ out/build/linux-release/bin/brunner [--option=value ...] [game]
 
 On Windows the executable is `bRunner.exe`.
 
-Use your own copy of the game: an image of its disc, as an `.iso` made by extract-xiso or a whole disc's dump, or its disc's files extracted. By default bRunner runs `game.iso` beside the executable, or where there is none, the files in `game`; it keeps the console's hard disk, with the game's saves, in `storage`, and loads mods from `mods`, all beside the executable. An image is read where it is, a file at a time as the game asks, as the console reads its disc. It opens a window, titled with the release once the game boots, or renders offscreen where there is no display. The console reports a widescreen TV, so the game draws its picture for 16:9, as BLACK does on a console set to widescreen, and bRunner shows it at 16:9, fitted to the window. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device.
+Use your own copy of the game: an image of its disc, as an `.iso` made by extract-xiso or a whole disc's dump, or its disc's files extracted. By default bRunner runs `game.iso` beside the executable, or where there is none, the files in `game`; it keeps the console's hard disk, with the game's saves, in `storage`, and loads mods from `mods`, all beside the executable. An image is read where it is, a file at a time as the game asks, as the console reads its disc. It opens a window, titled with the release once the game boots, or renders offscreen where there is no display. The console reports a widescreen TV, so the game draws its picture for 16:9, as BLACK does on a console set to widescreen, and bRunner shows it at 16:9, fitted to the window. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device; while the game shows no frames, paused or stalled, its sound pauses too, rather than its streams running dry and repeating.
 
 Options are written `--name=value`, and switches also as `--name` alone; `--help` lists them:
 - `--game=<disc image, folder or default.xbe>`, `--hdd=<folder>` and `--mods=<folder>` put the game, the hard disk and the mods elsewhere. A bare argument is the game too.
@@ -71,6 +71,8 @@ The Vulkan backend's checks stay environment variables: `BRUNNER_VULKAN_VALIDATI
 ## Mods
 
 The mods folder holds packages, each a folder with a `mod.json` and its library: `mod.so` on Linux, `mod.dll` on Windows. A manifest's `os` lists the systems its package has a library for. bRunner loads one of them itself, the runtime, whose manifest has `is_runtime`: of the runtimes installed in `mods` and `mods/bundled`, the version `enabled.json` pins, else the newest. The runtime loads the rest; see its [README](packages/blackout-runtime/README.md).
+
+Besides bRunner's parts, the context hands the runtime and mods its `Presentation` (`include/brunner/Presentation.hpp`): whether the game pauses while its window is in the background, a colour matrix each frame is shown through, applied on the renderer's thread as it presents, the frames shown a second, and a request to end the run.
 
 ## License
 

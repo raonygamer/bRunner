@@ -66,6 +66,7 @@ enable_testing()
 add_library(bRunnerCore STATIC
     src/CommandLine.cpp
     src/Diagnostics.cpp
+    src/PresentationControl.cpp
     src/Runner.cpp
     src/game/GameDisc.cpp
     src/game/Revision.cpp

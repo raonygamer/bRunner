@@ -44,6 +44,12 @@ namespace brunner::platform
 
         // The size of the window's drawable area, zero while minimized.
         PixelSize pixelSize() const noexcept;
+        // Whether the window has the keyboard's focus and is not minimized, or has not had
+        // the focus yet. From any thread.
+        bool focused() const noexcept
+        {
+            return m_Focused.load(std::memory_order_relaxed);
+        }
 
         // Handles the window's events until stop is called or the user closes the window.
         // Returns true when the user closed it.
@@ -54,9 +60,13 @@ namespace brunner::platform
     private:
         Window(SDL_Window* window, std::uint32_t stopEvent) noexcept;
         void updatePixelSize() noexcept;
+        void updateFocus() noexcept;
 
         SDL_Window* m_Window;
         std::uint32_t m_StopEvent;
         std::atomic<std::uint64_t> m_PixelSize{ 0 };
+        std::atomic<bool> m_Focused{ true };
+        // On the main thread.
+        bool m_HadFocus = false;
     };
 }

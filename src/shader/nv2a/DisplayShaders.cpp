@@ -1,6 +1,9 @@
 #include "shader/nv2a/DisplayShaders.hpp"
 
+#include "shader/nv2a/ShaderInterface.hpp"
 #include "shader/spirv/ShaderWriter.hpp"
+
+#include <array>
 
 namespace brunner::shader::nv2a
 {
@@ -37,6 +40,24 @@ namespace brunner::shader::nv2a
         {
             const ShaderValue looked = w.sample(ramp, spv::Dim::Dim2D, w.compose({ w.component(entry, channel), row }));
             channels[channel] = w.component(looked, channel);
+        }
+        w.store(w.output(ScalarKind::Float, 4, 0), w.compose({ channels[0], channels[1], channels[2], w.component(color, 3) }));
+        return w.finish();
+    }
+
+    std::vector<std::uint32_t> writeColourMatrixFragmentShader()
+    {
+        ShaderWriter w(spv::ExecutionModel::Fragment);
+        const ShaderWriter::ID source = w.sampler(DisplaySourceBinding, spv::Dim::Dim2D);
+        constexpr std::array<std::uint32_t, 1> rows = { 3 };
+        const ShaderWriter::ID matrix = w.uniformBlock(FragmentConstantsBinding, rows, "ColourMatrix");
+        const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
+        const ShaderValue color = w.sample(source, spv::Dim::Dim2D, coordinates);
+        const ShaderValue rgb = w.swizzle(color, { 0, 1, 2 });
+        ShaderValue channels[3];
+        for (std::uint32_t channel = 0; channel < 3; channel++)
+        {
+            channels[channel] = w.dot(w.swizzle(w.member(matrix, 0, channel), { 0, 1, 2 }), rgb);
         }
         w.store(w.output(ScalarKind::Float, 4, 0), w.compose({ channels[0], channels[1], channels[2], w.component(color, 3) }));
         return w.finish();

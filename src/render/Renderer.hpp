@@ -6,6 +6,7 @@
 #include "render/RenderTypes.hpp"
 #include "support/ByteArena.hpp"
 
+#include <array>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -101,6 +102,16 @@ namespace brunner::render
         {
             m_DisplayAspect = aspect;
         }
+
+        // A matrix of the red, green and blue rows, through which frames are drawn as they
+        // are presented: the presenting thread draws each into a target of its own through
+        // vertex and fragment, the filter's shaders, which read the frame at binding 2 and
+        // the matrix's rows, as vec4, at the fragment uniforms. Set before the title runs.
+        void setColourFilter(ShaderHandle vertex, ShaderHandle fragment);
+        static constexpr std::uint32_t FilterSourceBinding = binding::FirstTexture;
+        // The matrix from the next present on, or none to show frames as they are. From any
+        // thread.
+        void setColourMatrix(std::optional<std::array<float, 9>> matrix);
 
         // The frame being recorded, or the next one between frames: the frames presented.
         std::uint64_t frameIndex() const noexcept
@@ -239,6 +250,10 @@ namespace brunner::render
             std::vector<PassObserver*> Observers;
             bool FrameOpen = false;
             std::optional<PassInfo> Pass;
+            // The colour filter's target, made at the size of the frames it draws, and the
+            // matrix's rows as its shader reads them.
+            Extent FilterSize;
+            std::array<float, 12> FilterRows = {};
         };
 
         void record(Command command);
@@ -260,6 +275,9 @@ namespace brunner::render
         void execute(Batch& batch);
         void execute(Batch& batch, const Command& command);
         void play(const DrawCall& call);
+        // Draws present's source through the colour matrix where one is set, returning what
+        // to show instead, or the source.
+        TargetHandle filterColours(Backend& backend, const PresentInfo& present);
 
         std::unique_ptr<Backend> m_Backend;
         bool m_Threaded;
@@ -270,6 +288,11 @@ namespace brunner::render
         bool m_FrameOpen = false;
         // Set before the title runs, read on the thread that presents.
         float m_DisplayAspect = 0.f;
+        ShaderHandle m_FilterVertex, m_FilterFragment;
+        // Given when the filter is set, made by the presenting thread.
+        TargetHandle m_FilterTarget;
+        std::mutex m_MatrixMutex;
+        std::optional<std::array<float, 9>> m_ColourMatrix;
         std::uint32_t m_PassCount = 0;
         std::optional<PassInfo> m_Pass;
         std::uint32_t m_NextTarget = 1;

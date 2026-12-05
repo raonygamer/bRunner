@@ -10,6 +10,7 @@
 #include <bjit/Memory.hpp>
 #include <bkrnl/Kernel.hpp>
 
+#include <atomic>
 #include <cstdint>
 #include <initializer_list>
 #include <vector>
@@ -70,6 +71,20 @@ namespace brunner::d3d
         // D3DDevice_Swap: shows the back buffer. Returns the swaps so far.
         std::uint32_t swap(std::uint32_t flags);
 
+        // Holds the thread that swaps in waitToSwap until released, pausing the title at its
+        // next frame. From any thread; released before the title is stopped.
+        void hold(bool held) noexcept
+        {
+            m_Held.store(held);
+            m_Held.notify_all();
+        }
+
+        // The frames swapped so far. From any thread.
+        std::uint64_t swaps() const noexcept
+        {
+            return m_Swaps.load(std::memory_order_relaxed);
+        }
+
     private:
         layout::Device& state() const noexcept
         {
@@ -113,6 +128,8 @@ namespace brunner::d3d
         bool m_Paced;
         // The vertical blank the last frame was shown after.
         std::uint64_t m_ShownAt = 0;
+        std::atomic<bool> m_Held{ false };
+        std::atomic<std::uint64_t> m_Swaps{ 0 };
         // Last, so that its clock stops before the rest goes.
         VerticalBlank m_VerticalBlank;
     };
