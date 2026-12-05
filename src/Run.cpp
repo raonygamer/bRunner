@@ -5,6 +5,7 @@
 #include "Log.hpp"
 #include "PresentationControl.hpp"
 #include "Runner.hpp"
+#include "SoundControl.hpp"
 #include "game/GameDisc.hpp"
 #include "runtime/Runtime.hpp"
 #include <brunner/apu/Mixer.hpp>
@@ -234,6 +235,8 @@ int brunner::run(int argc, char** argv)
         brunner::InputControl input(window.get(), gamepads.get(), xinput);
         runner.Input = &input;
         runner.Disc = &*disc;
+        brunner::SoundControl sound(mixer, *audio);
+        runner.Sound = &sound;
         brunner::PresentationControl presentation(recompiler, window.get(), *renderer, gpu, *audio, direct3D, !paced);
         runner.Presentation = &presentation;
         // Last, with the runner whole, and declared after its parts, so that it stops

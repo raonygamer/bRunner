@@ -41,7 +41,7 @@ namespace brunner::platform
         {
             quitSubsystem(SDL_INIT_AUDIO);
         }
-        output->m_Frames.resize(std::size_t(BlockFrames) * output->m_Channels);
+        output->m_Frames.resize(std::size_t(BlockFrames) * SurroundChannels);
         output->m_SilentThread = std::jthread([output = output.get()](std::stop_token stop)
         {
             nameThisThread("Audio Thread");
@@ -52,6 +52,7 @@ namespace brunner::platform
 
     AudioOutput::AudioOutput(AudioSource& source, std::uint32_t channels) noexcept :
         m_Source(source),
+        m_DeviceChannels(channels),
         m_Channels(channels)
     {
     }
@@ -69,9 +70,10 @@ namespace brunner::platform
     bool AudioOutput::openDevice()
     {
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480");
-        const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(m_Channels), static_cast<int>(Rate) };
-        // Room for a large device block, so that the callback does not allocate.
-        m_Frames.resize(std::size_t(BlockFrames) * 8 * m_Channels);
+        const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(channels()), static_cast<int>(Rate) };
+        // Room for a large device block at the most channels, so that the callback does not
+        // allocate.
+        m_Frames.resize(std::size_t(BlockFrames) * 8 * SurroundChannels);
         m_Stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, [](void* output, SDL_AudioStream* stream, int additional, int)
         {
             static_cast<AudioOutput*>(output)->pull(stream, additional);
@@ -91,16 +93,39 @@ namespace brunner::platform
 
     void AudioOutput::pull(SDL_AudioStream* stream, int bytes)
     {
-        const std::size_t frameBytes = sizeof(float) * m_Channels;
+        // SDL holds the stream's lock through the callback, which setChannels takes.
+        const std::uint32_t channels = this->channels();
+        const std::size_t frameBytes = sizeof(float) * channels;
         std::size_t frames = (static_cast<std::size_t>(bytes) + frameBytes - 1) / frameBytes;
         while (frames > 0)
         {
-            const std::size_t block = std::min(frames, m_Frames.size() / m_Channels);
-            const std::span<float> samples(m_Frames.data(), block * m_Channels);
-            m_Source.render(samples, m_Channels);
+            const std::size_t block = std::min(frames, m_Frames.size() / channels);
+            const std::span<float> samples(m_Frames.data(), block * channels);
+            m_Source.render(samples, channels);
             SDL_PutAudioStreamData(stream, samples.data(), static_cast<int>(samples.size_bytes()));
             frames -= block;
         }
+    }
+
+    void AudioOutput::setChannels(std::uint32_t channels)
+    {
+        channels = channels >= SurroundChannels ? SurroundChannels : StereoChannels;
+        if (!m_Stream)
+        {
+            m_Channels = channels;
+            return;
+        }
+        SDL_LockAudioStream(m_Stream);
+        if (channels != m_Channels)
+        {
+            const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(channels), static_cast<int>(Rate) };
+            if (SDL_SetAudioStreamFormat(m_Stream, &spec, nullptr))
+            {
+                m_Channels = channels;
+                logLine("audio: mixing for {}", channels == SurroundChannels ? "5.1" : "stereo");
+            }
+        }
+        SDL_UnlockAudioStream(m_Stream);
     }
 
     void AudioOutput::setPaused(bool paused)
@@ -132,7 +157,8 @@ namespace brunner::platform
         {
             if (!m_Paused.load(std::memory_order_relaxed))
             {
-                m_Source.render(m_Frames, m_Channels);
+                const std::uint32_t channels = this->channels();
+                m_Source.render(std::span(m_Frames.data(), std::size_t(BlockFrames) * channels), channels);
             }
             next += block;
             std::this_thread::sleep_until(next);

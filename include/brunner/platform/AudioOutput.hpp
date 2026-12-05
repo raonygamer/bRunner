@@ -41,11 +41,21 @@ namespace brunner::platform
         AudioOutput(const AudioOutput&) = delete;
         AudioOutput& operator=(const AudioOutput&) = delete;
 
-        // 6 where the device has 5.1 speakers, otherwise 2.
+        // The channels the source fills: 6 or 2. From any thread.
         std::uint32_t channels() const noexcept
         {
-            return m_Channels;
+            return m_Channels.load(std::memory_order_relaxed);
         }
+
+        // 6 where the device has 5.1 speakers, otherwise 2.
+        std::uint32_t deviceChannels() const noexcept
+        {
+            return m_DeviceChannels;
+        }
+
+        // Has the source fill channels, 6 or 2, from its next block on, the system folding
+        // them to the device's speakers where it has fewer. From any thread.
+        void setChannels(std::uint32_t channels);
 
         bool audible() const noexcept
         {
@@ -63,7 +73,8 @@ namespace brunner::platform
         void pull(SDL_AudioStream* stream, int bytes);
 
         AudioSource& m_Source;
-        std::uint32_t m_Channels;
+        const std::uint32_t m_DeviceChannels;
+        std::atomic<std::uint32_t> m_Channels;
         SDL_AudioStream* m_Stream = nullptr;
         std::vector<float> m_Frames;
         std::atomic<bool> m_Paused{ false };

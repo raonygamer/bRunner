@@ -441,8 +441,10 @@ namespace brunner::apu
         }
         std::fill_n(m_Mix.begin(), count * SpeakerCount, 0.0f);
         std::fill_n(m_Send.begin(), count, 0.0f);
+        bool mono = false;
         {
             std::scoped_lock lock(m_Mutex);
+            mono = m_Mono;
             for (auto& [id, voice] : m_Voices)
             {
                 if (voice->Paused || voice->Synchronized || (!voice->Stream && !voice->Playing))
@@ -468,10 +470,11 @@ namespace brunner::apu
             }
             const float left = mix[FrontLeft] + CentreFold * mix[Centre] + BackFold * mix[BackLeft];
             const float right = mix[FrontRight] + CentreFold * mix[Centre] + BackFold * mix[BackRight];
-            out[0] = std::clamp(left, -1.0f, 1.0f);
+            const float both = 0.5f * (left + right);
+            out[0] = std::clamp(mono || channels == 1 ? both : left, -1.0f, 1.0f);
             if (channels > 1)
             {
-                out[1] = std::clamp(right, -1.0f, 1.0f);
+                out[1] = std::clamp(mono ? both : right, -1.0f, 1.0f);
             }
         }
     }

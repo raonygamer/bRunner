@@ -22,6 +22,7 @@ namespace brunner
     class Disc;
     class Input;
     class Presentation;
+    class Sound;
 
     namespace apu
     {
@@ -133,7 +134,7 @@ namespace brunner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 7;
+        static constexpr std::uint32_t CurrentVersion = 8;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;
@@ -156,6 +157,8 @@ namespace brunner
         // The keyboard, the mouse and the controllers as the title reads them: public, in
         // Input.hpp.
         brunner::Input* Input = nullptr;
+        // How the title's sound plays, which modules may change: public, in Sound.hpp.
+        brunner::Sound* Sound = nullptr;
         // The game's disc: public, in Disc.hpp.
         brunner::Disc* Disc = nullptr;
 

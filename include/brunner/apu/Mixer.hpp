@@ -61,6 +61,12 @@ namespace brunner::apu
             return m_Surround;
         }
 
+        // Whether a stereo output plays the same on both speakers.
+        void setMono(bool mono) noexcept
+        {
+            m_Mono = mono;
+        }
+
         Voice& addVoice(VoiceID id);
         void removeVoice(VoiceID id);
         Voice* findVoice(VoiceID id);
@@ -125,6 +131,7 @@ namespace brunner::apu
         Reverb m_Reverb;
         std::array<std::uint8_t, MixBinCount> m_BinHeadroom{};
         bool m_Surround = false;
+        bool m_Mono = false;
         bool m_Headphones = false;
         std::vector<float> m_Mix;
         std::vector<float> m_Send;

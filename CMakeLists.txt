@@ -66,6 +66,7 @@ add_library(bRunnerObjects OBJECT
     src/Diagnostics.cpp
     src/InputControl.cpp
     src/PresentationControl.cpp
+    src/SoundControl.cpp
     src/Runner.cpp
     src/game/GameDisc.cpp
     src/game/Revision.cpp
