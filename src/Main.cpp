@@ -5,6 +5,7 @@
 #include "apu/Mixer.hpp"
 #include "d3d/Direct3D.hpp"
 #include "dsound/DirectSound.hpp"
+#include "game/GameDisc.hpp"
 #include "game/Revision.hpp"
 #include "nv2a/GPU.hpp"
 #include "nv2a/GPUThread.hpp"
@@ -105,8 +106,12 @@ int main(int argc, char** argv)
         brunner::logLine("{}", text);
     };
     const brunner::RunnerOptions& options = runner.Options;
-    // The game is its disc's folder, or the executable in it.
-    const std::filesystem::path xbe = std::filesystem::is_directory(options.Game) ? options.Game / "default.xbe" : options.Game;
+    auto disc = brunner::game::GameDisc::open(options.Game);
+    if (!disc)
+    {
+        std::println(stderr, "bRunner: {}", disc.error().Message);
+        return EXIT_FAILURE;
+    }
     if (options.TitleAddressing != "automatic")
     {
         const auto mode = options.TitleAddressing == "based" ? bjit::TitleAddressing::Based : bjit::TitleAddressing::Identity;
@@ -132,7 +137,7 @@ int main(int argc, char** argv)
         bjit::Recompiler recompiler;
         runner.Recompiler = &recompiler;
         recompiler.setLog(diagnostics.jitSink(), diagnostics.jitCategories());
-        if (auto loaded = recompiler.loadXBE(xbe); !loaded)
+        if (auto loaded = disc->loadExecutable(recompiler); !loaded)
         {
             std::println(stderr, "bRunner: {}", loaded.error().Message);
             return EXIT_FAILURE;
@@ -140,7 +145,7 @@ int main(int argc, char** argv)
         const std::optional<brunner::Revision> revision = brunner::game::identify(*recompiler.image());
         if (!revision)
         {
-            std::println(stderr, "bRunner: {} is neither the USA nor the European release of BLACK", xbe.string());
+            std::println(stderr, "bRunner: {} is neither the USA nor the European release of BLACK", options.Game.string());
             return EXIT_FAILURE;
         }
         runner.Release = *revision;
@@ -189,7 +194,8 @@ int main(int argc, char** argv)
         runner.Gamepads = gamepads.get();
         bkrnl::KernelOptions kernelOptions;
         kernelOptions.Speakers = mixer.surround() ? bkrnl::SpeakerLayout::Surround : bkrnl::SpeakerLayout::Stereo;
-        kernelOptions.DiscRoot = xbe.parent_path();
+        kernelOptions.DiscRoot = disc->folder();
+        kernelOptions.Disc = disc->image();
         kernelOptions.StorageRoot = options.HardDisk;
         kernelOptions.Log = diagnostics.kernelSink();
         kernelOptions.LogCategories = diagnostics.kernelCategories();

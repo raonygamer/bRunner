@@ -95,7 +95,8 @@ namespace brunner
     // How bRunner was asked to run, from its command line.
     struct RunnerOptions
     {
-        // The game's disc, extracted: its folder, or its default.xbe.
+        // The game's disc: an image of it, as an .iso or .xiso; or its files extracted, as
+        // their folder or its default.xbe.
         std::filesystem::path Game;
         // The console's hard disk.
         std::filesystem::path HardDisk;

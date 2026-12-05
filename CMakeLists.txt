@@ -67,6 +67,7 @@ add_library(bRunnerCore STATIC
     src/CommandLine.cpp
     src/Diagnostics.cpp
     src/Runner.cpp
+    src/game/GameDisc.cpp
     src/game/Revision.cpp
     src/apu/ADPCM.cpp
     src/apu/Mixer.cpp
@@ -163,11 +164,20 @@ endif()
 add_subdirectory(packages/blackout-runtime)
 add_dependencies(bRunner BlackoutRuntime)
 
-add_test(NAME brunner-smoke COMMAND bRunner --version)
-add_subdirectory(tests)
+# Release builds are what ships beside the game, so only debug builds have the tests.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(BRUNNER_BUILD_TESTS_DEFAULT ON)
+else()
+    set(BRUNNER_BUILD_TESTS_DEFAULT OFF)
+endif()
+option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
+if(BRUNNER_BUILD_TESTS)
+    add_test(NAME brunner-smoke COMMAND bRunner --version)
+    add_subdirectory(tests)
 
-find_program(BRUNNER_BASH NAMES bash)
-if(BRUNNER_BASH)
-    add_test(NAME format COMMAND "${BRUNNER_BASH}" tools/format.sh --check WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
-    set_tests_properties(format PROPERTIES LABELS format)
+    find_program(BRUNNER_BASH NAMES bash)
+    if(BRUNNER_BASH)
+        add_test(NAME format COMMAND "${BRUNNER_BASH}" tools/format.sh --check WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+        set_tests_properties(format PROPERTIES LABELS format)
+    endif()
 endif()

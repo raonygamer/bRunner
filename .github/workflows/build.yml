@@ -13,6 +13,6 @@ jobs:
         with:
           submodules: recursive
       - run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14
-      - run: cmake --preset linux-release
+      - run: cmake --preset linux-release -DBRUNNER_BUILD_TESTS=ON
       - run: cmake --build --preset linux-release
       - run: ctest --preset linux-release -LE format

@@ -4,7 +4,7 @@ bRunner runs BLACK (2006, original Xbox) natively on PC by translating its code 
 
 bRunner is built for Windows and Linux and renders with Vulkan. It replaces the XDK's Direct3D, DirectSound and XInput libraries inside the game, and runs the rest of the game's own code. Fixes to the game and mods come from the [runtime](packages/blackout-runtime), a mod bRunner loads from its mods folder and hands its `RunnerContext`: the recompiler, the kernel and bRunner's other parts. The previous static recompiler, with its Direct3D 12 renderer, is [Blackout Legacy](https://github.com/raonygamer/blackout-legacy).
 
-bRunner was named Blackout until December 2026. On its first run it moves the data Blackout kept to the user data folder bRunner keeps its shader caches in. The console's hard disk is now `hdd` beside the executable: saves from before are in that data folder's `storage` folder (`~/.local/share/brunner/storage` on Linux), which `--hdd` can name or which can be moved there.
+bRunner was named Blackout until December 2026. On its first run it moves the data Blackout kept to the user data folder bRunner keeps its shader caches in. The console's hard disk is now `storage` beside the executable: saves from before are in that data folder's `storage` folder (`~/.local/share/brunner/storage` on Linux), which `--hdd` can name or which can be moved there.
 
 ## Status
 
@@ -24,15 +24,21 @@ bRunner is incomplete. On Linux, BLACK plays its videos and menus at full speed 
 git submodule update --init --recursive
 cmake --preset linux-release
 cmake --build --preset linux-release
-ctest --preset linux-release
 ```
 
-To build for Windows from Linux, with clang-cl, lld-link and the Windows SDK and CRT that [xwin](https://github.com/Jake-Shadle/xwin) splats, where `ctest` runs the tests under Wine when it is installed:
+Release builds are what goes beside the game, so only debug builds have the tests; `-DBRUNNER_BUILD_TESTS=ON` adds them to any build:
+
+```sh
+cmake --preset linux-debug
+cmake --build --preset linux-debug
+ctest --preset linux-debug
+```
+
+To build for Windows from Linux, with clang-cl, lld-link and the Windows SDK and CRT that [xwin](https://github.com/Jake-Shadle/xwin) splats, where `ctest` runs the tests under Wine when it is installed and they are built:
 
 ```sh
 XWIN_ROOT=<xwin splat output> cmake --preset windows-cross
 cmake --build --preset windows-cross
-ctest --preset windows-cross
 ```
 
 bJIT and bKRNL are built as shared libraries, `libbjit.so` and `libbkrnl.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it. The runtime is built into `mods/bundled/blackout-runtime` beside the executable; copy the `mods` folder with it too.
@@ -47,10 +53,10 @@ out/build/linux-release/bin/brunner [--option=value ...] [game]
 
 On Windows the executable is `bRunner.exe`.
 
-Use your own copy of the game, its disc's files extracted. By default bRunner runs the game in `game` beside the executable, keeps the console's hard disk, with the game's saves, in `hdd`, and loads mods from `mods`, all beside the executable. It opens a window, titled with the release once the game boots, or renders offscreen where there is no display. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device.
+Use your own copy of the game: an image of its disc, as an `.iso` made by extract-xiso or a whole disc's dump, or its disc's files extracted. By default bRunner runs `game.iso` beside the executable, or where there is none, the files in `game`; it keeps the console's hard disk, with the game's saves, in `storage`, and loads mods from `mods`, all beside the executable. An image is read where it is, a file at a time as the game asks, as the console reads its disc. It opens a window, titled with the release once the game boots, or renders offscreen where there is no display. If the game reaches something not implemented yet, it stops and reports where. It plays the title's sound on the default audio device.
 
 Options are written `--name=value`, and switches also as `--name` alone; `--help` lists them:
-- `--game=<folder or default.xbe>`, `--hdd=<folder>` and `--mods=<folder>` put the game, the hard disk and the mods elsewhere. A bare argument is the game too.
+- `--game=<disc image, folder or default.xbe>`, `--hdd=<folder>` and `--mods=<folder>` put the game, the hard disk and the mods elsewhere. A bare argument is the game too.
 - `--console-timing` keeps the console's 30 frames a second and steps of a thirtieth, for comparing.
 - `--uncapped` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs. The game's own timing is left as it is, so it runs faster than it should.
 - `--gpu-threads=<0, 1 or 2>` sets the threads the graphics work on apart from the game's: `2` gives the NV2A layer and the renderer one each, `1` one for both, and `0` none, decoding and rendering on the game's own thread as each draw is made. By default it is `2` on processors that run six threads or more at once, and `1` below.

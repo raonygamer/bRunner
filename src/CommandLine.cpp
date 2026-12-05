@@ -94,8 +94,8 @@ namespace brunner
         const std::array<Option, 13>& options()
         {
             static const std::array<Option, 13> s_Options{ {
-                { "game", "<folder or default.xbe>", "The game's disc, extracted. Default: game beside bRunner.", pathOf(&RunnerOptions::Game) },
-                { "hdd", "<folder>", "The console's hard disk. Default: hdd beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
+                { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
+                { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", switchOf(&RunnerOptions::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", switchOf(&RunnerOptions::Uncapped) },
@@ -176,11 +176,13 @@ namespace brunner
         const std::filesystem::path beside = platform::executableDirectory();
         if (line.Options.Game.empty())
         {
-            line.Options.Game = beside / "game";
+            // An image takes priority over a folder beside it.
+            std::error_code error;
+            line.Options.Game = std::filesystem::is_regular_file(beside / "game.iso", error) ? beside / "game.iso" : beside / "game";
         }
         if (line.Options.HardDisk.empty())
         {
-            line.Options.HardDisk = beside / "hdd";
+            line.Options.HardDisk = beside / "storage";
         }
         if (line.Options.Mods.empty())
         {
