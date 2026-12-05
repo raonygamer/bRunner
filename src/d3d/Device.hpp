@@ -32,6 +32,12 @@ namespace brunner::d3d
         Device(const Device&) = delete;
         Device& operator=(const Device&) = delete;
 
+        // Before the title runs.
+        void setPaced(bool paced) noexcept
+        {
+            m_Paced = paced;
+        }
+
         // Direct3D_CreateDevice. Returns an HRESULT.
         std::uint32_t create(bjit::Address presentParameters, std::uint32_t behaviorFlags, bjit::Address returnedDevice);
 

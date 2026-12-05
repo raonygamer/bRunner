@@ -13,6 +13,9 @@
 [submodule "vendor/SDL"]
 	path = vendor/SDL
 	url = https://github.com/libsdl-org/SDL.git
-[submodule "vendor/libhat"]
-	path = vendor/libhat
-	url = https://github.com/BasedInc/libhat.git
+[submodule "vendor/json"]
+	path = vendor/json
+	url = https://github.com/nlohmann/json.git
+[submodule "packages/blackout-runtime"]
+	path = packages/blackout-runtime
+	url = ../blackout-runtime.git

@@ -124,13 +124,16 @@ bRunner runs BLACK by translating its code at run time with [bJIT](vendor/bJIT),
 - bJIT: the CPU layer. It loads the XBE, translates and runs title code, and binds title-callable addresses to host functions. It is generic and knows nothing about BLACK or the Xbox kernel's behavior.
 - bKRNL: the Xbox kernel, the exports titles call, implemented on bJIT's API. It is generic to Xbox titles. Kernel work belongs in its repository, not in bRunner.
 - bRunner: owns both, hands the kernel to bJIT, and replaces BLACK-specific code such as the XDK's Direct3D and DirectSound libraries.
+- The runtime ([packages/blackout-runtime](packages/blackout-runtime), its own repository): the mod bRunner loads from its mods folder. It fixes what BLACK assumed of the console and loads the other mods. Game fixes and mods belong there, not in bRunner.
 
-The static recompiler and the modding Runtime are not part of this repository. They remain in [Blackout Legacy](https://github.com/raonygamer/blackout-legacy), on its `xbev3` branch, for reference.
+bRunner hands the runtime its `RunnerContext`: the options, the release, the recompiler, the kernel and its other parts, which `main` builds and keeps in the one global context. Its public headers, in `include/brunner/`, declare the context and the runtime's ABI; the runtime and mods build against them and link bJIT's shared library, which is bRunner's own once loaded. Keep the context free of what only bRunner should change, and raise `RunnerContext::CurrentVersion` when its layout changes.
+
+The static recompiler and the Windows-era Runtime remain in [Blackout Legacy](https://github.com/raonygamer/blackout-legacy), on its `xbev3` branch, for reference.
 
 
 bRunner runs natively on Windows and Linux.
 
-Source folders follow the layers: `d3d/` replaces the XDK's Direct3D, `nv2a/` is the NV2A-style layer, `render/` is the renderer abstraction with a folder per backend, `shader/` builds shaders, `dsound/` replaces the XDK's DirectSound, `apu/` is the APU-style mixer it plays through, `xinput/` replaces the XDK's XInput, and `platform/` owns the window, its events, audio output and game controllers. Each layer depends only on the ones below it.
+Source folders follow the layers: `d3d/` replaces the XDK's Direct3D, `nv2a/` is the NV2A-style layer, `render/` is the renderer abstraction with a folder per backend, `shader/` builds shaders, `dsound/` replaces the XDK's DirectSound, `apu/` is the APU-style mixer it plays through, `xinput/` replaces the XDK's XInput, `runtime/` finds and starts the runtime, and `platform/` owns the window, its events, audio output, game controllers and loading shared libraries. Each layer depends only on the ones below it.
 
 Graphics replace the XDK's Direct3D library at the function level, inside bRunner. Replace the library functions that reach the GPU's hardware (registers, the FIFO, fences, vertical blank, display) and those that decide what is rendered where (device creation, render targets, clears, draws, presentation, resources and shaders); leave the rest as the title's own code. Name each replaced function in `d3d/Symbols.hpp` with its calling convention and the code that shows what it is.
 

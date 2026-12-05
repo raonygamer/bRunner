@@ -115,16 +115,11 @@ namespace brunner
         }
     }
 
-    Diagnostics Diagnostics::fromEnvironment()
+    Diagnostics Diagnostics::fromCategories(std::string_view categories)
     {
         Diagnostics diagnostics;
         diagnostics.m_Color = platform::supportsColor(stderr);
-        const char* setting = std::getenv("BRUNNER_LOG");
-        if (!setting)
-        {
-            return diagnostics;
-        }
-        std::string_view rest = setting;
+        std::string_view rest = categories;
         while (!rest.empty())
         {
             const std::size_t comma = rest.find(',');
@@ -146,17 +141,17 @@ namespace brunner
             }
             if (!known)
             {
-                logLine("BRUNNER_LOG: no category {}; there are jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl and all", word);
+                logLine("--log: no category {}; there are jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl and all", word);
             }
         }
         // Release builds leave the libraries' logs out, as they cost a check on hot paths.
         if (diagnostics.m_JIT != 0 && !bjit::logBuilt())
         {
-            logLine("BRUNNER_LOG: this build of bJIT has no log; configure with -DBJIT_LOGGING=ON");
+            logLine("--log: this build of bJIT has no log; configure with -DBJIT_LOGGING=ON");
         }
         if ((diagnostics.m_Kernel & ~bkrnl::builtLogCategories()) != 0)
         {
-            logLine("BRUNNER_LOG: this build of bKRNL has no threads, memory, files or sections log; configure with -DBKRNL_LOGGING=ON");
+            logLine("--log: this build of bKRNL has no threads, memory, files or sections log; configure with -DBKRNL_LOGGING=ON");
         }
         return diagnostics;
     }

@@ -39,6 +39,9 @@ namespace brunner::platform
         // A surface for the window on instance, or VK_NULL_HANDLE. The caller destroys it.
         VkSurfaceKHR createVulkanSurface(VkInstance instance) const;
 
+        // Shows title in the window's title bar. On the main thread.
+        void setTitle(std::string_view title);
+
         // The size of the window's drawable area, zero while minimized.
         PixelSize pixelSize() const noexcept;
 

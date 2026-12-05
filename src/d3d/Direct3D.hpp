@@ -28,6 +28,13 @@ namespace brunner::d3d
         Direct3D(const Direct3D&) = delete;
         Direct3D& operator=(const Direct3D&) = delete;
 
+        // Whether swaps wait for the presentation interval's vertical blanks; see Device.
+        // Before the title runs.
+        void setPaced(bool paced) noexcept
+        {
+            m_Device.setPaced(paced);
+        }
+
     private:
         template <typename Function>
         void bind(bjit::Address address, bjit::CallingConvention convention, std::uint32_t argumentCount, Function function);

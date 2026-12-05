@@ -47,6 +47,12 @@ namespace brunner::platform
         quitSubsystem(SDL_INIT_VIDEO);
     }
 
+    void Window::setTitle(std::string_view title)
+    {
+        const std::string text(title);
+        SDL_SetWindowTitle(m_Window, text.c_str());
+    }
+
     std::vector<const char*> Window::vulkanInstanceExtensions() const
     {
         Uint32 count = 0;

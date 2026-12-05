@@ -30,14 +30,17 @@ set(BKRNL_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/bJIT EXCLUDE_FROM_ALL)
 add_subdirectory(vendor/bKRNL EXCLUDE_FROM_ALL)
 
-# libhat finds the game's code by its bytes, for the hooks bJIT places in it.
-if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/libhat/CMakeLists.txt")
-    message(FATAL_ERROR "Missing vendor/libhat. Run: git submodule update --init")
-endif()
-set(LIBHAT_INSTALL_TARGET OFF CACHE BOOL "" FORCE)
-set(LIBHAT_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
-add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
+# Mods' manifests are JSON.
+set(JSON_BuildTests OFF CACHE INTERNAL "")
+set(JSON_Install OFF CACHE INTERNAL "")
+add_subdirectory(vendor/json EXCLUDE_FROM_ALL SYSTEM)
+
+# What the runtime and mods build against: bRunner's public headers, with the RunnerContext
+# bRunner hands them, and the bJIT that bRunner loads, which they share.
+add_library(bRunnerSDK INTERFACE)
+add_library(bRunner::SDK ALIAS bRunnerSDK)
+target_include_directories(bRunnerSDK INTERFACE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(bRunnerSDK INTERFACE bJIT::Shared)
 
 foreach(submodule Vulkan-Headers SPIRV-Headers SDL)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/include")
@@ -61,20 +64,10 @@ enable_testing()
 
 # Everything but the entry point, so that the tests link the same code.
 add_library(bRunnerCore STATIC
+    src/CommandLine.cpp
     src/Diagnostics.cpp
-    src/frontend/FilmSkip.cpp
-    src/game/CodeSearch.cpp
+    src/Runner.cpp
     src/game/Revision.cpp
-    src/runtime/fixes/CodeSite.cpp
-    src/runtime/fixes/FrameClock.cpp
-    src/runtime/fixes/FrontEnd.cpp
-    src/runtime/fixes/GameFixes.cpp
-    src/runtime/fixes/LoaderWait.cpp
-    src/runtime/fixes/Physics.cpp
-    src/runtime/fixes/PhysicsLayout.cpp
-    src/runtime/fixes/ProfileMessages.cpp
-    src/runtime/fixes/SoundCountdowns.cpp
-    src/runtime/fixes/Weapons.cpp
     src/apu/ADPCM.cpp
     src/apu/Mixer.cpp
     src/apu/Placement.cpp
@@ -103,9 +96,13 @@ add_library(bRunnerCore STATIC
     src/platform/CPUFeatures.cpp
     src/platform/Gamepads.cpp
     src/platform/Paths.cpp
+    src/platform/SharedLibrary.cpp
     src/platform/Terminal.cpp
     src/platform/Window.cpp
     src/render/Renderer.cpp
+    src/runtime/ModVersion.cpp
+    src/runtime/Runtime.cpp
+    src/runtime/RuntimePackage.cpp
     src/support/ByteArena.cpp
     src/render/RendererFactory.cpp
     src/render/null/NullRenderer.cpp
@@ -129,7 +126,7 @@ target_include_directories(bRunnerCore SYSTEM PUBLIC
     vendor/Vulkan-Headers/include
     vendor/SPIRV-Headers/include
 )
-target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static libhat::libhat ${CMAKE_DL_LIBS})
+target_link_libraries(bRunnerCore PUBLIC bRunner::SDK bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 
 if(NOT MSVC)
     # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.
@@ -158,6 +155,13 @@ foreach(target bRunnerCore bRunner)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endforeach()
+
+# The runtime, built into the mods folder's bundled folder beside the executable.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/packages/blackout-runtime/CMakeLists.txt")
+    message(FATAL_ERROR "Missing packages/blackout-runtime. Run: git submodule update --init --recursive")
+endif()
+add_subdirectory(packages/blackout-runtime)
+add_dependencies(bRunner BlackoutRuntime)
 
 add_test(NAME brunner-smoke COMMAND bRunner --version)
 add_subdirectory(tests)
