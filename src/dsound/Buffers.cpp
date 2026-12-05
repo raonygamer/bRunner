@@ -56,9 +56,11 @@ namespace brunner::dsound
                 return;
             }
             std::memset(bjit::toPointer<void>(object), 0, s_BufferObjectSize);
+            bjit::TitleWrites::note(object, s_BufferObjectSize);
             if (data)
             {
                 std::memset(bjit::toPointer<void>(data), 0, description.BufferBytes);
+                bjit::TitleWrites::note(data, description.BufferBytes);
             }
             m_Buffers[object] = Buffer{ .References = 1, .OwnedData = data };
             apu::Voice& voice = m_Mixer.addVoice(object);
@@ -130,6 +132,7 @@ namespace brunner::dsound
                     return s_OutOfMemory;
                 }
                 std::memset(bjit::toPointer<void>(voice.Data), 0, bytes);
+                bjit::TitleWrites::note(voice.Data, bytes);
             }
             voice.Filter.reset();
             voice.forgetDecoded();

@@ -306,6 +306,7 @@ namespace brunner::nv2a
             if (c.TimeAddress)
             {
                 std::atomic_ref(*bjit::toPointer<std::uint32_t>(c.TimeAddress)).store(c.Time, std::memory_order_release);
+                bjit::TitleWrites::note(c.TimeAddress, sizeof(std::uint32_t));
             }
             m_Reached.store(c.Time, std::memory_order_release);
             if (m_Threaded)

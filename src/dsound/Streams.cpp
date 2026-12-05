@@ -97,6 +97,7 @@ namespace brunner::dsound
                 return;
             }
             std::memset(bjit::toPointer<void>(object), 0, layout::Stream::Size);
+            bjit::TitleWrites::note(object, layout::Stream::Size);
             bjit::store(object, layout::Stream{ layout::Stream::MediaObjectVtable, layout::Stream::SecondVtable });
             m_Streams[object] = Stream{
                 .References = 1,

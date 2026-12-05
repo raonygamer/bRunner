@@ -179,6 +179,7 @@ namespace brunner::dsound
         }
         m_EffectsMemory.push_back(description);
         std::memset(bjit::toPointer<void>(description), 0, descriptionSize);
+        bjit::TitleWrites::note(description, descriptionSize);
         bjit::store(description, layout::EffectImageDescription{ count, read(at + offsetof(layout::EffectImageDescription, TotalScratchSize)) });
         for (std::uint32_t effect = 0; effect < count; effect++)
         {
@@ -193,6 +194,7 @@ namespace brunner::dsound
                 {
                     m_EffectsMemory.push_back(data);
                     std::memset(bjit::toPointer<void>(data), 0, allocated);
+                    bjit::TitleWrites::note(data, allocated);
                 }
                 map.Segments[segment] = { data, segmentSize };
             }
@@ -228,6 +230,7 @@ namespace brunner::dsound
                     return;
                 }
                 std::memset(bjit::toPointer<void>(m_Device), 0, s_DeviceSize);
+                bjit::TitleWrites::note(m_Device, s_DeviceSize);
                 logLine("dsound: device created");
             }
             if (const Address out = frame.argument(1))
@@ -331,6 +334,7 @@ namespace brunner::dsound
             if (const Address data = frame.argument(3))
             {
                 std::memset(bjit::toPointer<void>(data), 0, frame.argument(4));
+                bjit::TitleWrites::note(data, frame.argument(4));
             }
             frame.returns(s_OK);
         });
@@ -340,6 +344,7 @@ namespace brunner::dsound
             if (const Address levels = frame.argument(1))
             {
                 std::memset(bjit::toPointer<void>(levels), 0, layout::OutputLevelsSize);
+                bjit::TitleWrites::note(levels, layout::OutputLevelsSize);
             }
             frame.returns(s_OK);
         });

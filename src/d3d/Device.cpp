@@ -179,6 +179,7 @@ namespace brunner::d3d
             return s_OutOfMemory;
         }
         std::memset(bjit::toPointer<void>(m_GPUTime), 0, s_GPUTimeBlock);
+        bjit::TitleWrites::note(m_GPUTime, s_GPUTimeBlock);
         device.GPUTime = m_GPUTime;
         device.Push = m_Push.base();
         device.PushThreshold = m_Push.threshold();
