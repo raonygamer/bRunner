@@ -7,7 +7,6 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
-#include <utility>
 
 // The GPU's draws: gathering a primitive's vertices from the methods, and translating the
 // Kelvin state into the renderer's draw call.
@@ -617,14 +616,7 @@ namespace brunner::nv2a
         }
         // As the console compares it: what passes always and writes nothing needs no depth.
         const bool depthTest = m_Kelvin.value(SetDepthTestEnable) != 0 && (m_Kelvin.value(SetDepthMask) != 0 || compareOperation(m_Kelvin.value(SetDepthFunc)) != render::CompareOperation::Always);
-        // Stencil is drawn at the interface's size where its own holds the surface's.
-        const bool stencil = m_Kelvin.value(SetStencilTestEnable) != 0;
-        selectDensity(depthTest || (stencil && !interfaceStencil()), false);
-        if (stencil && m_Renderer.inPass() && !m_PassDepth && m_PassColorEntry && m_PassColorEntry->Interface)
-        {
-            // Opened before the interface drew with stencil.
-            m_Renderer.endPass();
-        }
+        selectDensity(depthTest || m_Kelvin.value(SetStencilTestEnable) != 0, false);
         beginPass();
         if (!m_Renderer.inPass())
         {
@@ -962,22 +954,5 @@ namespace brunner::nv2a
         call.FragmentUniforms = { std::as_bytes(std::span(&m_FragmentConstants, 1)), 0 };
         m_Renderer.draw(call);
         noteWrites(call.Pipeline.ColorFormat != render::Format::Unknown && call.Pipeline.Blend.WriteMask != 0, (call.State.DepthTest && call.State.DepthWrite) || call.State.Stencil.Enable);
-        if (call.State.Stencil.Enable && call.State.Stencil.WriteMask != 0)
-        {
-            if (m_PassDepth == m_InterfaceZeta)
-            {
-                m_InterfaceStencilAhead = true;
-            }
-            else if (m_PassDepthEntry)
-            {
-                if (m_InterfaceStencilAhead && !std::exchange(m_ReportedStencilBehind, true))
-                {
-                    logLine("nv2a: scene stencil drawn behind the interface's");
-                }
-                m_PassDepthEntry->Stencil.reset();
-                m_InterfaceStencil = false;
-                m_InterfaceStencilAhead = false;
-            }
-        }
     }
 }
