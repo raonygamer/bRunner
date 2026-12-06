@@ -72,11 +72,13 @@ namespace brunner::shader::nv2a
         // normalized coordinates in x and y, and the taps along each axis in z; one tap,
         // as the stage samples otherwise, for the rest.
         std::array<Vec4, TextureStages> TextureSpread;
+        // Per stage sampled through a texture material: the material's parameters.
+        std::array<Vec4, TextureStages> MaterialParameters;
 
-        static constexpr std::array<std::uint32_t, 9> Members = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, TextureStages };
+        static constexpr std::array<std::uint32_t, 10> Members = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, TextureStages, TextureStages };
     };
 
-    static_assert(sizeof(FragmentConstants) == (2 * CombinerStages + 2 + 2 + 4 * TextureStages) * 16);
+    static_assert(sizeof(FragmentConstants) == (2 * CombinerStages + 2 + 2 + 5 * TextureStages) * 16);
 
     // The transform constants the fixed-function state lives in, as the NV2A's vertex
     // processor keeps it (xemu's NV_IGRAPH_XF_XFCTX_* layout).

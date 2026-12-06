@@ -219,6 +219,33 @@ namespace brunner::shader
         return value(m_Builder.op(spv::Op::OpImageSampleProjImplicitLod, vec4, { loaded, coordinates.ID }), ScalarKind::Float, 4);
     }
 
+    ShaderValue ShaderWriter::sampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, float level)
+    {
+        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID sampled = m_Builder.typeSampledImage(image);
+        const ID loaded = m_Builder.op(spv::Op::OpLoad, sampled, { samplerVariable });
+        const ID vec4 = type(ScalarKind::Float, 4);
+        return value(m_Builder.op(spv::Op::OpImageSampleExplicitLod, vec4, { loaded, coordinates.ID, word(spv::ImageOperandsMask::Lod), constant(level).ID }), ScalarKind::Float, 4);
+    }
+
+    ShaderValue ShaderWriter::fetch(ID samplerVariable, ShaderValue texel)
+    {
+        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), spv::Dim::Dim2D, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID loaded = m_Builder.op(spv::Op::OpLoad, m_Builder.typeSampledImage(image), { samplerVariable });
+        const ID bare = m_Builder.op(spv::Op::OpImage, image, { loaded });
+        const ID vec4 = type(ScalarKind::Float, 4);
+        return value(m_Builder.op(spv::Op::OpImageFetch, vec4, { bare, texel.ID, word(spv::ImageOperandsMask::Lod), constantInt(0).ID }), ScalarKind::Float, 4);
+    }
+
+    ShaderValue ShaderWriter::size(ID samplerVariable)
+    {
+        m_Builder.capability(spv::Capability::ImageQuery);
+        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), spv::Dim::Dim2D, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID loaded = m_Builder.op(spv::Op::OpLoad, m_Builder.typeSampledImage(image), { samplerVariable });
+        const ID bare = m_Builder.op(spv::Op::OpImage, image, { loaded });
+        return value(m_Builder.op(spv::Op::OpImageQuerySizeLod, type(ScalarKind::Int, 2), { bare, constantInt(0).ID }), ScalarKind::Int, 2);
+    }
+
     ShaderWriter::ID ShaderWriter::variable(ScalarKind kind, std::uint32_t components, ShaderValue initial)
     {
         const ID pointer = m_Builder.functionVariable(pointerType(spv::StorageClass::Function, type(kind, components)));
@@ -448,6 +475,37 @@ namespace brunner::shader
     ShaderValue ShaderWriter::extended(GLSLstd450 instruction, ShaderValue source)
     {
         return value(m_Builder.glsl(type(source.Kind, source.Components), instruction, { source.ID }), source.Kind, source.Components);
+    }
+
+    ShaderValue ShaderWriter::squareRoot(ShaderValue source)
+    {
+        return extended(GLSLstd450Sqrt, source);
+    }
+
+    ShaderValue ShaderWriter::round(ShaderValue source)
+    {
+        return extended(GLSLstd450Round, source);
+    }
+
+    ShaderValue ShaderWriter::sign(ShaderValue source)
+    {
+        return extended(GLSLstd450FSign, source);
+    }
+
+    ShaderValue ShaderWriter::smoothStep(ShaderValue low, ShaderValue high, ShaderValue source)
+    {
+        const std::uint32_t count = source.Components;
+        return value(m_Builder.glsl(type(ScalarKind::Float, count), GLSLstd450SmoothStep, { resize(low, count).ID, resize(high, count).ID, source.ID }), ScalarKind::Float, count);
+    }
+
+    ShaderValue ShaderWriter::derivativeX(ShaderValue source)
+    {
+        return value(m_Builder.op(spv::Op::OpDPdx, type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
+    }
+
+    ShaderValue ShaderWriter::derivativeY(ShaderValue source)
+    {
+        return value(m_Builder.op(spv::Op::OpDPdy, type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
     }
 
     ShaderValue ShaderWriter::floor(ShaderValue source)

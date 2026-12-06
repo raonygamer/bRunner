@@ -1,6 +1,7 @@
 #pragma once
 
 #include <brunner/nv2a/TargetResampling.hpp>
+#include <brunner/nv2a/TextureMaterial.hpp>
 
 #include <array>
 #include <cstdint>
@@ -55,7 +56,8 @@ namespace brunner
 
     // How bRunner shows the title, as far as the runtime and mods change it: whether the
     // title pauses while its window is in the background, the colours its frames are shown
-    // in, the resolution it renders at and how its targets are resampled, the window's
+    // in, the resolution it renders at, how its targets are resampled and its textures'
+    // materials, the window's
     // display and mode, the frames' pacing, and the run's end. bRunner's own; modules call it
     // from any thread.
     class Presentation
@@ -118,6 +120,13 @@ namespace brunner
         // cover; none samples once, as bRunner does by default. From the next draw on; the
         // policy stays loaded while it is set.
         virtual void setTargetResampling(nv2a::TargetResampling policy) noexcept = 0;
+
+        // Has draws that sample a texture of the title's read it through a material, from
+        // the next draw on, its writer kept loaded while the run lasts: its number, for
+        // the calls below, or 0 where it has no writer or texels.
+        virtual std::uint32_t attachTextureMaterial(nv2a::TextureMaterial material) = 0;
+        virtual void detachTextureMaterial(std::uint32_t material) = 0;
+        virtual void setTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters) = 0;
 
     protected:
         ~Presentation() = default;

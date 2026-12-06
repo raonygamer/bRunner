@@ -143,7 +143,7 @@ set_target_properties(bRunnerObjects PROPERTIES CXX_VISIBILITY_PRESET hidden VIS
 add_library(bRunnerCore SHARED $<TARGET_OBJECTS:bRunnerObjects>)
 add_library(bRunner::Core ALIAS bRunnerCore)
 target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_include_directories(bRunnerCore SYSTEM PUBLIC vendor/Vulkan-Headers/include)
+target_include_directories(bRunnerCore SYSTEM PUBLIC vendor/Vulkan-Headers/include vendor/SPIRV-Headers/include)
 target_link_libraries(bRunnerCore PUBLIC bJIT::Shared PRIVATE bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 set_target_properties(bRunnerCore PROPERTIES OUTPUT_NAME bRunnerCore)
 if(NOT WIN32)

@@ -474,6 +474,7 @@ namespace brunner::nv2a
     {
         using namespace kelvin;
         const std::uint64_t frame = m_Renderer.frameIndex();
+        takeMaterials();
         for (std::uint32_t stage = 0; stage < shader::nv2a::TextureStages; stage++)
         {
             const std::uint32_t base = stage * TextureStride;
@@ -504,7 +505,15 @@ namespace brunner::nv2a
                                                                  : TextureKind::Normalized2D;
             render::Extent size{ state.ImageRect >> 16, state.ImageRect & 0xFFFF };
             std::uint32_t levels = 1;
-            if (control0 >> 30 & 1)
+            const auto material = binding.Type == render::TextureType::Texture2D ? m_Materials.find(state.Address) : m_Materials.end();
+            if (control0 >> 30 & 1 && material != m_Materials.end())
+            {
+                // The texture is read through a module's material.
+                binding.Texture = material->second.Texture;
+                key.Materials[stage] = material->second.Number;
+                constants.MaterialParameters[stage] = { material->second.Parameters[0], material->second.Parameters[1], material->second.Parameters[2], material->second.Parameters[3] };
+            }
+            else if (control0 >> 30 & 1)
             {
                 bool depth = false;
                 if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? surfaceAt(state.Address, depth) : nullptr)

@@ -602,15 +602,15 @@ namespace brunner::shader::nv2a
 
             std::vector<std::uint32_t> write()
             {
-                constexpr std::array<std::uint32_t, 12> lengths = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, TextureStages, CombinerStages, 1, 1 };
-                constexpr std::array<ScalarKind, 12> kinds = { Float, Float, Float, Float, Float, Float, Float, Float, Float, UInt, UInt, UInt };
+                constexpr std::array<std::uint32_t, 13> lengths = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, TextureStages, TextureStages, CombinerStages, 1, 1 };
+                constexpr std::array<ScalarKind, 13> kinds = { Float, Float, Float, Float, Float, Float, Float, Float, Float, Float, UInt, UInt, UInt };
                 m_Block = m_Writer.uniformBlock(FragmentConstantsBinding, lengths, kinds, "GeneralFragmentConstants");
-                const ShaderValue control = m_Writer.member(m_Block, 10, 0u);
+                const ShaderValue control = m_Writer.member(m_Block, 11, 0u);
                 m_CombinerControl = m_Writer.component(control, 0);
                 m_FinalInputs0 = m_Writer.component(control, 1);
                 m_FinalInputs1 = m_Writer.component(control, 2);
                 m_StageProgram = m_Writer.component(control, 3);
-                const ShaderValue stages = m_Writer.member(m_Block, 11, 0u);
+                const ShaderValue stages = m_Writer.member(m_Block, 12, 0u);
                 m_OtherStageInput = m_Writer.component(stages, 0);
                 m_DotMapping = m_Writer.component(stages, 1);
                 m_ClipPlaneMode = m_Writer.component(stages, 2);
@@ -1041,7 +1041,7 @@ namespace brunner::shader::nv2a
                 const ShaderValue factor1 = m_Writer.select(m_Writer.bitSet(m_CombinerControl, 16), stage, u(0));
                 set(Factor0, m_Writer.member(m_Block, 0, factor0));
                 set(Factor1, m_Writer.member(m_Block, 1, factor1));
-                const ShaderValue words = m_Writer.member(m_Block, 9, stage);
+                const ShaderValue words = m_Writer.member(m_Block, 10, stage);
                 std::vector<Write> writes;
                 portion(m_Writer.component(words, 0), m_Writer.component(words, 1), false, writes);
                 portion(m_Writer.component(words, 2), m_Writer.component(words, 3), true, writes);

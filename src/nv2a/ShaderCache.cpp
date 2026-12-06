@@ -247,7 +247,12 @@ namespace brunner::nv2a
             return shadersOf(key, it->second);
         }
         const FragmentEntry& entry = makeFragmentShader(key);
-        append(entryOf(key));
+        // Materials are attached as the title runs, by number, so their shaders are not
+        // made again before it.
+        if (!shader::nv2a::usesMaterials(key))
+        {
+            append(entryOf(key));
+        }
         return shadersOf(key, entry);
     }
 
@@ -269,12 +274,13 @@ namespace brunner::nv2a
 
     const ShaderCache::FragmentEntry& ShaderCache::makeFragmentShader(const FragmentShaderKey& key)
     {
-        FragmentEntry entry{ .Shader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::translateFragmentShader(key)) };
+        FragmentEntry entry{ .Shader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::translateFragmentShader(key, m_Materials)) };
         if (!entry.Shader)
         {
             logLine("nv2a: fragment shader build failed, {} combiner stages", key.CombinerControl & 0xFF);
         }
-        if (m_Fallbacks)
+        // The general shader has no material's code.
+        if (m_Fallbacks && !shader::nv2a::usesMaterials(key))
         {
             entry.General = std::make_unique<shader::nv2a::GeneralFragmentData>();
             shader::nv2a::fillGeneralData(key, *entry.General);

@@ -91,8 +91,9 @@ namespace brunner::shader::nv2a
         class FragmentTranslator
         {
         public:
-            explicit FragmentTranslator(const FragmentShaderKey& key) :
+            FragmentTranslator(const FragmentShaderKey& key, const MaterialLookup& materials) :
                 m_Key(key),
+                m_Materials(materials),
                 m_Writer(spv::ExecutionModel::Fragment)
             {
             }
@@ -195,9 +196,19 @@ namespace brunner::shader::nv2a
                 return m_Writer.swizzle(m_Writer.member(m_Constants, 5, stage), { 0, 1 });
             }
 
-            // A 2D texture's tap at normalized coordinates: one, or a box of them.
+            // A 2D texture's tap at normalized coordinates: through its material, one, or a
+            // box of them.
             ShaderValue tap2D(std::uint32_t stage, ShaderValue coordinates)
             {
+                if (const std::uint32_t material = m_Key.Materials[stage])
+                {
+                    const MaterialWriter writer = m_Materials ? m_Materials(material) : nullptr;
+                    if (!writer)
+                    {
+                        return m_Writer.constant({ 0.0f, 0.0f, 0.0f, 0.0f });
+                    }
+                    return writer(m_Writer, m_Samplers[stage], coordinates, m_Writer.member(m_Constants, 9, stage));
+                }
                 if (m_Key.BoxTaps >> stage & 1)
                 {
                     return sampleBox(m_Writer, m_Samplers[stage], coordinates, m_Writer.member(m_Constants, 8, stage));
@@ -676,6 +687,7 @@ namespace brunner::shader::nv2a
             }
 
             const FragmentShaderKey& m_Key;
+            const MaterialLookup& m_Materials;
             ShaderWriter m_Writer;
             ID m_Constants = 0;
             std::array<ID, TextureStages> m_Samplers{};
@@ -714,6 +726,10 @@ namespace brunner::shader::nv2a
             small |= static_cast<std::uint64_t>(key.Textures[i]) << (16 + i * 4);
         }
         mix(small);
+        for (const std::uint32_t material : key.Materials)
+        {
+            mix(material);
+        }
         return hash;
     }
 
@@ -753,8 +769,8 @@ namespace brunner::shader::nv2a
         }
     }
 
-    std::vector<std::uint32_t> translateFragmentShader(const FragmentShaderKey& key)
+    std::vector<std::uint32_t> translateFragmentShader(const FragmentShaderKey& key, const MaterialLookup& materials)
     {
-        return FragmentTranslator(key).translate();
+        return FragmentTranslator(key, materials).translate();
     }
 }

@@ -81,6 +81,12 @@ namespace brunner::shader
         ShaderValue sample(ID sampler, spv::Dim dimension, ShaderValue coordinates);
         // Samples 2D or 3D with coordinates divided by their last component first.
         ShaderValue sampleProjected(ID sampler, ShaderValue coordinates);
+        // Samples at an explicit level of detail.
+        ShaderValue sampleLevel(ID sampler, spv::Dim dimension, ShaderValue coordinates, float level);
+        // A 2D sampler's texel at integer coordinates of its first level, unfiltered.
+        ShaderValue fetch(ID sampler, ShaderValue texel);
+        // A 2D sampler's first level's width and height, as signed integers.
+        ShaderValue size(ID sampler);
 
         // A Function variable of the main function, with an initial value.
         ID variable(ScalarKind kind, std::uint32_t components, ShaderValue initial);
@@ -125,6 +131,14 @@ namespace brunner::shader
         ShaderValue absolute(ShaderValue value);
         ShaderValue exp2(ShaderValue value);
         ShaderValue log2(ShaderValue value);
+        ShaderValue squareRoot(ShaderValue value);
+        ShaderValue round(ShaderValue value);
+        ShaderValue sign(ShaderValue value);
+        // Hermite interpolation of value between low and high, as GLSL's smoothstep.
+        ShaderValue smoothStep(ShaderValue low, ShaderValue high, ShaderValue value);
+        // A fragment shader's derivatives of value along the window's x and y.
+        ShaderValue derivativeX(ShaderValue value);
+        ShaderValue derivativeY(ShaderValue value);
 
         // Comparisons, giving booleans with the operands' component count.
         ShaderValue compare(spv::Op opcode, ShaderValue a, ShaderValue b);

@@ -111,6 +111,11 @@ namespace brunner::nv2a
         m_Textures(renderer, m_Watch),
         m_Vertices(renderer, m_Watch)
     {
+        m_Shaders.setMaterials([this](std::uint32_t material) -> shader::nv2a::MaterialWriter
+        {
+            const auto it = m_MaterialWriters.find(material);
+            return it == m_MaterialWriters.end() ? nullptr : it->second;
+        });
     }
 
     GPU::~GPU()
@@ -123,6 +128,13 @@ namespace brunner::nv2a
         if (m_GammaTexture)
         {
             m_Renderer.destroyTexture(m_GammaTexture);
+        }
+        for (const auto& [address, material] : m_Materials)
+        {
+            if (material.Texture)
+            {
+                m_Renderer.destroyTexture(material.Texture);
+            }
         }
         for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader })
         {
@@ -592,5 +604,93 @@ namespace brunner::nv2a
         m_Vertices.sweep(m_Renderer.frameIndex());
         // Between frames, so that each is drawn at one scale.
         rescale();
+    }
+
+    std::uint32_t GPU::attachMaterial(TextureMaterial material)
+    {
+        if (!material.Writer || material.Size.Width == 0 || material.Size.Height == 0 || material.Texels.size() != std::size_t{ material.Size.Width } * material.Size.Height)
+        {
+            return 0;
+        }
+        const std::uint32_t number = m_NextMaterial.fetch_add(1, std::memory_order_relaxed);
+        const std::lock_guard lock(m_MaterialLock);
+        m_MaterialChanges.push_back({ .Number = number, .Attach = std::move(material) });
+        m_MaterialsChanged.store(true, std::memory_order_release);
+        return number;
+    }
+
+    void GPU::detachMaterial(std::uint32_t material)
+    {
+        const std::lock_guard lock(m_MaterialLock);
+        m_MaterialChanges.push_back({ .Number = material });
+        m_MaterialsChanged.store(true, std::memory_order_release);
+    }
+
+    void GPU::setMaterialParameters(std::uint32_t material, MaterialParameters parameters)
+    {
+        const std::lock_guard lock(m_MaterialLock);
+        m_MaterialChanges.push_back({ .Number = material, .Parameters = parameters });
+        m_MaterialsChanged.store(true, std::memory_order_release);
+    }
+
+    void GPU::takeMaterials()
+    {
+        if (!m_MaterialsChanged.load(std::memory_order_acquire))
+        {
+            return;
+        }
+        std::vector<MaterialChange> changes;
+        {
+            const std::lock_guard lock(m_MaterialLock);
+            changes.swap(m_MaterialChanges);
+            m_MaterialsChanged.store(false, std::memory_order_relaxed);
+        }
+        const auto find = [this](std::uint32_t number)
+        {
+            return std::ranges::find_if(m_Materials, [number](const auto& entry)
+            {
+                return entry.second.Number == number;
+            });
+        };
+        const auto drop = [this](auto it)
+        {
+            if (it->second.Texture)
+            {
+                m_Renderer.destroyTexture(it->second.Texture);
+            }
+            m_Materials.erase(it);
+        };
+        for (MaterialChange& change : changes)
+        {
+            if (change.Attach)
+            {
+                TextureMaterial& material = *change.Attach;
+                const bjit::Address address = MemoryWatch::PhysicalWindow + (material.Texture & 0x7FFFFFFF);
+                if (const auto it = m_Materials.find(address); it != m_Materials.end())
+                {
+                    drop(it);
+                }
+                const render::TextureHandle texture = m_Renderer.createTexture({ .Size = material.Size, .TitleAddress = address });
+                if (!texture)
+                {
+                    logLine("nv2a: material {} texture failed, {}x{}", change.Number, material.Size.Width, material.Size.Height);
+                    continue;
+                }
+                m_Renderer.updateTexture(texture, 0, 0, std::as_bytes(std::span(material.Texels)), material.Size.Width * 4);
+                m_MaterialWriters.emplace(change.Number, material.Writer);
+                m_Materials[address] = { change.Number, texture, {} };
+            }
+            else if (const auto it = find(change.Number); it != m_Materials.end())
+            {
+                if (change.Parameters)
+                {
+                    it->second.Parameters = *change.Parameters;
+                }
+                else
+                {
+                    drop(it);
+                }
+            }
+        }
     }
 }

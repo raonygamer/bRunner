@@ -9,6 +9,7 @@
 #include <brunner/platform/Window.hpp>
 #include <brunner/render/Renderer.hpp>
 #include <brunner/shader/nv2a/DisplayShaders.hpp>
+#include <utility>
 
 #include <bjit/Recompiler.hpp>
 
@@ -170,6 +171,21 @@ namespace brunner
     void PresentationControl::setTargetResampling(nv2a::TargetResampling policy) noexcept
     {
         m_GPU.setTargetResampling(policy);
+    }
+
+    std::uint32_t PresentationControl::attachTextureMaterial(nv2a::TextureMaterial material)
+    {
+        return m_GPU.attachMaterial(std::move(material));
+    }
+
+    void PresentationControl::detachTextureMaterial(std::uint32_t material)
+    {
+        m_GPU.detachMaterial(material);
+    }
+
+    void PresentationControl::setTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters)
+    {
+        m_GPU.setMaterialParameters(material, parameters);
     }
 
     void PresentationControl::applyHDROutput() noexcept

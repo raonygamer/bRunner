@@ -13,6 +13,7 @@
 #include <memory>
 #include <span>
 #include <unordered_map>
+#include <utility>
 
 namespace brunner::nv2a
 {
@@ -44,6 +45,13 @@ namespace brunner::nv2a
         ShaderCache(const ShaderCache&) = delete;
         ShaderCache& operator=(const ShaderCache&) = delete;
 
+        // Where fragment shaders' texture materials' writers are found, from the first
+        // shader made on.
+        void setMaterials(shader::nv2a::MaterialLookup materials)
+        {
+            m_Materials = std::move(materials);
+        }
+
         Shaders vertexShader(const shader::nv2a::VertexShaderKey& key);
         Shaders fragmentShader(const shader::nv2a::FragmentShaderKey& key);
 
@@ -72,6 +80,7 @@ namespace brunner::nv2a
         void append(const std::vector<char>& entry);
 
         render::Renderer& m_Renderer;
+        shader::nv2a::MaterialLookup m_Materials;
         bool m_Fallbacks = false;
         std::filesystem::path m_File;
         std::ofstream m_Out;

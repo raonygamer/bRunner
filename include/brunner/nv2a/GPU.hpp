@@ -11,6 +11,7 @@
 #include <brunner/nv2a/Surface.hpp>
 #include <brunner/nv2a/TargetResampling.hpp>
 #include <brunner/nv2a/TextureCache.hpp>
+#include <brunner/nv2a/TextureMaterial.hpp>
 #include <brunner/nv2a/VertexCache.hpp>
 #include <brunner/render/Renderer.hpp>
 #include <brunner/shader/nv2a/ShaderInterface.hpp>
@@ -19,6 +20,8 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <mutex>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -128,7 +131,32 @@ namespace brunner::nv2a
             m_TargetResampling.store(policy, std::memory_order_relaxed);
         }
 
+        // Attaches a material, from any thread: from the next draw on, draws that sample its
+        // texture as 2D read through it. Returns its number, never 0 and never given again;
+        // 0, attaching nothing, without a writer or texels.
+        std::uint32_t attachMaterial(TextureMaterial material);
+        // Detaches a material, from the next draw on, from any thread.
+        void detachMaterial(std::uint32_t material);
+        // What a material's writer reads as its parameters, from the next draw on, from any
+        // thread. They start at zero.
+        void setMaterialParameters(std::uint32_t material, MaterialParameters parameters);
+
     private:
+        struct MaterialChange
+        {
+            std::uint32_t Number = 0;
+            // Attaches it; otherwise sets its parameters, or detaches it without.
+            std::optional<TextureMaterial> Attach;
+            std::optional<MaterialParameters> Parameters;
+        };
+
+        struct ActiveMaterial
+        {
+            std::uint32_t Number = 0;
+            render::TextureHandle Texture;
+            MaterialParameters Parameters{};
+        };
+
         struct TargetKey
         {
             bjit::Address Address;
@@ -192,6 +220,8 @@ namespace brunner::nv2a
         void addImmediateVertex();
         // Records the primitive gathered since the begin.
         void draw();
+        // Takes the material changes asked for since the last draw.
+        void takeMaterials();
         // Fills the call's textures and the fragment shader key's texture kinds.
         void bindTextures(render::DrawCall& call, shader::nv2a::FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants);
         // Lays a box of taps out for stage, which samples a color target of source's size
@@ -264,6 +294,15 @@ namespace brunner::nv2a
         // Wanted, from any thread; taken by present.
         std::atomic<std::uint32_t> m_RenderHeight{ 0 };
         std::atomic<TargetResampling> m_TargetResampling{ nullptr };
+        // Material changes, from any thread, taken by the next draw.
+        std::mutex m_MaterialLock;
+        std::vector<MaterialChange> m_MaterialChanges;
+        std::atomic<bool> m_MaterialsChanged{ false };
+        std::atomic<std::uint32_t> m_NextMaterial{ 1 };
+        // The attached materials by their texture's address, and every writer by number,
+        // which shaders made for a detached material may still name; on the GPU's thread.
+        std::unordered_map<bjit::Address, ActiveMaterial> m_Materials;
+        std::unordered_map<std::uint32_t, shader::nv2a::MaterialWriter> m_MaterialWriters;
         // Target pixels per surface pixel, on the GPU's thread.
         float m_Scale = 1.0f;
         // The open pass's targets and size, in the surfaces' pixels, and its targets' size.

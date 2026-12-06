@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace brunner::shader::nv2a
@@ -50,6 +51,8 @@ namespace brunner::shader::nv2a
         std::uint8_t AlphaKill = 0;
         // A bit per 2D stage that averages a box of taps for each, as TextureSpread says.
         std::uint8_t BoxTaps = 0;
+        // Per 2D stage: the texture material it samples through, by its number; 0 for none.
+        std::array<std::uint32_t, TextureStages> Materials{};
         // The alpha test's function, NV2A's 0 (never) to 7 (always), when enabled.
         bool AlphaTest = false;
         std::uint8_t AlphaFunction = 7;
@@ -59,6 +62,14 @@ namespace brunner::shader::nv2a
 
         friend bool operator==(const FragmentShaderKey&, const FragmentShaderKey&) = default;
     };
+
+    // Writes how a stage samples through a texture material, in place of reading the
+    // title's texture: the color the stage reads, from coordinates normalized to the
+    // title's texture, the material's data texture bound to sampler as 2D, and its
+    // parameters, MaterialParameters' vec4.
+    using MaterialWriter = ShaderValue (*)(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters);
+    // The writer of the material of a number a key names; none where it has none.
+    using MaterialLookup = std::function<MaterialWriter(std::uint32_t material)>;
 
     struct BRUNNER_API FragmentShaderKeyHash
     {
@@ -80,5 +91,19 @@ namespace brunner::shader::nv2a
 
     // Translates the combiners and texture stages to a SPIR-V fragment shader that reads
     // the varyings of ShaderInterface.hpp and writes one color.
-    BRUNNER_API std::vector<std::uint32_t> translateFragmentShader(const FragmentShaderKey& key);
+    // Stages whose material materials does not know read as transparent black.
+    BRUNNER_API std::vector<std::uint32_t> translateFragmentShader(const FragmentShaderKey& key, const MaterialLookup& materials = {});
+
+    // Whether a key samples through a texture material.
+    constexpr bool usesMaterials(const FragmentShaderKey& key) noexcept
+    {
+        for (const std::uint32_t material : key.Materials)
+        {
+            if (material != 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }

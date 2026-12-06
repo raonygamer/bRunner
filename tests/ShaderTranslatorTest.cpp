@@ -14,6 +14,8 @@ namespace brunner::tests
     namespace
     {
         using namespace shader::nv2a;
+        using shader::ShaderValue;
+        using shader::ShaderWriter;
 
         // The program BLACK's Direct3D library loads for its screen-space draws, as its
         // logo and video draws push it.
@@ -96,6 +98,30 @@ namespace brunner::tests
             BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box-texels"));
             key.Textures[0] = TextureKind::Normalized2D;
             BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box"));
+
+            // Through a material that reads its data texture's texels, size and the
+            // coordinates' derivatives.
+            key.BoxTaps = 0;
+            key.Materials[0] = 1;
+            const MaterialLookup materials = [](std::uint32_t material) -> MaterialWriter
+            {
+                if (material != 1)
+                {
+                    return nullptr;
+                }
+                return [](ShaderWriter& w, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters)
+                {
+                    const ShaderValue size = w.convertToFloat(w.size(sampler));
+                    const ShaderValue texel = w.fetch(sampler, w.convertToInt(w.floor(w.multiply(coordinates, size))));
+                    const ShaderValue footprint = w.add(w.absolute(w.derivativeX(coordinates)), w.absolute(w.derivativeY(coordinates)));
+                    const ShaderValue art = w.sampleLevel(sampler, spv::Dim::Dim2D, coordinates, 0.0f);
+                    const ShaderValue edge = w.smoothStep(w.constant(0.0f), w.constant(1.0f), w.squareRoot(w.component(footprint, 0)));
+                    const ShaderValue word = w.round(w.multiply(texel, w.constant(255.0f)));
+                    return w.mix(art, w.multiply(word, w.sign(w.component(parameters, 0))), edge);
+                };
+            };
+            BRUNNER_CHECK(valid(translateFragmentShader(key, materials), "fragment-material"));
+            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-material-missing"));
 
             // Every stage mode, each with the texture kind it samples, and a full combiner.
             for (std::uint32_t mode = 0; mode <= 0x11; mode++)
