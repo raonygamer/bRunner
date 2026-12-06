@@ -311,4 +311,20 @@ namespace brunner::d3d::layout
 
     static_assert(offsetof(Surface, Parent) == 0x14);
     static_assert(sizeof(Surface) == 0x18);
+
+    // D3DTexture: a D3DResource and its pixel container's format and size, as Surface's
+    // fields; TypeTexture in Common's type bits.
+    struct Texture
+    {
+        std::uint32_t Common;
+        // The physical address of the texels.
+        std::uint32_t Data;
+        std::uint32_t Lock;
+        std::uint32_t Format;
+        std::uint32_t Size;
+
+        static constexpr std::uint32_t TypeTexture = 0x00040000;
+    };
+
+    static_assert(sizeof(Texture) == 0x14);
 }
