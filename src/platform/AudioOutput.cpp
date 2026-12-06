@@ -33,10 +33,10 @@ namespace brunner::platform
         std::unique_ptr<AudioOutput> output(new AudioOutput(source, channels));
         if (initialized && output->openDevice())
         {
-            logLine("audio: {} on {}", channels == SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
+            logLine("audio: {}, driver {}", channels == SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
             return output;
         }
-        logLine("audio: no output device{}{}; playing silently", initialized ? ": " : "", initialized ? SDL_GetError() : "");
+        logLine("audio: no output device{}{}, mixing silently", initialized ? ": " : "", initialized ? SDL_GetError() : "");
         if (initialized)
         {
             quitSubsystem(SDL_INIT_AUDIO);
@@ -122,7 +122,7 @@ namespace brunner::platform
             if (SDL_SetAudioStreamFormat(m_Stream, &spec, nullptr))
             {
                 m_Channels = channels;
-                logLine("audio: mixing for {}", channels == SurroundChannels ? "5.1" : "stereo");
+                logLine("audio: mix {}", channels == SurroundChannels ? "5.1" : "stereo");
             }
         }
         SDL_UnlockAudioStream(m_Stream);

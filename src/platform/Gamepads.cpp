@@ -94,14 +94,14 @@ namespace brunner::platform
     {
         if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         {
-            logLine("platform: no game controller support: {}", SDL_GetError());
+            logLine("platform: game controllers unavailable: {}", SDL_GetError());
             return nullptr;
         }
         std::unique_ptr<Gamepads> gamepads(new Gamepads());
         gamepads->m_Watching = SDL_AddEventWatch(watch, gamepads.get());
         if (!gamepads->m_Watching)
         {
-            logLine("platform: the controllers' events are not watched: {}", SDL_GetError());
+            logLine("platform: controller event watch failed: {}", SDL_GetError());
         }
         return gamepads;
     }
@@ -136,7 +136,7 @@ namespace brunner::platform
             Port& port = m_Ports[i];
             if (port.Gamepad && !SDL_GamepadConnected(port.Gamepad))
             {
-                logLine("platform: the controller on port {} disconnected", i + 1);
+                logLine("platform: port {} disconnected", i + 1);
                 close(port);
             }
         }
@@ -167,7 +167,7 @@ namespace brunner::platform
             free->Info = { .Device = id, .Family = family(SDL_GetGamepadType(gamepad)), .Touchpads = static_cast<std::uint32_t>(std::max(SDL_GetNumGamepadTouchpads(gamepad), 0)) };
             applySensors(*free);
             const char* name = SDL_GetGamepadName(gamepad);
-            logLine("platform: {} on port {}", name ? name : "a controller", free - m_Ports.begin() + 1);
+            logLine("platform: port {1} connected: {0}", name ? name : "unnamed controller", free - m_Ports.begin() + 1);
         }
         SDL_free(ids);
         std::uint32_t connected = 0;

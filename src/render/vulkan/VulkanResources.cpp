@@ -213,7 +213,7 @@ namespace brunner::render
         VkDeviceMemory memory = VK_NULL_HANDLE;
         if (const VkResult result = m_Vulkan->vkAllocateMemory(m_Device, &info, nullptr, &memory); result != VK_SUCCESS)
         {
-            logLine("vulkan: allocating {} bytes failed with {}", requirements.size, static_cast<int>(result));
+            logLine("vulkan: allocation of {} bytes failed: {}", requirements.size, static_cast<int>(result));
             return VK_NULL_HANDLE;
         }
         return memory;
@@ -287,7 +287,7 @@ namespace brunner::render
         VkShaderModule shader = VK_NULL_HANDLE;
         if (const VkResult result = m_Vulkan->vkCreateShaderModule(m_Device, &info, nullptr, &shader); result != VK_SUCCESS)
         {
-            logLine("vulkan: vkCreateShaderModule failed with {}", static_cast<int>(result));
+            logLine("vulkan: vkCreateShaderModule failed: {}", static_cast<int>(result));
             return;
         }
         m_Shaders.insert_or_assign(handle.Value, shader);
@@ -357,7 +357,7 @@ namespace brunner::render
         };
         if (const VkResult result = vk.vkCreateImage(m_Device, &image, nullptr, &texture.Image); result != VK_SUCCESS)
         {
-            logLine("vulkan: vkCreateImage failed with {} for a {}x{} texture", static_cast<int>(result), description.Size.Width, description.Size.Height);
+            logLine("vulkan: vkCreateImage failed: {}, texture {}x{}", static_cast<int>(result), description.Size.Width, description.Size.Height);
             return;
         }
         VkMemoryRequirements requirements;
@@ -379,7 +379,7 @@ namespace brunner::render
         if (const VkResult result = vk.vkCreateImageView(m_Device, &view, nullptr, &texture.View); result != VK_SUCCESS)
         {
             destroyTextureResources(texture);
-            logLine("vulkan: vkCreateImageView failed with {}", static_cast<int>(result));
+            logLine("vulkan: vkCreateImageView failed: {}", static_cast<int>(result));
             return;
         }
         // Textures stay ready to sample outside their uploads.
@@ -429,7 +429,7 @@ namespace brunner::render
         const VkDeviceSize size = VkDeviceSize{ rowPitch } * rows * depth;
         if (rowPitch < minimumPitch || rowPitch % block.Bytes != 0 || texels.size() < size)
         {
-            logLine("vulkan: texture upload of {} bytes with a {}-byte pitch does not fill level {} of a {}x{} texture", texels.size(), rowPitch, level, description.Size.Width, description.Size.Height);
+            logLine("vulkan: texture upload short: {} bytes, pitch {}, level {} of {}x{}", texels.size(), rowPitch, level, description.Size.Width, description.Size.Height);
             return;
         }
         const StreamAllocation staging = stream(size, 16);
@@ -506,7 +506,7 @@ namespace brunner::render
         };
         if (const VkResult result = vk.vkCreateBuffer(m_Device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
         {
-            logLine("vulkan: vkCreateBuffer failed with {} for {} bytes", static_cast<int>(result), size);
+            logLine("vulkan: vkCreateBuffer failed: {}, {} bytes", static_cast<int>(result), size);
             return;
         }
         VkMemoryRequirements requirements;

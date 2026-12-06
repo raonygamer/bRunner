@@ -43,7 +43,7 @@ namespace brunner::d3d
     {
         if (push < m_Read || push > limit())
         {
-            logLine("d3d: the push pointer {:#010x} left the push buffer {:#010x} to {:#010x}", push, m_Base, limit());
+            logLine("d3d: push pointer {:#010x} outside push buffer {:#010x}-{:#010x}", push, m_Base, limit());
             m_Read = push;
             return;
         }
@@ -57,7 +57,7 @@ namespace brunner::d3d
         m_GPU.restart();
         if (bytes > m_Size - Slack && !allocate(bytes + Slack))
         {
-            logLine("d3d: no memory for a {}-byte push buffer", bytes + Slack);
+            logLine("d3d: push buffer allocation failed, {} bytes", bytes + Slack);
         }
         m_Read = m_Base;
         return m_Base;

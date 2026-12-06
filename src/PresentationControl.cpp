@@ -194,7 +194,7 @@ namespace brunner
             m_Renderer.setHDROutput(output);
             if (output)
             {
-                logLine("presentation: HDR, SDR white at {:.0f} nits, peak {:.0f}", output->PaperWhite, output->Peak);
+                logLine("presentation: HDR, paper white {:.0f} nits, peak {:.0f} nits", output->PaperWhite, output->Peak);
             }
         }
     }
@@ -249,7 +249,7 @@ namespace brunner
             {
                 held = hold;
                 m_Direct3D.hold(hold);
-                logLine("presentation: the title {} while its window is in the background", hold ? "pauses" : "runs again");
+                logLine("presentation: {} while unfocused", hold ? "paused" : "running");
             }
             // The window may have been resized, or moved to another display.
             applyRenderResolution();

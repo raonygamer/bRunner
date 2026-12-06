@@ -11,7 +11,7 @@ namespace brunner::nv2a
     {
         if (auto tracked = recompiler.trackTitleWrites(PhysicalWindow, PhysicalSize); !tracked)
         {
-            logLine("nv2a: title memory is checked for changes by its contents: {}", tracked.error().Message);
+            logLine("nv2a: write watch unavailable, hashing contents: {}", tracked.error().Message);
             return false;
         }
         m_Recompiler = &recompiler;

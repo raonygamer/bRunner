@@ -289,7 +289,7 @@ namespace brunner::render
             extensions = m_Window->vulkanInstanceExtensions();
             if (extensions.empty())
             {
-                logLine("vulkan: the window offers no surface extensions; rendering offscreen");
+                logLine("vulkan: no surface extensions, rendering offscreen");
                 m_Window = nullptr;
             }
             else
@@ -326,7 +326,7 @@ namespace brunner::render
             }
             else
             {
-                logLine("vulkan: validation was requested, but {} is not installed", ValidationLayer);
+                logLine("vulkan: validation requested, {} not installed", ValidationLayer);
             }
         }
 
@@ -364,7 +364,7 @@ namespace brunner::render
             }
             if (!m_Surface)
             {
-                logLine("vulkan: no surface for the window; rendering offscreen");
+                logLine("vulkan: surface creation failed, rendering offscreen");
             }
         }
         if (!layers.empty())
@@ -468,7 +468,7 @@ namespace brunner::render
         }
         if (m_Surface && !bestPresents)
         {
-            logLine("vulkan: {} cannot present to the window; rendering offscreen", m_Capabilities.DeviceName);
+            logLine("vulkan: {} cannot present, rendering offscreen", m_Capabilities.DeviceName);
             vk.vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
             m_Surface = VK_NULL_HANDLE;
         }
@@ -642,7 +642,7 @@ namespace brunner::render
         }
         if (m_Surface && !vk.loadSwapchainFunctions(m_Device))
         {
-            logLine("vulkan: the driver lacks swapchain functions; rendering offscreen");
+            logLine("vulkan: swapchain functions missing, rendering offscreen");
             vk.vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
             m_Surface = VK_NULL_HANDLE;
         }
@@ -721,7 +721,7 @@ namespace brunner::render
     {
         if (!m_Lost)
         {
-            logLine("vulkan: {} failed with {}; rendering stops", operation, static_cast<int>(result));
+            logLine("vulkan: {} failed: {}; rendering stopped", operation, static_cast<int>(result));
         }
         m_Lost = true;
     }
@@ -1150,7 +1150,7 @@ namespace brunner::render
             {
                 m_HDRFormat = wanted;
                 m_Capabilities.HDROutput = true;
-                logLine("vulkan: the window can show HDR10");
+                logLine("vulkan: HDR10 available");
                 return;
             }
         }
@@ -1204,7 +1204,7 @@ namespace brunner::render
             }
             if (m_SwapchainFormat == VK_FORMAT_UNDEFINED)
             {
-                logLine("vulkan: the window offers no 8-bit UNORM format; rendering offscreen");
+                logLine("vulkan: no 8-bit UNORM surface format, rendering offscreen");
                 vk.vkDeviceWaitIdle(m_Device);
                 destroySwapchain();
                 vk.vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
@@ -1233,7 +1233,7 @@ namespace brunner::render
         }
         if (presentMode != m_PresentMode)
         {
-            logLine("vulkan: presenting {}, in mode {}", presentMode == VK_PRESENT_MODE_FIFO_KHR ? "at the vertical blank" : "unpaced", static_cast<int>(presentMode));
+            logLine("vulkan: present mode {1} ({0})", presentMode == VK_PRESENT_MODE_FIFO_KHR ? "vsync" : "unpaced", static_cast<int>(presentMode));
             m_PresentMode = presentMode;
         }
         const VkSwapchainKHR old = m_Swapchain;
@@ -1261,7 +1261,7 @@ namespace brunner::render
         destroySwapchain();
         if (result != VK_SUCCESS)
         {
-            logLine("vulkan: vkCreateSwapchainKHR failed with {}", static_cast<int>(result));
+            logLine("vulkan: vkCreateSwapchainKHR failed: {}", static_cast<int>(result));
             return false;
         }
         m_Swapchain = swapchain;
@@ -1371,7 +1371,7 @@ namespace brunner::render
             // A new swapchain, in the other colour space.
             m_HDR10 = present.HDR10;
             m_SwapchainStale = true;
-            logLine("vulkan: showing frames as {}", m_HDR10 ? "HDR10" : "SDR");
+            logLine("vulkan: output {}", m_HDR10 ? "HDR10" : "SDR");
         }
 
         // Acquire an image to present into, where there is a window to show it in.

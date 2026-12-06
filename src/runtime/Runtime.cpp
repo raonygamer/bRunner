@@ -15,27 +15,27 @@ namespace brunner::runtime
             auto library = platform::SharedLibrary::open(package.Library);
             if (!library)
             {
-                logLine("mods: cannot load the runtime {} {}: {}", package.ID, package.VersionText, library.error());
+                logLine("mods: runtime {} {} load failed: {}", package.ID, package.VersionText, library.error());
                 continue;
             }
             const auto query = library->function<QueryRuntime>(QueryRuntimeSymbol);
             const RuntimeModule* module = query ? query(RuntimeABIVersion) : nullptr;
             if (!module || !module->compatible())
             {
-                logLine("mods: the runtime {} {} is not for this bRunner", package.ID, package.VersionText);
+                logLine("mods: runtime {} {} incompatible with this bRunner", package.ID, package.VersionText);
                 continue;
             }
             // From Start on, its hooks and the mods it loads may run from the library.
             library->keep();
             if (!module->Start(runner, runner.Options.Mods, package.Directory))
             {
-                logLine("mods: the runtime {} {} did not start", package.ID, package.VersionText);
+                logLine("mods: runtime {} {} start failed", package.ID, package.VersionText);
                 continue;
             }
-            logLine("mods: the runtime {} {}{}", package.ID, package.VersionText, package.Bundled ? ", bundled" : "");
+            logLine("mods: runtime {} {}{}", package.ID, package.VersionText, package.Bundled ? " (bundled)" : "");
             return Runtime(*module);
         }
-        logLine("mods: no runtime in {}; the game runs without its fixes and mods", runner.Options.Mods.string());
+        logLine("mods: no runtime in {}; running without fixes and mods", runner.Options.Mods.string());
         return std::nullopt;
     }
 

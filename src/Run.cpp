@@ -66,20 +66,20 @@ namespace
 
     void printStop(const bjit::StopInfo& stop)
     {
-        std::print("BLACK stopped: {}", reasonName(stop.Reason));
+        std::string detail;
         if (stop.Reason == bjit::StopReason::KernelCall)
         {
             const std::string_view name = bkrnl::exportName(stop.KernelOrdinal);
-            std::print(" (ordinal {}, {})", stop.KernelOrdinal, name.empty() ? "unknown" : name);
+            detail = std::format(", ordinal {} ({})", stop.KernelOrdinal, name.empty() ? "unknown" : name);
         }
         else if (stop.Reason == bjit::StopReason::Fault)
         {
-            std::print(" (at {:#010x})", stop.FaultAddress);
+            detail = std::format(", fault at {:#010x}", stop.FaultAddress);
         }
         const bjit::RegisterState& r = stop.Registers;
-        std::println(" on thread {} at {:#010x} {}", stop.Thread, r.EIP, stop.Instruction);
-        std::println("  eax {:08x}  ecx {:08x}  edx {:08x}  ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
-        std::println("  esp {:08x}  ebp {:08x}  esi {:08x}  edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
+        brunner::logLine("title: stopped: {}{}, thread {}, eip {:#010x} {}", reasonName(stop.Reason), detail, stop.Thread, r.EIP, stop.Instruction);
+        brunner::logLine("title: eax {:08x} ecx {:08x} edx {:08x} ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
+        brunner::logLine("title: esp {:08x} ebp {:08x} esi {:08x} edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
     }
 }
 
@@ -105,7 +105,7 @@ namespace
         }
         for (const std::filesystem::path& adopted : brunner::platform::adoptBlackoutData())
         {
-            brunner::logLine("moved Blackout's data to {}", adopted.string());
+            brunner::logLine("data: moved to {}", adopted.string());
         }
         brunner::RunnerContext& runner = brunner::runner();
         runner.Options = line->Options;
@@ -117,7 +117,7 @@ namespace
         auto disc = brunner::game::GameDisc::open(options.Game);
         if (!disc)
         {
-            std::println(stderr, "bRunner: {}", disc.error().Message);
+            brunner::logLine("bRunner: {}", disc.error().Message);
             return EXIT_FAILURE;
         }
         if (options.TitleAddressing != "automatic")
@@ -125,19 +125,19 @@ namespace
             const auto mode = options.TitleAddressing == "based" ? bjit::TitleAddressing::Based : bjit::TitleAddressing::Identity;
             if (auto set = bjit::setTitleAddressing(mode); !set)
             {
-                std::println(stderr, "bRunner: {}", set.error().Message);
+                brunner::logLine("bRunner: {}", set.error().Message);
                 return EXIT_FAILURE;
             }
         }
         if (options.Magnum == "translation")
         {
             bjit::magnum::setMode(bjit::magnum::Mode::AtTranslation);
-            brunner::logLine("magnum: optimizing blocks as they are translated");
+            brunner::logLine("magnum: inline");
         }
         else if (options.Magnum == "background")
         {
             bjit::magnum::setMode(bjit::magnum::Mode::InBackground);
-            brunner::logLine("magnum: optimizing hot blocks in the background");
+            brunner::logLine("magnum: background, hot blocks");
         }
         const brunner::Diagnostics diagnostics = brunner::Diagnostics::fromCategories(options.Log);
         try
@@ -147,30 +147,30 @@ namespace
             recompiler.setLog(diagnostics.jitSink(), diagnostics.jitCategories());
             if (auto loaded = disc->loadExecutable(recompiler); !loaded)
             {
-                std::println(stderr, "bRunner: {}", loaded.error().Message);
+                brunner::logLine("bRunner: {}", loaded.error().Message);
                 return EXIT_FAILURE;
             }
             const std::optional<brunner::Revision> revision = brunner::game::identify(*recompiler.image());
             if (!revision)
             {
-                std::println(stderr, "bRunner: {} is neither the USA nor the European release of BLACK", options.Game.string());
+                brunner::logLine("bRunner: {}: not a USA or European release of BLACK", options.Game.string());
                 return EXIT_FAILURE;
             }
             runner.Release = *revision;
-            brunner::logLine("BLACK: the {} release", *revision == brunner::Revision::USA ? "USA" : "European");
+            brunner::logLine("title: BLACK {}", *revision == brunner::Revision::USA ? "USA" : "Europe");
             if (bjit::titleAddressing() == bjit::TitleAddressing::Based)
             {
-                brunner::logLine("title memory: based at {:#x}", bjit::TitleSpace::base());
+                brunner::logLine("memory: title based at {:#x}", bjit::TitleSpace::base());
             }
             else
             {
-                brunner::logLine("title memory: at its own addresses");
+                brunner::logLine("memory: title at native addresses");
             }
             if (options.PerfMap && !brunner::platform::perfMapPath().empty())
             {
                 if (auto described = recompiler.setCodeMap(brunner::platform::perfMapPath()); !described)
                 {
-                    std::println(stderr, "bRunner: {}", described.error().Message);
+                    brunner::logLine("bRunner: {}", described.error().Message);
                 }
             }
             const bool paced = !options.Uncapped;
@@ -181,8 +181,8 @@ namespace
             // thread of its own where the processor has the threads for it, or else sharing
             // one; with none, on the title's threads.
             const std::uint32_t gpuThreads = options.GPUThreads;
-            brunner::logLine("graphics: {}", gpuThreads == 2 ? "the NV2A layer and the renderer on threads of their own" : gpuThreads == 1 ? "the NV2A layer and the renderer on one thread"
-                                                                                                                                           : "the NV2A layer and the renderer on the title's threads");
+            brunner::logLine("graphics: {}", gpuThreads == 2 ? "NV2A and renderer threads separate" : gpuThreads == 1 ? "NV2A and renderer on one thread"
+                                                                                                                      : "NV2A and renderer on title threads");
             const auto renderer = brunner::render::createRenderer(window.get(), paced, gpuThreads == 2);
             runner.Renderer = renderer.get();
             brunner::nv2a::GPU gpu(*renderer, brunner::platform::cacheDirectory());
@@ -218,7 +218,7 @@ namespace
             auto kernel = bkrnl::Kernel::attach(recompiler, std::move(kernelOptions));
             if (!kernel)
             {
-                std::println(stderr, "bRunner: {}", kernel.error().Message);
+                brunner::logLine("bRunner: {}", kernel.error().Message);
                 return EXIT_FAILURE;
             }
             runner.Kernel = &*kernel;
@@ -248,10 +248,10 @@ namespace
             // With the game's clock following the frames' time, frames wait for the display
             // rather than for the console's presentation interval.
             direct3D.setPaced(paced && !runner.FrameTime);
-            brunner::logLine("timing: {}", runner.FrameTime ? "the game's clock follows the frames, which the display paces" : "the console's frame rate");
+            brunner::logLine("timing: {}", runner.FrameTime ? "game clock per frame, display-paced" : "console frame rate");
             if (auto started = kernel->start(); !started)
             {
-                std::println(stderr, "bRunner: {}", started.error().Message);
+                brunner::logLine("bRunner: {}", started.error().Message);
                 return EXIT_FAILURE;
             }
             if (window)
@@ -283,19 +283,19 @@ namespace
             }
             if (!*stop)
             {
-                std::println(stderr, "bRunner: {}", stop->error().Message);
+                brunner::logLine("bRunner: {}", stop->error().Message);
                 return EXIT_FAILURE;
             }
             printStop(**stop);
             if (bjit::magnum::mode() != bjit::magnum::Mode::Off)
             {
                 const bjit::magnum::Statistics magnum = bjit::magnum::statistics();
-                brunner::logLine("magnum: {} stack stores stashed, {} loads rebuilt, {} hot blocks optimized again", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
+                brunner::logLine("magnum: stores stashed {}, loads rebuilt {}, hot blocks reoptimized {}", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
             }
         }
         catch (const std::exception& error)
         {
-            std::println(stderr, "bRunner: {}", error.what());
+            brunner::logLine("bRunner: {}", error.what());
             return EXIT_FAILURE;
         }
         return EXIT_SUCCESS;
@@ -308,7 +308,7 @@ int brunner::run(int argc, char** argv)
     // Once everything of the run has gone.
     if (status == EXIT_SUCCESS && brunner::platform::restartRequested())
     {
-        brunner::logLine("restarting");
+        brunner::logLine("bRunner: restarting");
         return brunner::platform::restart(argc, argv);
     }
     return status;

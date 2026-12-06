@@ -18,7 +18,7 @@ namespace brunner::platform
     {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
         {
-            logLine("platform: no display: {}", SDL_GetError());
+            logLine("platform: display unavailable: {}", SDL_GetError());
             return nullptr;
         }
         // Stopping, and applying the pointer's and the text's state.
@@ -27,7 +27,7 @@ namespace brunner::platform
         SDL_Window* window = SDL_CreateWindow(name.c_str(), static_cast<int>(size.Width), static_cast<int>(size.Height), SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!window || events == 0)
         {
-            logLine("platform: no window: {}", SDL_GetError());
+            logLine("platform: window creation failed: {}", SDL_GetError());
             if (window)
             {
                 SDL_DestroyWindow(window);
@@ -83,7 +83,7 @@ namespace brunner::platform
         VkSurfaceKHR surface = VK_NULL_HANDLE;
         if (!SDL_Vulkan_CreateSurface(m_Window, instance, nullptr, &surface))
         {
-            logLine("platform: no Vulkan surface: {}", SDL_GetError());
+            logLine("platform: Vulkan surface creation failed: {}", SDL_GetError());
             return VK_NULL_HANDLE;
         }
         return surface;
@@ -238,11 +238,11 @@ namespace brunner::platform
             SDL_DisplayMode chosen{};
             if (size.Width != 0 && SDL_GetClosestFullscreenDisplayMode(display, static_cast<int>(size.Width), static_cast<int>(size.Height), 0.f, true, &chosen) && SDL_SetWindowFullscreenMode(m_Window, &chosen) && SDL_SetWindowFullscreen(m_Window, true))
             {
-                logLine("platform: fullscreen at {}x{}", size.Width, size.Height);
+                logLine("platform: fullscreen {}x{}", size.Width, size.Height);
                 return;
             }
             // The desktop's size at least, where the display has no such mode.
-            logLine("platform: no fullscreen mode at {}x{}: {}; borderless instead", size.Width, size.Height, SDL_GetError());
+            logLine("platform: fullscreen {}x{} failed: {}; using borderless", size.Width, size.Height, SDL_GetError());
             mode = WindowMode::Borderless;
         }
         if (mode == WindowMode::Borderless)
@@ -252,7 +252,7 @@ namespace brunner::platform
             SDL_SetWindowPosition(m_Window, centre, centre);
             if (!SDL_SetWindowFullscreenMode(m_Window, nullptr) || !SDL_SetWindowFullscreen(m_Window, true))
             {
-                logLine("platform: no borderless window: {}", SDL_GetError());
+                logLine("platform: borderless failed: {}", SDL_GetError());
             }
             return;
         }
@@ -382,7 +382,7 @@ namespace brunner::platform
             std::filesystem::path chosen;
             if (!files)
             {
-                logLine("platform: no file dialog: {}", SDL_GetError());
+                logLine("platform: file dialog failed: {}", SDL_GetError());
             }
             else if (files[0])
             {
@@ -553,7 +553,7 @@ namespace brunner::platform
             SDL_DestroySurface(loaded);
             if (!image || !SDL_PremultiplySurfaceAlpha(image, false))
             {
-                logLine("platform: the cursor {} could not be read: {}", file, SDL_GetError());
+                logLine("platform: cursor {} unreadable: {}", file, SDL_GetError());
                 SDL_DestroySurface(image);
                 return false;
             }
@@ -627,7 +627,7 @@ namespace brunner::platform
             }
             if (!cursor)
             {
-                logLine("platform: the cursor could not be made: {}", SDL_GetError());
+                logLine("platform: cursor creation failed: {}", SDL_GetError());
             }
         }
         SDL_SetCursor(cursor ? cursor : SDL_GetDefaultCursor());
@@ -644,7 +644,7 @@ namespace brunner::platform
         const bool captured = focused && m_MouseCaptured.load(std::memory_order_relaxed);
         if (SDL_GetWindowRelativeMouseMode(m_Window) != captured && !SDL_SetWindowRelativeMouseMode(m_Window, captured))
         {
-            logLine("platform: the mouse could not be {}: {}", captured ? "captured" : "let go", SDL_GetError());
+            logLine("platform: mouse {} failed: {}", captured ? "capture" : "release", SDL_GetError());
         }
         applyCursor();
         const bool shown = !captured && m_CursorShown.load(std::memory_order_relaxed);
@@ -655,7 +655,7 @@ namespace brunner::platform
         const bool typing = focused && m_TextInput.load(std::memory_order_relaxed);
         if (SDL_TextInputActive(m_Window) != typing && !(typing ? SDL_StartTextInput(m_Window) : SDL_StopTextInput(m_Window)))
         {
-            logLine("platform: text input could not be {}: {}", typing ? "started" : "stopped", SDL_GetError());
+            logLine("platform: text input {} failed: {}", typing ? "start" : "stop", SDL_GetError());
         }
     }
 
@@ -752,7 +752,7 @@ namespace brunner::platform
                 break;
             }
         }
-        logLine("platform: waiting for events failed: {}", SDL_GetError());
+        logLine("platform: event wait failed: {}", SDL_GetError());
         return false;
     }
 

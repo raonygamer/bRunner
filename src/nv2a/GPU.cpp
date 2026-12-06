@@ -80,7 +80,7 @@ namespace brunner::nv2a
         {
             return;
         }
-        logLine("nv2a: surfaces render at {:.3f} times their size", wanted);
+        logLine("nv2a: surface scale {:.3f}", wanted);
         m_Renderer.endPass();
         // The renderer keeps each target until the frames that use it are done.
         for (const auto& [key, entry] : m_Targets)
@@ -151,7 +151,7 @@ namespace brunner::nv2a
         {
             if (!m_ReportedSubchannel)
             {
-                logLine("nv2a: methods of subchannel {} are ignored (method {:#06x})", subchannel, method);
+                logLine("nv2a: subchannel {} ignored, method {:#06x}", subchannel, method);
                 m_ReportedSubchannel = true;
             }
             return;
@@ -237,7 +237,7 @@ namespace brunner::nv2a
         const render::TargetHandle handle = m_Renderer.createTarget(description);
         if (!handle)
         {
-            logLine("nv2a: no render target for the surface at {:#010x} ({}x{})", key.Address, key.Width, key.Height);
+            logLine("nv2a: render target creation failed, surface {:#010x} {}x{}", key.Address, key.Width, key.Height);
         }
         // Failures are kept too, so that they are not retried at every draw.
         m_Targets.emplace(key, TargetEntry{ handle });
@@ -302,7 +302,7 @@ namespace brunner::nv2a
             if (!m_DisplayVertexShader || !m_DepthToColorShader || !m_ColorToDepthShader)
             {
                 // Each view then keeps what was drawn into it alone.
-                logLine("nv2a: the renderer cannot convert surfaces between color and depth");
+                logLine("nv2a: color/depth surface conversion unsupported");
                 m_ConversionFailed = true;
                 return false;
             }
@@ -519,7 +519,7 @@ namespace brunner::nv2a
             if (!m_DisplayVertexShader || !m_GammaFragmentShader || !m_GammaTexture)
             {
                 // The frame is still shown, without its ramp.
-                logLine("nv2a: the renderer cannot apply the gamma ramp");
+                logLine("nv2a: gamma ramp unsupported");
                 m_GammaFailed = true;
                 return {};
             }
@@ -540,7 +540,7 @@ namespace brunner::nv2a
             m_DisplayTarget = m_Renderer.createTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
             if (!m_DisplayTarget)
             {
-                logLine("nv2a: no display target ({}x{}) for the gamma ramp", size.Width, size.Height);
+                logLine("nv2a: gamma ramp display target {}x{} creation failed", size.Width, size.Height);
                 m_GammaFailed = true;
                 return {};
             }

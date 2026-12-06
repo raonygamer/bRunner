@@ -98,7 +98,7 @@ namespace brunner::dsound
         {
             if (wave.FormatTag != layout::WaveFormat::PCM)
             {
-                logLine("dsound: format {:#x} is not supported; playing it as PCM", wave.FormatTag);
+                logLine("dsound: unsupported format {:#x}, played as PCM", wave.FormatTag);
             }
             to.Coding = wave.BitsPerSample == 8 ? apu::Encoding::PCM8 : apu::Encoding::PCM16;
         }
@@ -119,7 +119,7 @@ namespace brunner::dsound
             static bool s_Reported = false;
             if (!std::exchange(s_Reported, true))
             {
-                logLine("dsound: filter mode {} is not reproduced", filter.Mode & 3);
+                logLine("dsound: filter mode {} unsupported", filter.Mode & 3);
             }
         }
     }
@@ -171,7 +171,7 @@ namespace brunner::dsound
         };
         const std::uint32_t at = layout::EffectsImage::Description + (read(layout::EffectsImage::SkipCount0) + read(layout::EffectsImage::SkipCount1)) * 4;
         const std::uint32_t count = std::min(read(at), MaxEffects);
-        logLine("dsound: effects image of {} effects", count);
+        logLine("dsound: effects image, {} effects", count);
         const std::uint32_t descriptionSize = sizeof(layout::EffectImageDescription) + std::max(count, 1u) * sizeof(layout::EffectMap);
         const Address description = m_Kernel.allocateContiguous(descriptionSize);
         if (!description)

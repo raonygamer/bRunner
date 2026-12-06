@@ -112,7 +112,7 @@ namespace brunner
                 line.Options.GPUThreads = threads;
                 return std::nullopt;
             } },
-                { "log", "<categories>", "More of what bJIT and bKRNL do, as a comma-separated list: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl or all.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "log", "<categories>", "More of what bJIT and bKRNL do, as a comma-separated list: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl or all; timings, in debug builds, starts each line with the seconds since bRunner started.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 line.Options.Log = value;
                 return std::nullopt;

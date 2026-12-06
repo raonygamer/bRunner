@@ -271,7 +271,7 @@ namespace brunner::nv2a
         {
             if (!m_Incomplete.empty())
             {
-                logLine("d3d: {} bytes of an incomplete method were dropped", m_Incomplete.size() * 4);
+                logLine("d3d: incomplete method dropped, {} bytes", m_Incomplete.size() * 4);
                 m_Incomplete.clear();
             }
         },
@@ -336,7 +336,7 @@ namespace brunner::nv2a
         {
             if (!m_ReportedUnsupported)
             {
-                logLine("d3d: skipped push buffer word {:#010x}, a jump or call", pending[result.Consumed]);
+                logLine("d3d: push buffer jump or call {:#010x} skipped", pending[result.Consumed]);
                 m_ReportedUnsupported = true;
             }
             m_Incomplete.clear();

@@ -65,6 +65,7 @@ add_library(bRunnerObjects OBJECT
     src/Run.cpp
     src/CommandLine.cpp
     src/Diagnostics.cpp
+    src/Log.cpp
     src/InputControl.cpp
     src/PresentationControl.cpp
     src/SoundControl.cpp

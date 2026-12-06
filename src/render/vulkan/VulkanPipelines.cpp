@@ -197,7 +197,7 @@ namespace brunner::render
         }
         if (!m_Linked.empty())
         {
-            logLine("vulkan: {} pipelines were linked for draws with fallback shaders", m_Linked.size());
+            logLine("vulkan: {} pipelines linked for fallback shaders", m_Linked.size());
         }
         // Linked pipelines go before the libraries they were linked from.
         for (const auto* pipelines : { &m_Linked, &m_InputLibraries, &m_OutputLibraries })
@@ -639,7 +639,7 @@ namespace brunner::render
         VkPipeline pipeline = VK_NULL_HANDLE;
         if (const VkResult result = m_Vulkan.vkCreateGraphicsPipelines(m_Settings.Device, m_Cache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
         {
-            logLine("vulkan: making {} failed with {}", what, static_cast<int>(result));
+            logLine("vulkan: {} creation failed: {}", what, static_cast<int>(result));
             return VK_NULL_HANDLE;
         }
         return pipeline;

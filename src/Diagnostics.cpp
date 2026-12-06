@@ -129,6 +129,15 @@ namespace brunner
             {
                 continue;
             }
+            if (word == "timings")
+            {
+#ifndef NDEBUG
+                setLogTimings(true);
+#else
+                logLine("--log: timings: debug builds only");
+#endif
+                continue;
+            }
             bool known = false;
             for (const Name& name : Names)
             {
@@ -141,17 +150,17 @@ namespace brunner
             }
             if (!known)
             {
-                logLine("--log: no category {}; there are jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl and all", word);
+                logLine("--log: unknown category {}; categories: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
             }
         }
         // Release builds leave the libraries' logs out, as they cost a check on hot paths.
         if (diagnostics.m_JIT != 0 && !bjit::logBuilt())
         {
-            logLine("--log: this build of bJIT has no log; configure with -DBJIT_LOGGING=ON");
+            logLine("--log: bJIT built without logging (-DBJIT_LOGGING=ON)");
         }
         if ((diagnostics.m_Kernel & ~bkrnl::builtLogCategories()) != 0)
         {
-            logLine("--log: this build of bKRNL has no threads, memory, files or sections log; configure with -DBKRNL_LOGGING=ON");
+            logLine("--log: bKRNL built without threads, memory, files and sections logging (-DBKRNL_LOGGING=ON)");
         }
         return diagnostics;
     }

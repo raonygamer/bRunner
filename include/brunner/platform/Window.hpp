@@ -96,9 +96,6 @@ namespace brunner::platform
         float Y = 0.f;
     };
 
-    // The window bRunner shows the title in, and the event loop that serves it. SDL3
-    // underneath; nothing outside the platform layer sees SDL.
-    //
     // A kind of file a file dialog offers: its name, and its extensions, without dots,
     // separated by semicolons, as "bmod;bpack".
     struct FileKind
@@ -107,6 +104,9 @@ namespace brunner::platform
         std::string Extensions;
     };
 
+    // The window bRunner shows the title in, and the event loop that serves it. SDL3
+    // underneath; nothing outside the platform layer sees SDL.
+    //
     // Created, run and destroyed on the main thread. pixelSize, stop and the keyboard and
     // mouse's state may be called from any thread, such as the title's.
     class BRUNNER_API Window

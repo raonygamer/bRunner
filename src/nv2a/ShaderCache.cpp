@@ -257,7 +257,7 @@ namespace brunner::nv2a
         VertexEntry entry{ .Shader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::translateVertexShader(key)) };
         if (!entry.Shader)
         {
-            logLine("nv2a: a vertex shader of {} instructions could not be made", key.Instructions.size());
+            logLine("nv2a: vertex shader build failed, {} instructions", key.Instructions.size());
         }
         if (m_Fallbacks)
         {
@@ -272,7 +272,7 @@ namespace brunner::nv2a
         FragmentEntry entry{ .Shader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::translateFragmentShader(key)) };
         if (!entry.Shader)
         {
-            logLine("nv2a: a fragment shader of {} combiner stages could not be made", key.CombinerControl & 0xFF);
+            logLine("nv2a: fragment shader build failed, {} combiner stages", key.CombinerControl & 0xFF);
         }
         if (m_Fallbacks)
         {
@@ -352,7 +352,7 @@ namespace brunner::nv2a
         }
         if (!m_Vertex.empty() || !m_Fragment.empty())
         {
-            logLine("nv2a: made {} vertex and {} fragment shaders of earlier runs", m_Vertex.size(), m_Fragment.size());
+            logLine("nv2a: shader cache loaded, {} vertex, {} fragment", m_Vertex.size(), m_Fragment.size());
         }
     }
 

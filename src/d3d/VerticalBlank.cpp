@@ -53,7 +53,7 @@ namespace brunner::d3d
         m_Signalled.notify_all();
         if (reportCallback)
         {
-            logLine("d3d: the title set a vertical blank callback, which is not called");
+            logLine("d3d: vertical blank callback set, not called");
         }
     }
 
@@ -73,7 +73,7 @@ namespace brunner::d3d
             !m_ReportedLateWait)
         {
             m_ReportedLateWait = true;
-            logLine("d3d: no vertical blank came for {} ms; swaps go on without one", LongestWait.count());
+            logLine("d3d: no vertical blank for {} ms, swapping without", LongestWait.count());
         }
         return m_Count;
     }

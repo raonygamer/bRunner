@@ -1,5 +1,7 @@
 #include "platform/Restart.hpp"
 
+#include "Log.hpp"
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -74,7 +76,7 @@ namespace brunner::platform
                 std::wstring command = GetCommandLineW();
                 if (!CreateProcessW(executable.data(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &run))
                 {
-                    std::println(stderr, "bRunner: cannot start again: Windows error {}", GetLastError());
+                    logLine("bRunner: restart failed: Windows error {}", GetLastError());
                     status = EXIT_FAILURE;
                     break;
                 }
@@ -113,7 +115,7 @@ namespace brunner::platform
 #else
         // argv ends with a null, as main receives it.
         execv("/proc/self/exe", argv);
-        std::println(stderr, "bRunner: cannot start again: {}", std::strerror(errno));
+        logLine("bRunner: restart failed: {}", std::strerror(errno));
         return EXIT_FAILURE;
 #endif
     }

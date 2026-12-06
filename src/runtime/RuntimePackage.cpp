@@ -89,7 +89,7 @@ namespace brunner::runtime
             {
                 if (fs::exists(folder / ManifestFile))
                 {
-                    logLine("mods: {} is no JSON object", (folder / ManifestFile).string());
+                    logLine("mods: {}: not a JSON object", (folder / ManifestFile).string());
                 }
                 return std::nullopt;
             }
@@ -111,12 +111,12 @@ namespace brunner::runtime
             const std::optional<ModVersion> version = ModVersion::parse(package.VersionText);
             if (package.ID.empty() || package.UUID.empty() || !version)
             {
-                logLine("mods: the runtime at {} needs an id, a uuid and a version like 1.0.0", folder.string());
+                logLine("mods: runtime at {}: id, uuid or version (1.0.0) missing", folder.string());
                 return std::nullopt;
             }
             if (!fs::is_regular_file(package.Library))
             {
-                logLine("mods: the runtime at {} has no {}", folder.string(), package.Library.filename().string());
+                logLine("mods: runtime at {}: {} missing", folder.string(), package.Library.filename().string());
                 return std::nullopt;
             }
             package.Version = *version;

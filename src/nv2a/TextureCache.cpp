@@ -176,7 +176,7 @@ namespace brunner::nv2a
         {
             if (inserted)
             {
-                logLine("nv2a: texture format {:#x} at {:#010x} is not supported", stage.Format >> 8 & 0xFF, stage.Address);
+                logLine("nv2a: unsupported texture format {:#x} at {:#010x}", stage.Format >> 8 & 0xFF, stage.Address);
             }
             return entry.Result;
         }
