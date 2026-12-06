@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace brunner::platform
@@ -325,6 +326,75 @@ namespace brunner::platform
         }
         m_MouseButtons.store(0, std::memory_order_relaxed);
         static_cast<void>(takeMotion());
+    }
+
+    struct Window::FileDialog
+    {
+        std::string Title;
+        std::vector<FileKind> Kinds;
+        std::vector<SDL_DialogFileFilter> Filters;
+        std::function<void(std::filesystem::path)> Chosen;
+        std::shared_ptr<std::atomic<bool>> Showing;
+    };
+
+    bool Window::chooseFile(std::string title, std::vector<FileKind> kinds, std::function<void(std::filesystem::path)> chosen)
+    {
+        if (m_ChoosingFile->exchange(true))
+        {
+            return false;
+        }
+        auto dialog = std::make_unique<FileDialog>(FileDialog{ std::move(title), std::move(kinds), {}, std::move(chosen), m_ChoosingFile });
+        {
+            const std::lock_guard lock(m_DisplayMutex);
+            m_FileDialog = std::move(dialog);
+        }
+        requestApply();
+        return true;
+    }
+
+    void Window::applyFileDialog()
+    {
+        std::unique_ptr<FileDialog> dialog;
+        {
+            const std::lock_guard lock(m_DisplayMutex);
+            dialog = std::move(m_FileDialog);
+        }
+        if (!dialog)
+        {
+            return;
+        }
+        // The names and patterns stay with the dialog until its callback.
+        for (const FileKind& kind : dialog->Kinds)
+        {
+            dialog->Filters.push_back({ kind.Name.c_str(), kind.Extensions.c_str() });
+        }
+        const SDL_PropertiesID properties = SDL_CreateProperties();
+        SDL_SetStringProperty(properties, SDL_PROP_FILE_DIALOG_TITLE_STRING, dialog->Title.c_str());
+        SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, m_Window);
+        SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_FILTERS_POINTER, dialog->Filters.data());
+        SDL_SetNumberProperty(properties, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, static_cast<Sint64>(dialog->Filters.size()));
+        SDL_SetBooleanProperty(properties, SDL_PROP_FILE_DIALOG_MANY_BOOLEAN, false);
+        // The callback owns it from here, and may come at once, on this thread or another.
+        SDL_ShowFileDialogWithProperties(
+            SDL_FILEDIALOG_OPENFILE, [](void* data, const char* const* files, int)
+        {
+            const std::unique_ptr<FileDialog> owned(static_cast<FileDialog*>(data));
+            std::filesystem::path chosen;
+            if (!files)
+            {
+                logLine("platform: no file dialog: {}", SDL_GetError());
+            }
+            else if (files[0])
+            {
+                const std::string_view text = files[0];
+                chosen = std::filesystem::path(std::u8string(text.begin(), text.end()));
+            }
+            // Cleared first, so that the chooser may ask again from its callback.
+            owned->Showing->store(false);
+            owned->Chosen(std::move(chosen));
+        }, dialog.release(), properties
+        );
+        SDL_DestroyProperties(properties);
     }
 
     void Window::requestApply() noexcept
@@ -673,6 +743,7 @@ namespace brunner::platform
                 {
                     applyPointer();
                     applyPlacement();
+                    applyFileDialog();
                 }
                 else if (event.type >= SDL_EVENT_DISPLAY_FIRST && event.type <= SDL_EVENT_DISPLAY_LAST)
                 {

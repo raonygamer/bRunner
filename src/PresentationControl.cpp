@@ -1,4 +1,5 @@
 #include "PresentationControl.hpp"
+#include "platform/Restart.hpp"
 
 #include "Log.hpp"
 #include <brunner/d3d/Direct3D.hpp>
@@ -78,6 +79,12 @@ namespace brunner
     {
         release();
         m_Recompiler.requestStop();
+    }
+
+    void PresentationControl::requestRestart() noexcept
+    {
+        platform::requestRestart();
+        requestExit();
     }
 
     void PresentationControl::setRenderResolution(std::uint32_t percent) noexcept

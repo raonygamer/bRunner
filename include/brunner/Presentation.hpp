@@ -73,6 +73,10 @@ namespace brunner
         // Stops the title and ends the run, as closing its window does.
         virtual void requestExit() noexcept = 0;
 
+        // Ends the run as requestExit does, then starts bRunner again as it was started, in
+        // the process the launcher follows.
+        virtual void requestRestart() noexcept = 0;
+
         // Renders the title at percent of the window's height, from the next frame on: its
         // surfaces scaled alike, so that what it presents is that high, and kept as the
         // window is resized. 0 renders them at their own size, as bRunner does by default.

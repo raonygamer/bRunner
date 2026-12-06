@@ -9,6 +9,8 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -97,6 +99,14 @@ namespace brunner::platform
     // The window bRunner shows the title in, and the event loop that serves it. SDL3
     // underneath; nothing outside the platform layer sees SDL.
     //
+    // A kind of file a file dialog offers: its name, and its extensions, without dots,
+    // separated by semicolons, as "bmod;bpack".
+    struct FileKind
+    {
+        std::string Name;
+        std::string Extensions;
+    };
+
     // Created, run and destroyed on the main thread. pixelSize, stop and the keyboard and
     // mouse's state may be called from any thread, such as the title's.
     class BRUNNER_API Window
@@ -193,6 +203,12 @@ namespace brunner::platform
         // The next character typed, oldest first.
         std::optional<char32_t> takeText() noexcept;
 
+        // Shows the system's dialog for choosing a file to open, over the window, titled
+        // title, listing the files of kinds. chosen is called once, on any thread, with the
+        // file chosen, or an empty path where the user chose none or no dialog could show.
+        // False, chosen left uncalled, where a dialog is showing already. From any thread.
+        bool chooseFile(std::string title, std::vector<FileKind> kinds, std::function<void(std::filesystem::path)> chosen);
+
         // Handles the window's events until stop is called or the user closes the window.
         // Returns true when the user closed it.
         bool run();
@@ -212,6 +228,8 @@ namespace brunner::platform
         void updateHDR();
         // Places the window as last asked. On the main thread.
         void applyPlacement();
+        // Shows the file dialog asked for, if any. On the main thread.
+        void applyFileDialog();
         void setKey(std::uint32_t usage, bool held) noexcept;
         // Reads what each key types on the layout. On the main thread.
         void updateKeyCharacters() noexcept;
@@ -264,6 +282,11 @@ namespace brunner::platform
         mutable std::mutex m_DisplayMutex;
         std::vector<DisplayInfo> m_Displays;
         std::optional<WindowPlacement> m_Placement;
+        // A file dialog asked for, which the main thread shows; and whether one is showing,
+        // which the dialog's own callback clears, after the window may have gone.
+        struct FileDialog;
+        std::unique_ptr<FileDialog> m_FileDialog;
+        std::shared_ptr<std::atomic<bool>> m_ChoosingFile = std::make_shared<std::atomic<bool>>(false);
         WindowHDR m_HDR;
         std::atomic<float> m_RefreshRate{ 0.f };
 

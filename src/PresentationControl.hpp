@@ -51,6 +51,7 @@ namespace brunner
         void setColourMatrix(std::optional<std::array<float, 9>> matrix) override;
         float framesPerSecond() const noexcept override;
         void requestExit() noexcept override;
+        void requestRestart() noexcept override;
         void setRenderResolution(std::uint32_t percent) noexcept override;
         std::array<std::uint32_t, 2> outputSize() const noexcept override;
         std::vector<DisplayInfo> displays() const override;

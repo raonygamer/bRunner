@@ -42,14 +42,15 @@ foreach(submodule Vulkan-Headers SPIRV-Headers SDL)
     endif()
 endforeach()
 
-# SDL3, static, with the subsystems bRunner uses: the window and its events, audio, and
-# game controllers.
+# SDL3, static, with the subsystems bRunner uses: the window and its events, audio, game
+# controllers, and the system's file dialogs.
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
-foreach(subsystem GPU RENDER CAMERA SENSOR POWER DIALOG TRAY HAPTIC)
+set(SDL_DIALOG ON CACHE BOOL "" FORCE)
+foreach(subsystem GPU RENDER CAMERA SENSOR POWER TRAY HAPTIC)
     set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
 endforeach()
 add_subdirectory(vendor/SDL EXCLUDE_FROM_ALL SYSTEM)
@@ -99,6 +100,7 @@ add_library(bRunnerObjects OBJECT
     src/platform/CPUFeatures.cpp
     src/platform/Gamepads.cpp
     src/platform/Paths.cpp
+    src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
     src/platform/Terminal.cpp
     src/platform/ThreadName.cpp
