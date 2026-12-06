@@ -85,6 +85,15 @@ namespace brunner::nv2a
             }
         }
         m_Targets.clear();
+        if (m_InterfaceZeta)
+        {
+            m_Renderer.destroyTarget(m_InterfaceZeta);
+        }
+        m_InterfaceZeta = {};
+        m_InterfaceZetaSize = {};
+        m_InterfaceZetaFor = 0;
+        m_InterfaceStencil = false;
+        m_InterfaceStencilAhead = false;
         m_StandingIn = 0;
         m_PassColorEntry = nullptr;
         m_PassDepthEntry = nullptr;
@@ -403,10 +412,12 @@ namespace brunner::nv2a
         }
         const render::TargetHandle color = colorTarget(m_Color);
         m_PassColorEntry = color ? &m_Targets.at({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 }) : nullptr;
-        // The interface's target is drawn without depth, which stays at the scene's size.
+        // The interface's target is drawn with its own stencil, where it holds the surface's,
+        // and without depth, which stays at the scene's size.
         const bool interface = m_PassColorEntry && m_PassColorEntry->Interface;
-        const render::TargetHandle depth = interface ? render::TargetHandle{} : zetaTarget(m_Zeta);
-        m_PassDepthEntry = depth ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
+        std::optional<std::uint8_t> stencil;
+        const render::TargetHandle depth = interface ? interfaceZeta(stencil) : zetaTarget(m_Zeta);
+        m_PassDepthEntry = depth && !interface ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
         if (m_PassDepthEntry && m_Zeta.Format == ZetaFormat::Z24S8)
         {
             // The title uses as depth what it drew into the memory as colors.
@@ -414,11 +425,13 @@ namespace brunner::nv2a
             if (drawn != m_Targets.end() && drawn->second.Handle && drawn->second.Written > m_PassDepthEntry->Written && convertSurface(drawn->second.Handle, depth, { m_Zeta.Memory.Width, m_Zeta.Memory.Height }, true))
             {
                 m_PassDepthEntry->Written = drawn->second.Written;
+                m_PassDepthEntry->Stencil.reset();
+                m_InterfaceStencil = false;
             }
         }
         // A pass covers what both its targets have.
         render::Extent size;
-        if (color && depth)
+        if (color && depth && !interface)
         {
             size = { std::min(m_Color.Memory.Width, m_Zeta.Memory.Width), std::min(m_Color.Memory.Height, m_Zeta.Memory.Height) };
         }
@@ -440,6 +453,67 @@ namespace brunner::nv2a
         m_PassSize = size;
         m_PassTargetSize = interface ? m_PassColorEntry->Size : scaled(size);
         m_Renderer.beginPass(color, depth, m_PassTargetSize, color && m_Color.Memory.Address == m_BackBuffer);
+        if (stencil)
+        {
+            m_Renderer.clear({ .Depth = true, .Stencil = true, .StencilValue = *stencil, .Area = { 0, 0, m_PassTargetSize.Width, m_PassTargetSize.Height } });
+            m_InterfaceStencil = true;
+            m_InterfaceStencilAhead = false;
+        }
+    }
+
+    bool GPU::interfaceStencil() const
+    {
+        if (m_Zeta.Format != ZetaFormat::Z24S8 || !hasMemory(m_Zeta.Memory))
+        {
+            return false;
+        }
+        const std::uint64_t packed = m_InterfaceSize.load(std::memory_order_relaxed);
+        const render::Extent wanted{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
+        if (m_InterfaceStencil && m_InterfaceZetaFor == m_Zeta.Memory.Address && m_InterfaceZetaSize == wanted)
+        {
+            return true;
+        }
+        const auto zeta = m_Targets.find({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, Z24S8Key });
+        return zeta != m_Targets.end() && zeta->second.Stencil.has_value();
+    }
+
+    render::TargetHandle GPU::interfaceZeta(std::optional<std::uint8_t>& stencil)
+    {
+        stencil.reset();
+        if (m_Zeta.Format != ZetaFormat::Z24S8 || !hasMemory(m_Zeta.Memory) || !m_PassColorEntry)
+        {
+            return {};
+        }
+        const render::Extent size = m_PassColorEntry->Size;
+        const bool holds = m_InterfaceStencil && m_InterfaceZetaFor == m_Zeta.Memory.Address && m_InterfaceZetaSize == size && m_InterfaceZeta;
+        if (!holds)
+        {
+            const auto zeta = m_Targets.find({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, Z24S8Key });
+            if (zeta == m_Targets.end() || !zeta->second.Stencil)
+            {
+                return {};
+            }
+            stencil = zeta->second.Stencil;
+            m_InterfaceStencil = false;
+            m_InterfaceZetaFor = m_Zeta.Memory.Address;
+        }
+        if (!m_InterfaceZeta || m_InterfaceZetaSize != size)
+        {
+            if (m_InterfaceZeta)
+            {
+                m_Renderer.destroyTarget(m_InterfaceZeta);
+            }
+            m_InterfaceZeta = m_Renderer.createTarget({ .Size = size, .PixelFormat = render::Format::Depth24Stencil8, .TitleAddress = m_Zeta.Memory.Address });
+            m_InterfaceZetaSize = size;
+            if (!m_InterfaceZeta)
+            {
+                logLine("nv2a: interface stencil {}x{} creation failed", size.Width, size.Height);
+                m_InterfaceZetaSize = {};
+                stencil.reset();
+                return {};
+            }
+        }
+        return m_InterfaceZeta;
     }
 
     void GPU::selectDensity(bool usesDepth, bool whole)
@@ -572,7 +646,24 @@ namespace brunner::nv2a
     {
         const bool whole = request.Color && request.Area.X <= 0 && request.Area.Y <= 0 && request.Area.X + std::int64_t{ request.Area.Width } >= m_Color.Memory.Width &&
                            request.Area.Y + std::int64_t{ request.Area.Height } >= m_Color.Memory.Height;
-        selectDensity(request.Depth || request.Stencil, whole);
+        // While the interface stands in, depth and stencil are cleared in the surface's own
+        // target, and the interface's colors where they are.
+        const bool zeta = request.Depth || request.Stencil;
+        const auto standing = m_BackBuffer != 0 && m_Color.Memory.Address == m_BackBuffer ? m_Targets.find({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 }) : m_Targets.end();
+        if (zeta && standing != m_Targets.end() && standing->second.Interface)
+        {
+            clearZeta(request);
+            if (!request.Color)
+            {
+                return;
+            }
+            ClearRequest color = request;
+            color.Depth = false;
+            color.Stencil = false;
+            clear(color);
+            return;
+        }
+        selectDensity(zeta, whole);
         beginPass();
         if (!m_Renderer.inPass())
         {
@@ -594,6 +685,55 @@ namespace brunner::nv2a
         values.ColorValue[3] = static_cast<float>(request.ColorValue >> 24) / 255.0f;
         m_Renderer.clear(values);
         noteWrites(values.Color, values.Depth || values.Stencil);
+        if (values.Stencil && m_PassDepthEntry)
+        {
+            noteStencilClear(*m_PassDepthEntry, coversZeta(request.Area), request.StencilValue);
+        }
+    }
+
+    bool GPU::coversZeta(const render::Rect& area) const noexcept
+    {
+        return area.X <= 0 && area.Y <= 0 && area.X + std::int64_t{ area.Width } >= m_Zeta.Memory.Width && area.Y + std::int64_t{ area.Height } >= m_Zeta.Memory.Height;
+    }
+
+    void GPU::noteStencilClear(TargetEntry& zeta, bool whole, std::uint8_t value)
+    {
+        zeta.Stencil = whole ? std::optional<std::uint8_t>(value) : std::nullopt;
+        // The interface's takes the value again at its next pass.
+        m_InterfaceStencil = false;
+        m_InterfaceStencilAhead = false;
+    }
+
+    void GPU::clearZeta(const ClearRequest& request)
+    {
+        m_Renderer.endPass();
+        const render::TargetHandle depth = zetaTarget(m_Zeta);
+        if (!depth)
+        {
+            return;
+        }
+        m_PassGeneration++;
+        m_PassColor = {};
+        m_PassDepth = depth;
+        m_PassColorEntry = nullptr;
+        m_PassDepthEntry = &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) });
+        m_PassSize = { m_Zeta.Memory.Width, m_Zeta.Memory.Height };
+        m_PassTargetSize = scaled(m_PassSize);
+        m_Renderer.beginPass({}, depth, m_PassTargetSize, false);
+        m_Renderer.clear({
+            .Depth = request.Depth,
+            .Stencil = request.Stencil,
+            .DepthValue = request.DepthValue,
+            .StencilValue = request.StencilValue,
+            .Area = scaledArea(request.Area),
+        });
+        noteWrites(false, true);
+        if (request.Stencil)
+        {
+            noteStencilClear(*m_PassDepthEntry, coversZeta(request.Area), request.StencilValue);
+        }
+        // The next draw opens the interface's pass again.
+        m_Renderer.endPass();
     }
 
     void GPU::clearFromMethods()

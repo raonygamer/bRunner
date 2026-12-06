@@ -203,6 +203,8 @@ namespace brunner::nv2a
             render::TargetHandle Other = {};
             render::Extent OtherSize = {};
             bool Interface = false;
+            // A zeta target's stencil, where a clear left all of it one value since.
+            std::optional<std::uint8_t> Stencil = {};
         };
 
         // Where a primitive's vertices come from.
@@ -236,6 +238,18 @@ namespace brunner::nv2a
         // Opens a pass into the current surfaces, first converting into the zeta target what
         // the title drew into its memory as colors.
         void beginPass();
+        // The interface's own depth and stencil for the open pass's interface target, made
+        // at its size; stencil, where it must first be cleared to the surface's stencil.
+        // Nothing where it cannot hold the surface's stencil.
+        render::TargetHandle interfaceZeta(std::optional<std::uint8_t>& stencil);
+        // Whether the interface's own stencil can stand in for the zeta surface's.
+        bool interfaceStencil() const;
+        // Clears the zeta surface's target, leaving the interface where it stands.
+        void clearZeta(const ClearRequest& request);
+        // Whether area, in the surfaces' pixels, covers the whole zeta surface.
+        bool coversZeta(const render::Rect& area) const noexcept;
+        // Notes a clear of the zeta surface's stencil, of the whole surface or not.
+        void noteStencilClear(TargetEntry& zeta, bool whole, std::uint8_t value);
         // Before a draw or clear: draws into the back buffer go to its interface's target
         // while the interface draws without depth or stencil, and to its own otherwise.
         // What it holds is taken into the other, unless whole is drawn over.
@@ -318,6 +332,15 @@ namespace brunner::nv2a
         bool m_Interface = false;
         // The back buffers the interface's targets stand in for.
         std::uint32_t m_StandingIn = 0;
+        // The interface's own depth and stencil, so that its masks are drawn at its size:
+        // for the zeta surface at m_InterfaceZetaFor, whose stencil it holds while
+        // m_InterfaceStencil; m_InterfaceStencilAhead once the interface changed it.
+        render::TargetHandle m_InterfaceZeta;
+        render::Extent m_InterfaceZetaSize;
+        bjit::Address m_InterfaceZetaFor = 0;
+        bool m_InterfaceStencil = false;
+        bool m_InterfaceStencilAhead = false;
+        bool m_ReportedStencilBehind = false;
         // Wanted, from any thread: the width above the height.
         std::atomic<std::uint64_t> m_InterfaceSize{ 0 };
         // The surface conversions' shaders, made at the first conversion.
