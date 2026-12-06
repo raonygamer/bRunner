@@ -80,9 +80,9 @@ namespace brunner::nv2a
         record(SetSurfaces{ color, zeta });
     }
 
-    void GPUThread::setBackBuffer(bjit::Address address, std::uint32_t height)
+    void GPUThread::setBackBuffer(bjit::Address address, render::Extent size)
     {
-        record(SetBackBuffer{ address, height });
+        record(SetBackBuffer{ address, size });
     }
 
     void GPUThread::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
@@ -281,7 +281,7 @@ namespace brunner::nv2a
         },
                        [&](const SetBackBuffer& c)
         {
-            m_GPU.setBackBuffer(c.Address, c.Height);
+            m_GPU.setBackBuffer(c.Address, c.Size);
         },
                        [&](const DrawArrays& c)
         {

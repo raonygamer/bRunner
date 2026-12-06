@@ -9,6 +9,7 @@
 #include <brunner/nv2a/PrimitiveAssembly.hpp>
 #include <brunner/nv2a/ShaderCache.hpp>
 #include <brunner/nv2a/Surface.hpp>
+#include <brunner/nv2a/TargetResampling.hpp>
 #include <brunner/nv2a/TextureCache.hpp>
 #include <brunner/nv2a/VertexCache.hpp>
 #include <brunner/render/Renderer.hpp>
@@ -87,12 +88,12 @@ namespace brunner::nv2a
         void setSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
 
         // The surface the next present shows, which passes into it are marked as drawing,
-        // and its height: what the render height scales the title's surfaces against, as
-        // the title's own display resolution.
-        void setBackBuffer(bjit::Address address, std::uint32_t height) noexcept
+        // and its size: the title's own display resolution, which the render height scales
+        // the title's surfaces against.
+        void setBackBuffer(bjit::Address address, render::Extent size) noexcept
         {
             m_BackBuffer = address;
-            m_BackBufferHeight = height;
+            m_BackBufferSize = size;
         }
 
         void clear(const ClearRequest& request);
@@ -117,6 +118,14 @@ namespace brunner::nv2a
         void setRenderHeight(std::uint32_t pixels) noexcept
         {
             m_RenderHeight.store(pixels, std::memory_order_relaxed);
+        }
+
+        // What decides, for each draw sampling a color target rendered above the title's
+        // resolution, whether its taps average a box of the target; none samples once, as
+        // the title does. From the next draw on, from any thread.
+        void setTargetResampling(TargetResampling policy) noexcept
+        {
+            m_TargetResampling.store(policy, std::memory_order_relaxed);
         }
 
     private:
@@ -166,8 +175,8 @@ namespace brunner::nv2a
         render::TargetHandle target(const TargetKey& key, render::Format format);
         // A color target holding what the title drew into the memory at address, for a
         // texture over it: drawn as colors, or as a Z24S8 surface, whose depth is then
-        // converted into colors.
-        const TargetKey* surfaceAt(bjit::Address address);
+        // converted into colors; depth tells which.
+        const TargetKey* surfaceAt(bjit::Address address, bool& depth);
         // Draws source, a color or Z24S8 target of size, into destination as the other,
         // outside any pass. False where the renderer cannot.
         bool convertSurface(render::TargetHandle source, render::TargetHandle destination, render::Extent size, bool toDepth);
@@ -185,6 +194,9 @@ namespace brunner::nv2a
         void draw();
         // Fills the call's textures and the fragment shader key's texture kinds.
         void bindTextures(render::DrawCall& call, shader::nv2a::FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants);
+        // Lays a box of taps out for stage, which samples a color target of source's size
+        // other than the one drawn into, where the resampling policy asks for one.
+        void resampleTarget(std::uint32_t stage, render::Extent source, shader::nv2a::FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants) const;
         void fillState(render::DrawCall& call) const;
         // Draws source through the gamma ramp into the display target, returning it, or
         // nothing where the renderer cannot.
@@ -202,7 +214,7 @@ namespace brunner::nv2a
         ColorSurface m_Color;
         ZetaSurface m_Zeta;
         bjit::Address m_BackBuffer = 0;
-        std::uint32_t m_BackBufferHeight = 0;
+        render::Extent m_BackBufferSize;
         std::unordered_map<TargetKey, TargetEntry, TargetKeyHash> m_Targets;
         std::uint64_t m_WriteOrder = 0;
         bool m_ReportedSubchannel = false;
@@ -251,6 +263,7 @@ namespace brunner::nv2a
 
         // Wanted, from any thread; taken by present.
         std::atomic<std::uint32_t> m_RenderHeight{ 0 };
+        std::atomic<TargetResampling> m_TargetResampling{ nullptr };
         // Target pixels per surface pixel, on the GPU's thread.
         float m_Scale = 1.0f;
         // The open pass's targets and size, in the surfaces' pixels, and its targets' size.

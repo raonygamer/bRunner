@@ -3,6 +3,7 @@
 #include <brunner/Export.hpp>
 
 #include <brunner/shader/nv2a/ShaderInterface.hpp>
+#include <brunner/shader/spirv/ShaderWriter.hpp>
 
 #include <array>
 #include <cstddef>
@@ -47,6 +48,8 @@ namespace brunner::shader::nv2a
         std::array<TextureKind, TextureStages> Textures{};
         // A bit per stage whose texels of alpha 0 are discarded.
         std::uint8_t AlphaKill = 0;
+        // A bit per 2D stage that averages a box of taps for each, as TextureSpread says.
+        std::uint8_t BoxTaps = 0;
         // The alpha test's function, NV2A's 0 (never) to 7 (always), when enabled.
         bool AlphaTest = false;
         std::uint8_t AlphaFunction = 7;
@@ -70,6 +73,10 @@ namespace brunner::shader::nv2a
 
     // Whether a stage mode samples its stage's texture.
     BRUNNER_API bool stageSamples(std::uint32_t mode) noexcept;
+
+    // The mean of a box of taps of a 2D sampler around coordinates, as spread, a stage's
+    // TextureSpread, lays them out.
+    BRUNNER_API ShaderValue sampleBox(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue spread);
 
     // Translates the combiners and texture stages to a SPIR-V fragment shader that reads
     // the varyings of ShaderInterface.hpp and writes one color.

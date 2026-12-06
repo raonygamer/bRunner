@@ -1,5 +1,7 @@
 #pragma once
 
+#include <brunner/nv2a/TargetResampling.hpp>
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -53,8 +55,8 @@ namespace brunner
 
     // How bRunner shows the title, as far as the runtime and mods change it: whether the
     // title pauses while its window is in the background, the colours its frames are shown
-    // in, the resolution it renders at, the window's display and mode, the frames' pacing,
-    // and the run's end. bRunner's own; modules call it
+    // in, the resolution it renders at and how its targets are resampled, the window's
+    // display and mode, the frames' pacing, and the run's end. bRunner's own; modules call it
     // from any thread.
     class Presentation
     {
@@ -109,6 +111,13 @@ namespace brunner
         // Shows frames as HDR, graded so, where it is available, from the next frame on,
         // and again once it is; otherwise as SDR.
         virtual void setHDROutput(bool on, HDRGrading grading) noexcept = 0;
+
+        // Decides, for each draw that samples a color target the title drew, rendered
+        // above the title's resolution, whether each of its taps averages a box of the
+        // target, so that passes that shrink or blur it keep what the title's taps would
+        // cover; none samples once, as bRunner does by default. From the next draw on; the
+        // policy stays loaded while it is set.
+        virtual void setTargetResampling(nv2a::TargetResampling policy) noexcept = 0;
 
     protected:
         ~Presentation() = default;

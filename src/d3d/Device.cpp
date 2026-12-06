@@ -232,8 +232,9 @@ namespace brunner::d3d
             }
         }
 
-        m_GPU.setBackBuffer(colorSurface(back).Memory.Address, colorSurface(back).Memory.Height);
-        m_GPU.setSurfaces(colorSurface(back), zetaSurface(depth));
+        const nv2a::ColorSurface backSurface = colorSurface(back);
+        m_GPU.setBackBuffer(backSurface.Memory.Address, { backSurface.Memory.Width, backSurface.Memory.Height });
+        m_GPU.setSurfaces(backSurface, zetaSurface(depth));
         initializeEvents();
         // D3DPRESENT_INTERVAL_DEFAULT is one vertical blank.
         // The swaps read it from the render state, which the title may change.

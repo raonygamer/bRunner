@@ -75,7 +75,7 @@ namespace brunner::nv2a
         // Against the back buffer's height, which stays as the title presents surfaces of
         // other sizes, as its films do.
         const std::uint32_t height = m_RenderHeight.load(std::memory_order_relaxed);
-        const float wanted = height != 0 && m_BackBufferHeight != 0 ? std::max(static_cast<float>(height) / static_cast<float>(m_BackBufferHeight), LeastScale) : 1.0f;
+        const float wanted = height != 0 && m_BackBufferSize.Height != 0 ? std::max(static_cast<float>(height) / static_cast<float>(m_BackBufferSize.Height), LeastScale) : 1.0f;
         if (std::fabs(wanted - m_Scale) <= ScaleTolerance)
         {
             return;
@@ -244,8 +244,9 @@ namespace brunner::nv2a
         return handle;
     }
 
-    const GPU::TargetKey* GPU::surfaceAt(bjit::Address address)
+    const GPU::TargetKey* GPU::surfaceAt(bjit::Address address, bool& depth)
     {
+        depth = false;
         const TargetKey* color = nullptr;
         const TargetKey* zeta = nullptr;
         for (const auto& [key, entry] : m_Targets)
@@ -267,8 +268,8 @@ namespace brunner::nv2a
         {
             return color;
         }
-        const TargetEntry& depth = m_Targets.at(*zeta);
-        if (depth.Written == 0 || (color && m_Targets.at(*color).Written >= depth.Written))
+        const TargetEntry& zetaEntry = m_Targets.at(*zeta);
+        if (zetaEntry.Written == 0 || (color && m_Targets.at(*color).Written >= zetaEntry.Written))
         {
             return color;
         }
@@ -276,12 +277,13 @@ namespace brunner::nv2a
         // are Z24S8's size.
         const TargetKey key{ address, zeta->Width, zeta->Height, 0 };
         const render::TargetHandle handle = target(key, renderFormat(ColorFormat::A8R8G8B8));
-        if (!handle || !convertSurface(depth.Handle, handle, { key.Width, key.Height }, false))
+        if (!handle || !convertSurface(zetaEntry.Handle, handle, { key.Width, key.Height }, false))
         {
             return color;
         }
         const auto converted = m_Targets.find(key);
-        converted->second.Written = depth.Written;
+        converted->second.Written = zetaEntry.Written;
+        depth = true;
         return &converted->first;
     }
 

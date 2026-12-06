@@ -58,7 +58,7 @@ namespace brunner::tests
             renderer.addObserver(borders);
             nv2a::GPU gpu(renderer);
             const nv2a::ZetaSurface depth{ { 0x80200000, 2560, 640, 480 }, nv2a::ZetaFormat::Z24S8 };
-            gpu.setBackBuffer(0x80100000, 480);
+            gpu.setBackBuffer(0x80100000, { 640, 480 });
 
             gpu.setSurfaces(color(0x80300000), depth);
             gpu.clear({ .Color = true, .Area = { 0, 0, 640, 480 } });

@@ -60,6 +60,7 @@ namespace brunner
         void setFrameLimit(std::uint32_t framesPerSecond) noexcept override;
         bool hdrAvailable() const noexcept override;
         void setHDROutput(bool on, HDRGrading grading) noexcept override;
+        void setTargetResampling(nv2a::TargetResampling policy) noexcept override;
 
         // Lets the title run and the sound play, for good: before the title is stopped.
         void release() noexcept;

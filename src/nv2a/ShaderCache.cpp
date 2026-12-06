@@ -19,7 +19,7 @@ namespace brunner::nv2a
         // The file starts with these, so that keys of another layout are not read; a change
         // to a key's fields that keeps its size must change the version.
         constexpr std::uint32_t Magic = 0x4B534E42; // BNSK
-        constexpr std::uint32_t Version = 1;
+        constexpr std::uint32_t Version = 2;
         using Header = std::array<std::uint32_t, 4>;
         constexpr Header CacheHeader{ Magic, Version, sizeof(VertexShaderKey), sizeof(FragmentShaderKey) };
 

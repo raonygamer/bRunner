@@ -91,6 +91,12 @@ namespace brunner::tests
             key.AlphaFunction = 4;
             BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-logo"));
 
+            // The same, its texture a target read as a box of taps, in texels and not.
+            key.BoxTaps = 0x1;
+            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box-texels"));
+            key.Textures[0] = TextureKind::Normalized2D;
+            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box"));
+
             // Every stage mode, each with the texture kind it samples, and a full combiner.
             for (std::uint32_t mode = 0; mode <= 0x11; mode++)
             {

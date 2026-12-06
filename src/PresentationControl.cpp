@@ -167,6 +167,11 @@ namespace brunner
         applyHDROutput();
     }
 
+    void PresentationControl::setTargetResampling(nv2a::TargetResampling policy) noexcept
+    {
+        m_GPU.setTargetResampling(policy);
+    }
+
     void PresentationControl::applyHDROutput() noexcept
     {
         // Where the system does not say: an SDR white and a peak most HDR displays show.

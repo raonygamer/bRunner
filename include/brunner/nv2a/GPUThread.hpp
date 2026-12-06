@@ -51,7 +51,7 @@ namespace brunner::nv2a
         // still incomplete is dropped.
         void restart();
         void setSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
-        void setBackBuffer(bjit::Address address, std::uint32_t height);
+        void setBackBuffer(bjit::Address address, render::Extent size);
         void drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count);
         void drawElements(Primitive primitive, std::span<const std::uint16_t> elements);
         void drawInline(Primitive primitive, std::span<const std::byte> vertices);
@@ -93,7 +93,7 @@ namespace brunner::nv2a
         struct SetBackBuffer
         {
             bjit::Address Address;
-            std::uint32_t Height;
+            render::Extent Size;
         };
 
         struct DrawArrays

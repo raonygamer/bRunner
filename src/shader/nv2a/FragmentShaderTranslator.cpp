@@ -195,6 +195,16 @@ namespace brunner::shader::nv2a
                 return m_Writer.swizzle(m_Writer.member(m_Constants, 5, stage), { 0, 1 });
             }
 
+            // A 2D texture's tap at normalized coordinates: one, or a box of them.
+            ShaderValue tap2D(std::uint32_t stage, ShaderValue coordinates)
+            {
+                if (m_Key.BoxTaps >> stage & 1)
+                {
+                    return sampleBox(m_Writer, m_Samplers[stage], coordinates, m_Writer.member(m_Constants, 8, stage));
+                }
+                return m_Writer.sample(m_Samplers[stage], spv::Dim::Dim2D, coordinates);
+            }
+
             // Samples stage's texture at 2D coordinates, in the way its kind needs.
             ShaderValue sample2D(std::uint32_t stage, ShaderValue coordinates)
             {
@@ -202,9 +212,9 @@ namespace brunner::shader::nv2a
                 switch (m_Key.Textures[stage])
                 {
                 case TextureKind::Normalized2D:
-                    return w.sample(m_Samplers[stage], spv::Dim::Dim2D, coordinates);
+                    return tap2D(stage, coordinates);
                 case TextureKind::Texel2D:
-                    return w.sample(m_Samplers[stage], spv::Dim::Dim2D, w.multiply(coordinates, scale(stage)));
+                    return tap2D(stage, w.multiply(coordinates, scale(stage)));
                 case TextureKind::Cube:
                     return w.sample(m_Samplers[stage], spv::Dim::Cube, w.compose({ coordinates, w.constant(1.0f) }));
                 case TextureKind::Volume:
@@ -698,13 +708,34 @@ namespace brunner::shader::nv2a
         mix(static_cast<std::uint64_t>(key.FinalInputs0) << 32 | key.FinalInputs1);
         mix(static_cast<std::uint64_t>(key.StageProgram) << 32 | key.OtherStageInput);
         mix(static_cast<std::uint64_t>(key.DotMapping) << 32 | key.ClipPlaneMode);
-        std::uint64_t small = key.AlphaKill | key.AlphaTest << 8 | static_cast<std::uint64_t>(key.AlphaFunction) << 9 | static_cast<std::uint64_t>(key.FlatShading) << 12 | static_cast<std::uint64_t>(key.TwoSidedLighting) << 13;
+        std::uint64_t small = key.AlphaKill | key.AlphaTest << 8 | static_cast<std::uint64_t>(key.AlphaFunction) << 9 | static_cast<std::uint64_t>(key.FlatShading) << 12 | static_cast<std::uint64_t>(key.TwoSidedLighting) << 13 | static_cast<std::uint64_t>(key.BoxTaps) << 32;
         for (std::uint32_t i = 0; i < TextureStages; i++)
         {
             small |= static_cast<std::uint64_t>(key.Textures[i]) << (16 + i * 4);
         }
         mix(small);
         return hash;
+    }
+
+    ShaderValue sampleBox(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue spread)
+    {
+        ShaderWriter& w = writer;
+        const ShaderValue step = w.swizzle(spread, { 0, 1 });
+        const ShaderValue count = w.component(spread, 2);
+        const ShaderValue taps = w.convertToInt(count);
+        // The first tap's offset in steps, which centres the box on the coordinates.
+        const ShaderValue first = w.multiply(w.subtract(count, w.constant(1.0f)), w.constant(-0.5f));
+        const ID sum = w.variable(ScalarKind::Float, 4, w.constant({ 0.0f, 0.0f, 0.0f, 0.0f }));
+        w.loop(taps, [&](ShaderValue y)
+        {
+            const ShaderValue row = w.add(first, w.convertToFloat(y));
+            w.loop(taps, [&](ShaderValue x)
+            {
+                const ShaderValue offset = w.multiply(w.compose({ w.add(first, w.convertToFloat(x)), row }), step);
+                w.store(sum, w.add(w.load(sum, ScalarKind::Float, 4), w.sample(sampler, spv::Dim::Dim2D, w.add(coordinates, offset))));
+            });
+        });
+        return w.divide(w.load(sum, ScalarKind::Float, 4), w.multiply(count, count));
     }
 
     bool stageSamples(std::uint32_t mode) noexcept

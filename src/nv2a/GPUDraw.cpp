@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <optional>
 
@@ -436,6 +437,39 @@ namespace brunner::nv2a
         constants.Fog = { m_Kelvin.floatValue(kelvin::SetFogParams), m_Kelvin.floatValue(kelvin::SetFogParams + 4), 0.0f, 0.0f };
     }
 
+    void GPU::resampleTarget(std::uint32_t stage, render::Extent source, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants) const
+    {
+        const TargetResampling policy = m_TargetResampling.load(std::memory_order_relaxed);
+        if (!policy || m_Scale == 1.0f || m_Color.Format == ColorFormat::None || m_Color.Memory.Width == 0 || m_Color.Memory.Height == 0 || source.Width == 0 || source.Height == 0)
+        {
+            return;
+        }
+        const float scale = static_cast<float>(scaled(source).Width) / static_cast<float>(source.Width);
+        const TargetRead read{
+            .SourceWidth = source.Width,
+            .SourceHeight = source.Height,
+            .DestinationWidth = m_Color.Memory.Width,
+            .DestinationHeight = m_Color.Memory.Height,
+            .SceneWidth = m_BackBufferSize.Width,
+            .SceneHeight = m_BackBufferSize.Height,
+            .Scale = scale,
+        };
+        ResampleKernel kernel;
+        if (!policy(read, kernel) || !(kernel.Footprint > 0.0f) || !(kernel.Density > 0.0f))
+        {
+            return;
+        }
+        // Taps along each axis: Density a rendered pixel over the footprint.
+        constexpr float MostTaps = 32.0f;
+        const float taps = std::clamp(std::ceil(kernel.Footprint * scale * kernel.Density), 1.0f, MostTaps);
+        if (taps == 1.0f)
+        {
+            return;
+        }
+        constants.TextureSpread[stage] = { kernel.Footprint / (taps * static_cast<float>(source.Width)), kernel.Footprint / (taps * static_cast<float>(source.Height)), taps, 0.0f };
+        key.BoxTaps |= static_cast<std::uint8_t>(1u << stage);
+    }
+
     void GPU::bindTextures(render::DrawCall& call, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants)
     {
         using namespace kelvin;
@@ -445,6 +479,7 @@ namespace brunner::nv2a
             const std::uint32_t base = stage * TextureStride;
             const std::uint32_t control0 = m_Kelvin.value(SetTextureControl0 + base);
             constants.TextureScale[stage] = { 1.0f, 1.0f, 1.0f, 1.0f };
+            constants.TextureSpread[stage] = { 0.0f, 0.0f, 1.0f, 0.0f };
             key.Textures[stage] = TextureKind::None;
             if (!shader::nv2a::stageSamples(shader::nv2a::stageMode(key.StageProgram, stage)))
             {
@@ -471,11 +506,16 @@ namespace brunner::nv2a
             std::uint32_t levels = 1;
             if (control0 >> 30 & 1)
             {
-                if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? surfaceAt(state.Address) : nullptr)
+                bool depth = false;
+                if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? surfaceAt(state.Address, depth) : nullptr)
                 {
                     // The title draws into the texture's memory: sample what it drew.
                     binding.Target = m_Targets.at(*target).Handle;
                     size = { target->Width, target->Height };
+                    if (!depth && target->Address != m_Color.Memory.Address)
+                    {
+                        resampleTarget(stage, size, key, constants);
+                    }
                 }
                 else
                 {
