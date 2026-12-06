@@ -3,6 +3,8 @@
 #include <brunner/apu/Mixer.hpp>
 #include <brunner/platform/AudioOutput.hpp>
 
+#include <bkrnl/Kernel.hpp>
+
 namespace brunner
 {
     void SoundControl::setSpeakerMode(SpeakerMode mode)
@@ -10,8 +12,15 @@ namespace brunner
         const std::uint32_t channels = mode == SpeakerMode::Surround ? apu::SpeakerCount : mode == SpeakerMode::Automatic ? m_Output.deviceChannels()
                                                                                                                           : 2;
         m_Output.setChannels(channels);
-        const auto lock = m_Mixer.lock();
-        m_Mixer.setSurround(m_Output.channels() >= apu::SpeakerCount);
-        m_Mixer.setMono(mode == SpeakerMode::Mono);
+        const bool surround = m_Output.channels() >= apu::SpeakerCount;
+        const bool mono = mode == SpeakerMode::Mono;
+        {
+            const auto lock = m_Mixer.lock();
+            m_Mixer.setSurround(surround);
+            m_Mixer.setMono(mono);
+        }
+        // Titles choose how they mix from it, most as they start, before the title runs.
+        m_Kernel.setSpeakers(surround ? bkrnl::SpeakerLayout::Surround : mono ? bkrnl::SpeakerLayout::Mono
+                                                                              : bkrnl::SpeakerLayout::Stereo);
     }
 }

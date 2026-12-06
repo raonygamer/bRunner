@@ -67,6 +67,11 @@ namespace brunner::apu
             m_Mono = mono;
         }
 
+        bool mono() const noexcept
+        {
+            return m_Mono;
+        }
+
         Voice& addVoice(VoiceID id);
         void removeVoice(VoiceID id);
         Voice* findVoice(VoiceID id);

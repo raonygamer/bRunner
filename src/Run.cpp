@@ -235,7 +235,7 @@ int brunner::run(int argc, char** argv)
         brunner::InputControl input(window.get(), gamepads.get(), xinput);
         runner.Input = &input;
         runner.Disc = &*disc;
-        brunner::SoundControl sound(mixer, *audio);
+        brunner::SoundControl sound(mixer, *audio, *kernel);
         runner.Sound = &sound;
         brunner::PresentationControl presentation(recompiler, window.get(), *renderer, gpu, *audio, direct3D, !paced);
         runner.Presentation = &presentation;

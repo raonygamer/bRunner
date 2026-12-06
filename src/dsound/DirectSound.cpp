@@ -19,6 +19,7 @@ namespace brunner::dsound
         constexpr std::uint32_t DeviceSize = 0x40;
         // DSSPEAKER_ values, which repeat the console's audio setting.
         constexpr std::uint32_t SpeakersStereo = 0;
+        constexpr std::uint32_t SpeakersMono = 1;
         constexpr std::uint32_t SpeakersSurround = 0x10002;
         constexpr std::uint32_t MaxEffects = 64;
         constexpr std::uint32_t MaxMixBins = 8;
@@ -259,7 +260,9 @@ namespace brunner::dsound
         });
         bind(symbols::IDirectSound_GetSpeakerConfig, 2, [this](CallFrame& frame)
         {
-            bjit::store(frame.argument(1), m_Mixer.surround() ? SpeakersSurround : SpeakersStereo);
+            const auto lock = m_Mixer.lock();
+            bjit::store(frame.argument(1), m_Mixer.surround() ? SpeakersSurround : m_Mixer.mono() ? SpeakersMono
+                                                                                                  : SpeakersStereo);
             frame.returns(OK);
         });
         bind(symbols::IDirectSound_EnableHeadphones, 2, [this](CallFrame& frame)
