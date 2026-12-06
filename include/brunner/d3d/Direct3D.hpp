@@ -56,6 +56,13 @@ namespace brunner::d3d
             m_Device.setInterface(drawing);
         }
 
+        // See Device. On the thread that draws, in order with its drawing.
+        void repeatFrame()
+        {
+            const std::lock_guard lock(m_Mutex);
+            m_Device.repeatFrame();
+        }
+
         std::uint64_t swaps() const noexcept
         {
             return m_Device.swaps();

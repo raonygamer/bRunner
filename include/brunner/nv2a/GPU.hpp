@@ -107,6 +107,12 @@ namespace brunner::nv2a
             m_Interface = drawing;
         }
 
+        // Leaves the frame being drawn unshown: the display keeps the one shown before.
+        void repeatFrame() noexcept
+        {
+            m_RepeatFrame = true;
+        }
+
         void clear(const ClearRequest& request);
         // Draws the Direct3D replacement records without methods, as a primitive of
         // NV097_DRAW_ARRAYS, NV097_ARRAY_ELEMENT16 or NV097_INLINE_ARRAY between
@@ -336,6 +342,8 @@ namespace brunner::nv2a
         bool m_InterfaceDepthFailed = false;
         // Whether the interface drew with depth this frame, so that its passes take it.
         bool m_InterfaceZetaWanted = false;
+        // Whether the frame being drawn is left unshown.
+        bool m_RepeatFrame = false;
         // Wanted, from any thread: the width above the height.
         std::atomic<std::uint64_t> m_InterfaceSize{ 0 };
         // The surface conversions' shaders, made at the first conversion.

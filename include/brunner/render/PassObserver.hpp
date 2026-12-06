@@ -41,6 +41,9 @@ namespace brunner::render
         // Whether Source is encoded as HDR10, in RGB10A2, to be shown as such; set once
         // observers have seen the frame, which they see as the title drew it.
         bool HDR10 = false;
+        // Whether the image is shown: otherwise the display keeps the one shown before, and
+        // the frame ends without it.
+        bool Shown = true;
     };
 
     // Sees the borders of frames and passes as the backend records them, for work that

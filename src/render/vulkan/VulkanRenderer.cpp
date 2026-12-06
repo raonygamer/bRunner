@@ -1374,9 +1374,10 @@ namespace brunner::render
             logLine("vulkan: output {}", m_HDR10 ? "HDR10" : "SDR");
         }
 
-        // Acquire an image to present into, where there is a window to show it in.
+        // Acquire an image to present into, where there is a window to show it in and the
+        // frame is to be shown.
         std::optional<std::uint32_t> imageIndex;
-        if (m_Surface && updateSwapchain())
+        if (present.Shown && m_Surface && updateSwapchain())
         {
             std::uint32_t index = 0;
             const VkResult acquired = vk.vkAcquireNextImageKHR(m_Device, m_Swapchain, std::numeric_limits<std::uint64_t>::max(), m_Frame->Acquired, VK_NULL_HANDLE, &index);

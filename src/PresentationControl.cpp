@@ -100,6 +100,11 @@ namespace brunner
         m_Direct3D.setInterface(drawing);
     }
 
+    void PresentationControl::repeatFrame()
+    {
+        m_Direct3D.repeatFrame();
+    }
+
     std::array<std::uint32_t, 2> PresentationControl::outputSize() const noexcept
     {
         if (!m_Window)

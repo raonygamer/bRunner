@@ -275,6 +275,16 @@ namespace brunner::d3d
         m_GPU.setInterface(drawing);
     }
 
+    void Device::repeatFrame()
+    {
+        if (!m_Created)
+        {
+            return;
+        }
+        m_Push.execute(state().Push);
+        m_GPU.repeatFrame();
+    }
+
     void Device::blockOnTime(std::uint32_t time)
     {
         kickOff();

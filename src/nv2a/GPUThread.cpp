@@ -90,6 +90,11 @@ namespace brunner::nv2a
         record(SetInterface{ drawing });
     }
 
+    void GPUThread::repeatFrame()
+    {
+        record(RepeatFrame{});
+    }
+
     void GPUThread::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
     {
         emplace<DrawArrays>(primitive, first, count);
@@ -291,6 +296,10 @@ namespace brunner::nv2a
                        [&](const SetInterface& c)
         {
             m_GPU.setInterface(c.Drawing);
+        },
+                       [&](const RepeatFrame&)
+        {
+            m_GPU.repeatFrame();
         },
                        [&](const DrawArrays& c)
         {

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace brunner::nv2a
 {
@@ -818,7 +819,7 @@ namespace brunner::nv2a
                 shown = corrected;
             }
         }
-        m_Renderer.present(shown, size);
+        m_Renderer.present(shown, size, !std::exchange(m_RepeatFrame, false));
         m_Textures.sweep(m_Renderer.frameIndex());
         m_Vertices.sweep(m_Renderer.frameIndex());
         // Between frames, so that each is drawn at one scale.

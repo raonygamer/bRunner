@@ -258,14 +258,14 @@ namespace brunner::render
         emplace<Draw>(m_Batch->Draws.size() - 1);
     }
 
-    void Renderer::present(TargetHandle source, Extent size)
+    void Renderer::present(TargetHandle source, Extent size, bool shown)
     {
         endPass();
         if (!m_FrameOpen)
         {
             beginFrame();
         }
-        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size, .Aspect = m_DisplayAspect, .VerticalSync = m_VerticalSync.load(std::memory_order_relaxed) } });
+        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size, .Aspect = m_DisplayAspect, .VerticalSync = m_VerticalSync.load(std::memory_order_relaxed), .Shown = shown } });
         m_FrameOpen = false;
         m_Frame.Index++;
         if (m_Threaded)

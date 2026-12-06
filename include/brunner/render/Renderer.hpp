@@ -113,8 +113,8 @@ namespace brunner::render
         // Draws inside the open pass. A draw's pipeline formats must be the pass's.
         void draw(const DrawCall& call);
 
-        // Ends the frame, showing source.
-        void present(TargetHandle source, Extent size);
+        // Ends the frame, showing source, or keeping the image shown before where not shown.
+        void present(TargetHandle source, Extent size, bool shown = true);
 
         // The width over the height frames are shown at from the next present on, whatever
         // their size: the console's display's. Zero shows them at their pixels' own.

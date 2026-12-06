@@ -54,6 +54,7 @@ namespace brunner
         void requestRestart() noexcept override;
         void setRenderResolution(std::uint32_t percent) noexcept override;
         void setInterfaceDrawing(bool drawing) override;
+        void repeatFrame() override;
         std::array<std::uint32_t, 2> outputSize() const noexcept override;
         std::vector<DisplayInfo> displays() const override;
         void placeWindow(const WindowPlacement& placement) override;

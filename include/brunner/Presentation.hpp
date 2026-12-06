@@ -135,6 +135,11 @@ namespace brunner
         virtual void detachTextureMaterial(std::uint32_t material) = 0;
         virtual void setTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters) = 0;
 
+        // Leaves the frame the title is drawing unshown, the display keeping the one shown
+        // before, as while a menu has nothing to draw between two of its pages. Once for each
+        // frame; on the thread that draws, as it draws.
+        virtual void repeatFrame() = 0;
+
     protected:
         ~Presentation() = default;
     };
