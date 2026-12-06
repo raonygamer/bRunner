@@ -1,9 +1,9 @@
-#include <brunner/shader/spirv/ShaderWriter.hpp>
+#include <runner/shader/spirv/ShaderWriter.hpp>
 
 #include <algorithm>
 #include <cassert>
 
-namespace brunner::shader
+namespace runner::shader
 {
     namespace
     {

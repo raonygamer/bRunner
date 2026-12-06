@@ -1,4 +1,4 @@
-#include <brunner/platform/Paths.hpp>
+#include <runner/platform/Paths.hpp>
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_stdinc.h>
@@ -12,7 +12,7 @@
 #include <unistd.h>
 #endif
 
-namespace brunner::platform
+namespace runner::platform
 {
     std::filesystem::path executableDirectory()
     {

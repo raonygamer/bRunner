@@ -1,15 +1,15 @@
 #include "Check.hpp"
 #include "SPIRVValidation.hpp"
 
-#include <brunner/shader/nv2a/DisplayShaders.hpp>
-#include <brunner/shader/nv2a/FragmentShaderTranslator.hpp>
-#include <brunner/shader/nv2a/GeneralShaders.hpp>
-#include <brunner/shader/nv2a/SurfaceShaders.hpp>
-#include <brunner/shader/nv2a/VertexShaderTranslator.hpp>
+#include <runner/shader/nv2a/DisplayShaders.hpp>
+#include <runner/shader/nv2a/FragmentShaderTranslator.hpp>
+#include <runner/shader/nv2a/GeneralShaders.hpp>
+#include <runner/shader/nv2a/SurfaceShaders.hpp>
+#include <runner/shader/nv2a/VertexShaderTranslator.hpp>
 
 #include <format>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
@@ -31,13 +31,13 @@ namespace brunner::tests
             VertexShaderKey key;
             key.Program = true;
             key.Instructions = vertexProgram(ScreenSpaceProgram, 0);
-            BRUNNER_CHECK(key.Instructions.size() == 4);
+            RUNNER_CHECK(key.Instructions.size() == 4);
             const std::uint16_t inputs = vertexShaderInputs(key);
-            BRUNNER_CHECK(inputs != 0);
+            RUNNER_CHECK(inputs != 0);
             key.ArrayInputs = inputs;
-            BRUNNER_CHECK(valid(translateVertexShader(key), "vertex-program"));
+            RUNNER_CHECK(valid(translateVertexShader(key), "vertex-program"));
             key.ArrayInputs = 0;
-            BRUNNER_CHECK(valid(translateVertexShader(key), "vertex-program-inline"));
+            RUNNER_CHECK(valid(translateVertexShader(key), "vertex-program-inline"));
         });
 
         const TestCase s_EveryOperation("Every MAC and ILU operation translates", []
@@ -60,7 +60,7 @@ namespace brunner::tests
             key.ArrayInputs = vertexShaderInputs(key);
             key.Decode[0] = AttributeDecode::Packed;
             key.Fog = FogFunction::ExponentialSquaredAbsolute;
-            BRUNNER_CHECK(valid(translateVertexShader(key), "vertex-operations"));
+            RUNNER_CHECK(valid(translateVertexShader(key), "vertex-operations"));
         });
 
         const TestCase s_FixedFunction("The fixed-function vertex state translates", []
@@ -74,7 +74,7 @@ namespace brunner::tests
                 key.Fog = FogFunction::Linear;
                 key.FogFrom = source;
                 key.FlatShading = source == FogSource::Radial;
-                BRUNNER_CHECK(valid(translateVertexShader(key), std::format("vertex-fixed-{}", static_cast<int>(source))));
+                RUNNER_CHECK(valid(translateVertexShader(key), std::format("vertex-fixed-{}", static_cast<int>(source))));
             }
         });
 
@@ -91,13 +91,13 @@ namespace brunner::tests
             key.Textures[0] = TextureKind::Texel2D;
             key.AlphaTest = true;
             key.AlphaFunction = 4;
-            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-logo"));
+            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-logo"));
 
             // The same, its texture a target read as a box of taps, in texels and not.
             key.BoxTaps = 0x1;
-            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box-texels"));
+            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box-texels"));
             key.Textures[0] = TextureKind::Normalized2D;
-            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box"));
+            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box"));
 
             // Through a material that reads its data texture's texels, size and the
             // coordinates' derivatives.
@@ -120,8 +120,8 @@ namespace brunner::tests
                     return w.mix(art, w.multiply(word, w.sign(w.component(parameters, 0))), edge);
                 };
             };
-            BRUNNER_CHECK(valid(translateFragmentShader(key, materials), "fragment-material"));
-            BRUNNER_CHECK(valid(translateFragmentShader(key), "fragment-material-missing"));
+            RUNNER_CHECK(valid(translateFragmentShader(key, materials), "fragment-material"));
+            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-material-missing"));
 
             // Every stage mode, each with the texture kind it samples, and a full combiner.
             for (std::uint32_t mode = 0; mode <= 0x11; mode++)
@@ -151,34 +151,34 @@ namespace brunner::tests
                 }
                 modes.Textures[stage] = mode == 0x2 || mode == 0xD ? TextureKind::Volume : mode == 0x3 || mode == 0xB || mode == 0xC || mode == 0xE ? TextureKind::Cube
                                                                                                                                                     : TextureKind::Normalized2D;
-                BRUNNER_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
+                RUNNER_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
             }
         });
 
         const TestCase s_General("The general shaders of every variant are valid", []
         {
-            BRUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
-            BRUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
+            RUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
+            RUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
             for (const TextureKind kind : { TextureKind::Normalized2D, TextureKind::Cube, TextureKind::Volume })
             {
                 GeneralFragmentVariant variant{ .FlatShading = kind == TextureKind::Cube };
                 variant.Dimensions.fill(TextureKind::Normalized2D);
                 variant.Dimensions[3] = kind;
-                BRUNNER_CHECK(valid(writeGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
+                RUNNER_CHECK(valid(writeGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
             }
         });
 
         const TestCase s_Display("The display's shaders are valid", []
         {
-            BRUNNER_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
-            BRUNNER_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
+            RUNNER_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
+            RUNNER_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
         });
 
         const TestCase s_Surface("The surface conversions' shaders are valid", []
         {
-            BRUNNER_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
-            BRUNNER_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
-            BRUNNER_CHECK(valid(writeDepthCopyShader(), "surface-depth-copy"));
+            RUNNER_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
+            RUNNER_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
+            RUNNER_CHECK(valid(writeDepthCopyShader(), "surface-depth-copy"));
         });
     }
 }

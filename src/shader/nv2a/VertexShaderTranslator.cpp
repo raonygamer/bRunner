@@ -20,15 +20,15 @@
 //   WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 // bRunner is distributed under the GNU General Public License, version 3.
 
-#include <brunner/shader/nv2a/VertexShaderTranslator.hpp>
+#include <runner/shader/nv2a/VertexShaderTranslator.hpp>
 
-#include <brunner/shader/nv2a/ShaderInterface.hpp>
-#include <brunner/shader/spirv/ShaderWriter.hpp>
+#include <runner/shader/nv2a/ShaderInterface.hpp>
+#include <runner/shader/spirv/ShaderWriter.hpp>
 
 #include <bit>
 #include <limits>
 
-namespace brunner::shader::nv2a
+namespace runner::shader::nv2a
 {
     namespace
     {

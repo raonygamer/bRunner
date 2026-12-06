@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL_init.h>
 
-namespace brunner::platform
+namespace runner::platform
 {
     // Each platform object initializes the SDL subsystems it uses and quits them as it goes;
     // the last one out shuts SDL down. Platform-internal: nothing outside it includes SDL.

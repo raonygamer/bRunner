@@ -1,7 +1,7 @@
 #include "render/vulkan/VulkanPipelines.hpp"
 
 #include "Log.hpp"
-#include <brunner/platform/ThreadName.hpp>
+#include <runner/platform/ThreadName.hpp>
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 #include <iterator>
 #include <system_error>
 
-namespace brunner::render
+namespace runner::render
 {
     namespace
     {

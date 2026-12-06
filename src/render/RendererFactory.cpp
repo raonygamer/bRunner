@@ -1,4 +1,4 @@
-#include <brunner/render/RendererFactory.hpp>
+#include <runner/render/RendererFactory.hpp>
 
 #include "Log.hpp"
 #include "render/null/NullRenderer.hpp"
@@ -6,7 +6,7 @@
 
 #include <string>
 
-namespace brunner::render
+namespace runner::render
 {
     std::unique_ptr<Renderer> createRenderer(platform::Window* window, bool paced, bool threaded)
     {

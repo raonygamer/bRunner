@@ -1,10 +1,10 @@
 #pragma once
 
-#include <brunner/RunnerContext.hpp>
+#include <runner/Context.hpp>
 
-namespace brunner
+namespace runner
 {
     // The process's one runner context: what main builds the game's run from, filled in as
     // each part is made, and what the runtime is handed.
-    RunnerContext& runner() noexcept;
+    runner::Context& runner() noexcept;
 }

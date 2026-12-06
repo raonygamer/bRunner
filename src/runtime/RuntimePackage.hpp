@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace brunner::runtime
+namespace runner::runtime
 {
     // A runtime installed among the mods: a folder whose mod.json has "is_runtime" true and
     // names, in "executables", its library for this system, which is in the folder.

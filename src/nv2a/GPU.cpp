@@ -1,14 +1,14 @@
-#include <brunner/nv2a/GPU.hpp>
+#include <runner/nv2a/GPU.hpp>
 
 #include "Log.hpp"
-#include <brunner/shader/nv2a/DisplayShaders.hpp>
-#include <brunner/shader/nv2a/SurfaceShaders.hpp>
+#include <runner/shader/nv2a/DisplayShaders.hpp>
+#include <runner/shader/nv2a/SurfaceShaders.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {

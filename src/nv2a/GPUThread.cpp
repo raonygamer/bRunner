@@ -1,13 +1,13 @@
-#include <brunner/nv2a/GPUThread.hpp>
+#include <runner/nv2a/GPUThread.hpp>
 
 #include "Log.hpp"
 #include <array>
-#include <brunner/platform/ThreadName.hpp>
 #include <cstring>
+#include <runner/platform/ThreadName.hpp>
 #include <type_traits>
 #include <utility>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {

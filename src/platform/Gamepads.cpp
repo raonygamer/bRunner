@@ -1,4 +1,4 @@
-#include <brunner/platform/Gamepads.hpp>
+#include <runner/platform/Gamepads.hpp>
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
@@ -7,7 +7,7 @@
 
 #include <algorithm>
 
-namespace brunner::platform
+namespace runner::platform
 {
     namespace
     {

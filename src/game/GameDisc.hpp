@@ -1,6 +1,6 @@
 #pragma once
 
-#include <brunner/Disc.hpp>
+#include <runner/Disc.hpp>
 
 #include <bjit/Error.hpp>
 #include <bjit/Recompiler.hpp>
@@ -10,7 +10,7 @@
 #include <memory>
 #include <string_view>
 
-namespace brunner::game
+namespace runner::game
 {
     // The game's disc, as RunnerOptions::Game gives it: an image of it, or its files
     // extracted, as their folder or its default.xbe. The kernel reads the game's files from

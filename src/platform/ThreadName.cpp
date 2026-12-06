@@ -1,4 +1,4 @@
-#include <brunner/platform/ThreadName.hpp>
+#include <runner/platform/ThreadName.hpp>
 
 #ifdef _WIN32
 #include <string>
@@ -9,7 +9,7 @@
 #include <pthread.h>
 #endif
 
-namespace brunner::platform
+namespace runner::platform
 {
     void nameThisThread(std::string_view name) noexcept
     {

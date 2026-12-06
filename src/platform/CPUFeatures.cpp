@@ -1,4 +1,4 @@
-#include <brunner/platform/CPUFeatures.hpp>
+#include <runner/platform/CPUFeatures.hpp>
 
 #include <SDL3/SDL_cpuinfo.h>
 
@@ -8,7 +8,7 @@
 #include <cpuid.h>
 #endif
 
-namespace brunner::platform
+namespace runner::platform
 {
     namespace
     {

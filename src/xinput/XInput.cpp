@@ -1,11 +1,11 @@
-#include <brunner/xinput/XInput.hpp>
+#include <runner/xinput/XInput.hpp>
 
 #include "Log.hpp"
-#include <brunner/xinput/Symbols.hpp>
+#include <runner/xinput/Symbols.hpp>
 
 #include <cstring>
 
-namespace brunner::xinput
+namespace runner::xinput
 {
     using bjit::Address;
     using bjit::CallFrame;

@@ -1,10 +1,10 @@
-#include <brunner/d3d/Direct3D.hpp>
+#include <runner/d3d/Direct3D.hpp>
 
-#include <brunner/d3d/Symbols.hpp>
+#include <runner/d3d/Symbols.hpp>
 
 #include <algorithm>
 
-namespace brunner::d3d
+namespace runner::d3d
 {
     using bjit::CallFrame;
     using bjit::CallingConvention;

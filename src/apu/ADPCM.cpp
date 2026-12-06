@@ -1,8 +1,8 @@
-#include <brunner/apu/ADPCM.hpp>
+#include <runner/apu/ADPCM.hpp>
 
 #include <algorithm>
 
-namespace brunner::apu
+namespace runner::apu
 {
     namespace
     {

@@ -1,4 +1,4 @@
-#include <brunner/platform/Window.hpp>
+#include <runner/platform/Window.hpp>
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-namespace brunner::platform
+namespace runner::platform
 {
     std::unique_ptr<Window> Window::create(std::string_view title, PixelSize size)
     {

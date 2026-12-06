@@ -4,7 +4,7 @@
 #include <string>
 #include <system_error>
 
-namespace brunner::game
+namespace runner::game
 {
     namespace
     {

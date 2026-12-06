@@ -1,16 +1,16 @@
-#include <brunner/nv2a/ContentHash.hpp>
+#include <runner/nv2a/ContentHash.hpp>
 
-#include <brunner/platform/CPUFeatures.hpp>
+#include <runner/platform/CPUFeatures.hpp>
 
 #include <cstring>
 #include <initializer_list>
 
 #if defined(__x86_64__) || defined(_M_X64)
-#define BRUNNER_HASH_X86 1
+#define RUNNER_HASH_X86 1
 #include <immintrin.h>
 #endif
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     // The hash runs 32 lanes, each taking every 32nd word of the data, so that their
     // multiplies overlap rather than wait on one another. A lane steps as FNV-1a over words
@@ -75,7 +75,7 @@ namespace brunner::nv2a
             return finish(lanes, bytes, offset, size);
         }
 
-#ifdef BRUNNER_HASH_X86
+#ifdef RUNNER_HASH_X86
         [[gnu::target("avx2")]] __m256i mixAVX2(__m256i hash, __m256i words) noexcept
         {
             const __m256i primeLow = _mm256_set1_epi64x(PrimeLow);
@@ -151,7 +151,7 @@ namespace brunner::nv2a
         {
             switch (path)
             {
-#ifdef BRUNNER_HASH_X86
+#ifdef RUNNER_HASH_X86
             case HashPath::AVX2:
                 return hashAVX2;
             case HashPath::AVX512:
@@ -181,7 +181,7 @@ namespace brunner::nv2a
         {
         case HashPath::Scalar:
             return true;
-#ifdef BRUNNER_HASH_X86
+#ifdef RUNNER_HASH_X86
         case HashPath::AVX2:
             return platform::cpuFeatures().AVX2;
         case HashPath::AVX512:

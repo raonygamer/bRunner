@@ -1,8 +1,8 @@
-#include <brunner/nv2a/Kelvin.hpp>
+#include <runner/nv2a/Kelvin.hpp>
 
 #include <bit>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {

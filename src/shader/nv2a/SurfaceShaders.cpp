@@ -1,8 +1,8 @@
-#include <brunner/shader/nv2a/SurfaceShaders.hpp>
+#include <runner/shader/nv2a/SurfaceShaders.hpp>
 
-#include <brunner/shader/spirv/ShaderWriter.hpp>
+#include <runner/shader/spirv/ShaderWriter.hpp>
 
-namespace brunner::shader::nv2a
+namespace runner::shader::nv2a
 {
     namespace
     {

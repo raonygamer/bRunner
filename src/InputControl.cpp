@@ -1,13 +1,13 @@
 #include "InputControl.hpp"
 
-#include <brunner/platform/Gamepads.hpp>
-#include <brunner/platform/Window.hpp>
-#include <brunner/xinput/XInput.hpp>
+#include <runner/platform/Gamepads.hpp>
+#include <runner/platform/Window.hpp>
+#include <runner/xinput/XInput.hpp>
 
 #include <new>
 #include <string>
 
-namespace brunner
+namespace runner
 {
     InputControl::InputControl(platform::Window* window, platform::Gamepads* gamepads, xinput::XInput& xinput) noexcept :
         m_Window(window),

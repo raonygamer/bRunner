@@ -1,11 +1,11 @@
-#include <brunner/d3d/PushBuffer.hpp>
+#include <runner/d3d/PushBuffer.hpp>
 
 #include "Log.hpp"
 
 #include <algorithm>
 #include <span>
 
-namespace brunner::d3d
+namespace runner::d3d
 {
     PushBuffer::PushBuffer(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu) :
         m_Kernel(kernel),

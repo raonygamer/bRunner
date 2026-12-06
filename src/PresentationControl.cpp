@@ -2,13 +2,13 @@
 #include "platform/Restart.hpp"
 
 #include "Log.hpp"
-#include <brunner/d3d/Direct3D.hpp>
-#include <brunner/nv2a/GPU.hpp>
-#include <brunner/platform/AudioOutput.hpp>
-#include <brunner/platform/ThreadName.hpp>
-#include <brunner/platform/Window.hpp>
-#include <brunner/render/Renderer.hpp>
-#include <brunner/shader/nv2a/DisplayShaders.hpp>
+#include <runner/d3d/Direct3D.hpp>
+#include <runner/nv2a/GPU.hpp>
+#include <runner/platform/AudioOutput.hpp>
+#include <runner/platform/ThreadName.hpp>
+#include <runner/platform/Window.hpp>
+#include <runner/render/Renderer.hpp>
+#include <runner/shader/nv2a/DisplayShaders.hpp>
 #include <utility>
 
 #include <bjit/Recompiler.hpp>
@@ -17,7 +17,7 @@
 #include <chrono>
 #include <cmath>
 
-namespace brunner
+namespace runner
 {
     namespace
     {

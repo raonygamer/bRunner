@@ -134,12 +134,12 @@ target_include_directories(bRunnerObjects SYSTEM PUBLIC
     vendor/SPIRV-Headers/include
 )
 target_link_libraries(bRunnerObjects PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
-target_compile_definitions(bRunnerObjects PUBLIC BRUNNER_BUILDING PRIVATE BRUNNER_VERSION="${PROJECT_VERSION}")
-# Only what BRUNNER_API marks is exported.
+target_compile_definitions(bRunnerObjects PUBLIC RUNNER_BUILDING PRIVATE RUNNER_VERSION="${PROJECT_VERSION}")
+# Only what RUNNER_API marks is exported.
 set_target_properties(bRunnerObjects PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 
 # bRunner's library: libbRunnerCore.so or bRunnerCore.dll, beside the executable. The runtime and mods
-# link it, and reach bRunner's parts through its public headers in include/brunner.
+# link it, and reach bRunner's parts through its public headers in include/runner.
 add_library(bRunnerCore SHARED $<TARGET_OBJECTS:bRunnerObjects>)
 add_library(bRunner::Core ALIAS bRunnerCore)
 target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
@@ -186,13 +186,13 @@ endforeach()
 
 # The runtime, built into the mods folder's bundled folder beside the executable; not where
 # the runtime's own build adds bRunner for its library.
-option(BRUNNER_BUILD_RUNTIME "Build the runtime from packages/blackout-runtime" ON)
+option(BRUNNER_BUILD_RUNTIME "Build the runtime from packages/bFoundry" ON)
 if(BRUNNER_BUILD_RUNTIME)
-    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/packages/blackout-runtime/CMakeLists.txt")
-        message(FATAL_ERROR "Missing packages/blackout-runtime. Run: git submodule update --init --recursive")
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/packages/bFoundry/CMakeLists.txt")
+        message(FATAL_ERROR "Missing packages/bFoundry. Run: git submodule update --init --recursive")
     endif()
-    add_subdirectory(packages/blackout-runtime)
-    add_dependencies(bRunner BlackoutRuntime)
+    add_subdirectory(packages/bFoundry)
+    add_dependencies(bRunner bFoundry)
 endif()
 
 # Release builds are what ships beside the game, so only debug builds have the tests.

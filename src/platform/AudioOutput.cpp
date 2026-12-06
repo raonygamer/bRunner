@@ -1,14 +1,14 @@
-#include <brunner/platform/AudioOutput.hpp>
+#include <runner/platform/AudioOutput.hpp>
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
-#include <brunner/platform/ThreadName.hpp>
+#include <runner/platform/ThreadName.hpp>
 
 #include <SDL3/SDL.h>
 
 #include <chrono>
 
-namespace brunner::platform
+namespace runner::platform
 {
     namespace
     {

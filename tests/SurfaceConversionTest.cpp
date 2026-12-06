@@ -1,9 +1,9 @@
 #include "Check.hpp"
 
 #include "render/vulkan/VulkanRenderer.hpp"
-#include <brunner/render/Renderer.hpp>
-#include <brunner/shader/nv2a/DisplayShaders.hpp>
-#include <brunner/shader/nv2a/SurfaceShaders.hpp>
+#include <runner/render/Renderer.hpp>
+#include <runner/shader/nv2a/DisplayShaders.hpp>
+#include <runner/shader/nv2a/SurfaceShaders.hpp>
 
 #include <cstdlib>
 #include <memory>
@@ -11,14 +11,14 @@
 #include <string>
 #include <string_view>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
-        // Renders on the GPU, so it runs only where asked to: BRUNNER_TEST_GPU=1.
+        // Renders on the GPU, so it runs only where asked to: RUNNER_TEST_GPU=1.
         bool gpuRequested()
         {
-            const char* value = std::getenv("BRUNNER_TEST_GPU");
+            const char* value = std::getenv("RUNNER_TEST_GPU");
             return value && std::string_view(value) == "1";
         }
 
@@ -26,12 +26,12 @@ namespace brunner::tests
         {
             if (!gpuRequested())
             {
-                std::println("skip: set BRUNNER_TEST_GPU=1 to render");
+                std::println("skip: set RUNNER_TEST_GPU=1 to render");
                 return;
             }
             std::string failure;
             auto backend = render::VulkanRenderer::create(nullptr, true, failure);
-            BRUNNER_CHECK(backend);
+            RUNNER_CHECK(backend);
             if (!backend)
             {
                 return;
@@ -43,7 +43,7 @@ namespace brunner::tests
             const render::ShaderHandle vertex = renderer->createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
             const render::ShaderHandle toDepth = renderer->createShader(render::ShaderStage::Fragment, shader::nv2a::writeColorToDepthShader());
             const render::ShaderHandle toColor = renderer->createShader(render::ShaderStage::Fragment, shader::nv2a::writeDepthToColorShader());
-            BRUNNER_CHECK(color && depth && vertex && toDepth && toColor);
+            RUNNER_CHECK(color && depth && vertex && toDepth && toColor);
             renderer->beginPass(color, {}, size, false);
             renderer->clear({ .Color = true, .ColorValue = { 0.5f, 0.25f, 0.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
             renderer->endPass();
@@ -74,7 +74,7 @@ namespace brunner::tests
             }
             renderer->present({}, size);
             renderer->finish();
-            BRUNNER_CHECK(renderer->backend().frameIndex() == 1);
+            RUNNER_CHECK(renderer->backend().frameIndex() == 1);
         });
     }
 }

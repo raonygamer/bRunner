@@ -1,8 +1,8 @@
 #pragma once
 
-#include <brunner/render/Backend.hpp>
+#include <runner/render/Backend.hpp>
 
-namespace brunner::render
+namespace runner::render
 {
     // Records nothing. The title runs, and observers see the frame structure, where no
     // other backend is available.

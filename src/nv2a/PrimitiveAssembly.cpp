@@ -1,6 +1,6 @@
-#include <brunner/nv2a/PrimitiveAssembly.hpp>
+#include <runner/nv2a/PrimitiveAssembly.hpp>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     std::optional<render::Topology> topologyOf(Primitive primitive) noexcept
     {

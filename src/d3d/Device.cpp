@@ -1,8 +1,8 @@
-#include <brunner/d3d/Device.hpp>
+#include <runner/d3d/Device.hpp>
 
 #include "Log.hpp"
-#include <brunner/d3d/Symbols.hpp>
-#include <brunner/nv2a/KelvinMethods.hpp>
+#include <runner/d3d/Symbols.hpp>
+#include <runner/nv2a/KelvinMethods.hpp>
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #include <thread>
 #include <utility>
 
-namespace brunner::d3d
+namespace runner::d3d
 {
     namespace
     {

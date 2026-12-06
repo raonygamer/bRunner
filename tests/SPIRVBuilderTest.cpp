@@ -1,13 +1,13 @@
 #include "Check.hpp"
 #include "SPIRVValidation.hpp"
 
-#include <brunner/shader/spirv/SPIRVBuilder.hpp>
+#include <runner/shader/spirv/SPIRVBuilder.hpp>
 
 #include <array>
 #include <cstdint>
 #include <vector>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
@@ -93,22 +93,22 @@ namespace brunner::tests
 
         const TestCase s_Shaders("The SPIR-V builder makes valid vertex and fragment shaders", []
         {
-            BRUNNER_CHECK(valid(vertexShader(), "vertex"));
-            BRUNNER_CHECK(valid(fragmentShader(), "fragment"));
+            RUNNER_CHECK(valid(vertexShader(), "vertex"));
+            RUNNER_CHECK(valid(fragmentShader(), "fragment"));
         });
 
         const TestCase s_Unique("Types and constants are made once each", []
         {
             SPIRVBuilder builder;
             const ID floatType = builder.typeFloat();
-            BRUNNER_CHECK(builder.typeFloat() == floatType);
-            BRUNNER_CHECK(builder.typeVector(floatType, 4) == builder.typeVector(floatType, 4));
-            BRUNNER_CHECK(builder.typeVector(floatType, 4) != builder.typeVector(floatType, 3));
-            BRUNNER_CHECK(builder.constantFloat(1.0f) == builder.constantFloat(1.0f));
-            BRUNNER_CHECK(builder.constantFloat(1.0f) != builder.constantUInt(0x3F800000));
-            BRUNNER_CHECK(builder.typeInt(32, true) != builder.typeInt(32, false));
+            RUNNER_CHECK(builder.typeFloat() == floatType);
+            RUNNER_CHECK(builder.typeVector(floatType, 4) == builder.typeVector(floatType, 4));
+            RUNNER_CHECK(builder.typeVector(floatType, 4) != builder.typeVector(floatType, 3));
+            RUNNER_CHECK(builder.constantFloat(1.0f) == builder.constantFloat(1.0f));
+            RUNNER_CHECK(builder.constantFloat(1.0f) != builder.constantUInt(0x3F800000));
+            RUNNER_CHECK(builder.typeInt(32, true) != builder.typeInt(32, false));
             const std::array<ID, 1> members = { floatType };
-            BRUNNER_CHECK(builder.typeStruct(members) != builder.typeStruct(members));
+            RUNNER_CHECK(builder.typeStruct(members) != builder.typeStruct(members));
         });
     }
 }

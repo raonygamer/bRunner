@@ -1,12 +1,12 @@
-#include <brunner/apu/Mixer.hpp>
+#include <runner/apu/Mixer.hpp>
 
-#include <brunner/apu/ADPCM.hpp>
+#include <runner/apu/ADPCM.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
-namespace brunner::apu
+namespace runner::apu
 {
     namespace
     {

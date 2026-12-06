@@ -1,13 +1,13 @@
-#include <brunner/d3d/VerticalBlank.hpp>
+#include <runner/d3d/VerticalBlank.hpp>
 
 #include "Log.hpp"
-#include <brunner/d3d/D3DLayout.hpp>
-#include <brunner/platform/ThreadName.hpp>
+#include <runner/d3d/D3DLayout.hpp>
+#include <runner/platform/ThreadName.hpp>
 
 #include <atomic>
 #include <cstddef>
 
-namespace brunner::d3d
+namespace runner::d3d
 {
     namespace
     {

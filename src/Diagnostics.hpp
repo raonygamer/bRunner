@@ -5,7 +5,7 @@
 
 #include <string_view>
 
-namespace brunner
+namespace runner
 {
     // The lines bRunner shows of bJIT's and bKRNL's work, on standard error, each tagged
     // with where it comes from, in color on a terminal that shows it.

@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace brunner::runtime
+namespace runner::runtime
 {
     // A mod's version, as its manifest gives it: major.minor.patch, with a pre-release after
     // a hyphen, which comes before the release, and build metadata after a plus, which does

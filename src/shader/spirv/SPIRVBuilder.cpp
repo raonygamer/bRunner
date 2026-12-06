@@ -1,11 +1,11 @@
-#include <brunner/shader/spirv/SPIRVBuilder.hpp>
+#include <runner/shader/spirv/SPIRVBuilder.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <cassert>
 #include <cstring>
 
-namespace brunner::shader
+namespace runner::shader
 {
     namespace
     {

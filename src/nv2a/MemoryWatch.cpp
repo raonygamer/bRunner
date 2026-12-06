@@ -1,11 +1,11 @@
-#include <brunner/nv2a/MemoryWatch.hpp>
+#include <runner/nv2a/MemoryWatch.hpp>
 
 #include "Log.hpp"
-#include <brunner/nv2a/ContentHash.hpp>
+#include <runner/nv2a/ContentHash.hpp>
 
 #include <algorithm>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     bool MemoryWatch::attach(bjit::Recompiler& recompiler)
     {

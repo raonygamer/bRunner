@@ -1,16 +1,16 @@
 #include "Check.hpp"
 
 #include "render/null/NullRenderer.hpp"
-#include <brunner/nv2a/GPU.hpp>
-#include <brunner/nv2a/GPUThread.hpp>
-#include <brunner/render/PassObserver.hpp>
-#include <brunner/render/Renderer.hpp>
+#include <runner/nv2a/GPU.hpp>
+#include <runner/nv2a/GPUThread.hpp>
+#include <runner/render/PassObserver.hpp>
+#include <runner/render/Renderer.hpp>
 
 #include <cstdint>
 #include <memory>
 #include <vector>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
@@ -24,7 +24,7 @@ namespace brunner::tests
             }
         };
 
-        // threads as BRUNNER_GPU_THREADS counts them: none, one for the NV2A layer and the
+        // threads as RUNNER_GPU_THREADS counts them: none, one for the NV2A layer and the
         // renderer, or one each.
         void checkLayout(std::uint32_t threads)
         {
@@ -44,14 +44,14 @@ namespace brunner::tests
                     thread.reach(0, static_cast<std::uint32_t>(frame + 1));
                 }
                 thread.waitFor(3);
-                BRUNNER_CHECK(thread.reached() == 3);
+                RUNNER_CHECK(thread.reached() == 3);
                 // A time never set is reached once the work is done.
                 thread.waitFor(100);
                 thread.finish();
             }
             renderer.finish();
-            BRUNNER_CHECK(renderer.backend().frameIndex() == 3);
-            BRUNNER_CHECK((presents.Frames == std::vector<std::uint64_t>{ 0, 1, 2 }));
+            RUNNER_CHECK(renderer.backend().frameIndex() == 3);
+            RUNNER_CHECK((presents.Frames == std::vector<std::uint64_t>{ 0, 1, 2 }));
             renderer.removeObserver(presents);
         }
 

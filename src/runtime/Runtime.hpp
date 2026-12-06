@@ -1,10 +1,10 @@
 #pragma once
 
-#include <brunner/RuntimeModule.hpp>
+#include <runner/RuntimeModule.hpp>
 
 #include <optional>
 
-namespace brunner::runtime
+namespace runner::runtime
 {
     // The runtime bRunner started: the first of the mods folder's runtimes, in
     // RuntimePackage's order, that loads, supports this bRunner's RuntimeABIVersion and
@@ -16,7 +16,7 @@ namespace brunner::runtime
     public:
         // Starts a runtime with the runner, from runner.Options.Mods; none, logged, where no
         // runtime starts. The game then runs without the runtime's fixes and mods.
-        static std::optional<Runtime> start(RunnerContext& runner);
+        static std::optional<Runtime> start(runner::Context& runner);
 
         Runtime(Runtime&& other) noexcept;
         Runtime& operator=(Runtime&&) = delete;

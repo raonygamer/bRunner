@@ -1,6 +1,6 @@
 #include "render/null/NullRenderer.hpp"
 
-namespace brunner::render
+namespace runner::render
 {
     NullRenderer::NullRenderer()
     {

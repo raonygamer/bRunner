@@ -1,12 +1,12 @@
-#include <brunner/render/Renderer.hpp>
+#include <runner/render/Renderer.hpp>
 
-#include <brunner/platform/ThreadName.hpp>
+#include <runner/platform/ThreadName.hpp>
 
 #include <algorithm>
 #include <type_traits>
 #include <utility>
 
-namespace brunner::render
+namespace runner::render
 {
     namespace
     {

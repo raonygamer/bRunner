@@ -2,8 +2,8 @@
 
 #include "render/vulkan/VulkanLoader.hpp"
 #include "render/vulkan/VulkanPipelines.hpp"
-#include <brunner/platform/Window.hpp>
-#include <brunner/render/Backend.hpp>
+#include <runner/platform/Window.hpp>
+#include <runner/render/Backend.hpp>
 
 #include <array>
 #include <cstddef>
@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace brunner::render
+namespace runner::render
 {
     // The Vulkan backend. Needs a Vulkan 1.1 device with the extensions for dynamic
     // rendering, synchronization2, timeline semaphores and extended dynamic state, which
@@ -281,14 +281,14 @@ namespace brunner::render
         std::array<TextureHandle, 3> m_EmptyTextures{};
         // Draws push their descriptors into the commands, with no set to allocate, where the
         // device has VK_KHR_push_descriptor; elsewhere they allocate sets from pools reset
-        // each frame. BRUNNER_PUSH_DESCRIPTORS=0 allocates sets.
+        // each frame. RUNNER_PUSH_DESCRIPTORS=0 allocates sets.
         bool m_PushDescriptors = false;
         std::optional<DescriptorKey> m_Pushed;
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
         std::unique_ptr<VulkanPipelines> m_Pipelines;
         // Every draw with fallback shaders draws with them, to check them against the
-        // specialized ones: BRUNNER_FALLBACK_SHADERS=always.
+        // specialized ones: RUNNER_FALLBACK_SHADERS=always.
         bool m_FallbackAlways = false;
         std::unordered_map<SamplerDescription, VkSampler, SamplerHash> m_Samplers;
         VkFormat m_DepthStencilFormat = VK_FORMAT_UNDEFINED;

@@ -6,7 +6,7 @@
 #include <cstring>
 
 // The Vulkan backend's draws: descriptor sets and the commands of a draw.
-namespace brunner::render
+namespace runner::render
 {
     namespace
     {

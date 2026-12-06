@@ -17,6 +17,6 @@
 [submodule "vendor/json"]
 	path = vendor/json
 	url = https://github.com/nlohmann/json.git
-[submodule "packages/blackout-runtime"]
-	path = packages/blackout-runtime
-	url = ../blackout-runtime.git
+[submodule "packages/bFoundry"]
+	path = packages/bFoundry
+	url = ../bFoundry.git

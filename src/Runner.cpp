@@ -1,13 +1,13 @@
 #include "Runner.hpp"
 
-namespace brunner
+namespace runner
 {
     namespace
     {
-        RunnerContext s_Runner;
+        runner::Context s_Runner;
     }
 
-    RunnerContext& runner() noexcept
+    runner::Context& runner() noexcept
     {
         return s_Runner;
     }

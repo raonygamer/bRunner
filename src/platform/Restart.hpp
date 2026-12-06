@@ -1,6 +1,6 @@
 #pragma once
 
-namespace brunner::platform
+namespace runner::platform
 {
     // Asks for bRunner to start again, as it was started, once this run has ended.
     // Thread-safe.

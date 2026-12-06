@@ -1,12 +1,12 @@
 #pragma once
 
-#include <brunner/RunnerContext.hpp>
+#include <runner/Context.hpp>
 
 #include <expected>
 #include <span>
 #include <string>
 
-namespace brunner
+namespace runner
 {
     // What bRunner's command line asks for. Options are written --name=value, and a switch
     // also as --name alone, which turns it on. One argument may be bare: the game.

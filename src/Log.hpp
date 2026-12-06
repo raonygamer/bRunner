@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-namespace brunner
+namespace runner
 {
 #ifndef NDEBUG
     // Debug builds only: whether lines start with the seconds since bRunner started, as

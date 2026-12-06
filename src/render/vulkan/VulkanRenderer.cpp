@@ -11,7 +11,7 @@
 #include <optional>
 #include <string_view>
 
-namespace brunner::render
+namespace runner::render
 {
     namespace
     {
@@ -71,10 +71,10 @@ namespace brunner::render
 
         constexpr const char* ValidationLayer = "VK_LAYER_KHRONOS_validation";
 
-        // Validation is for development runs: BRUNNER_VULKAN_VALIDATION=1.
+        // Validation is for development runs: RUNNER_VULKAN_VALIDATION=1.
         bool validationRequested()
         {
-            const char* value = std::getenv("BRUNNER_VULKAN_VALIDATION");
+            const char* value = std::getenv("RUNNER_VULKAN_VALIDATION");
             return value && std::string_view(value) == "1";
         }
 
@@ -582,12 +582,12 @@ namespace brunner::render
         m_Capabilities.Buffers = true;
         // Fallback shaders stand in for pipelines still being built where the device links
         // pipelines from libraries quickly; elsewhere draws wait for their pipelines.
-        // BRUNNER_FALLBACK_SHADERS=0 turns them off.
-        const char* fallbackSetting = std::getenv("BRUNNER_FALLBACK_SHADERS");
+        // RUNNER_FALLBACK_SHADERS=0 turns them off.
+        const char* fallbackSetting = std::getenv("RUNNER_FALLBACK_SHADERS");
         m_Capabilities.FallbackShaders = !(fallbackSetting && std::string_view(fallbackSetting) == "0") && deviceLinksQuickly(m_PhysicalDevice);
         m_FallbackAlways = m_Capabilities.FallbackShaders && fallbackSetting && std::string_view(fallbackSetting) == "always";
         // Draws push their descriptors where the device pushes as many as a draw has.
-        const char* pushSetting = std::getenv("BRUNNER_PUSH_DESCRIPTORS");
+        const char* pushSetting = std::getenv("RUNNER_PUSH_DESCRIPTORS");
         m_PushDescriptors = !(pushSetting && std::string_view(pushSetting) == "0") && devicePushesDescriptors(m_PhysicalDevice);
         VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraries{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT,

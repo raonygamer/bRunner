@@ -4,7 +4,7 @@
 #include <atomic>
 #include <chrono>
 
-namespace brunner
+namespace runner
 {
     namespace
     {

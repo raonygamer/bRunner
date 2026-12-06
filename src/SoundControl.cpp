@@ -1,11 +1,11 @@
 #include "SoundControl.hpp"
 
-#include <brunner/apu/Mixer.hpp>
-#include <brunner/platform/AudioOutput.hpp>
+#include <runner/apu/Mixer.hpp>
+#include <runner/platform/AudioOutput.hpp>
 
 #include <bkrnl/Kernel.hpp>
 
-namespace brunner
+namespace runner
 {
     void SoundControl::setSpeakerMode(SpeakerMode mode)
     {

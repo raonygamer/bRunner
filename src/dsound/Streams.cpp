@@ -1,10 +1,10 @@
-#include <brunner/dsound/DirectSound.hpp>
-#include <brunner/dsound/Symbols.hpp>
+#include <runner/dsound/DirectSound.hpp>
+#include <runner/dsound/Symbols.hpp>
 
 #include <algorithm>
 #include <cstring>
 
-namespace brunner::dsound
+namespace runner::dsound
 {
     using bjit::Address;
     using bjit::CallFrame;

@@ -1,15 +1,15 @@
 #include "Check.hpp"
 
 #include "render/null/NullRenderer.hpp"
-#include <brunner/nv2a/GPU.hpp>
-#include <brunner/render/PassObserver.hpp>
-#include <brunner/render/Renderer.hpp>
+#include <runner/nv2a/GPU.hpp>
+#include <runner/render/PassObserver.hpp>
+#include <runner/render/Renderer.hpp>
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
@@ -74,8 +74,8 @@ namespace brunner::tests
             gpu.present(color(0x80100000));
 
             renderer.finish();
-            BRUNNER_CHECK(renderer.frameIndex() == 2);
-            BRUNNER_CHECK(renderer.backend().frameIndex() == 2);
+            RUNNER_CHECK(renderer.frameIndex() == 2);
+            RUNNER_CHECK(renderer.backend().frameIndex() == 2);
 
             const std::vector<std::string> expected = {
                 "frame 0",
@@ -91,15 +91,15 @@ namespace brunner::tests
                 "present",
                 "frame end 1",
             };
-            BRUNNER_CHECK(borders.Events == expected);
-            BRUNNER_CHECK(borders.Passes.size() == 3);
+            RUNNER_CHECK(borders.Events == expected);
+            RUNNER_CHECK(borders.Passes.size() == 3);
             if (borders.Passes.size() == 3)
             {
-                BRUNNER_CHECK(!borders.Passes[0].BackBuffer);
-                BRUNNER_CHECK(borders.Passes[1].BackBuffer);
-                BRUNNER_CHECK(borders.Passes[0].Depth == borders.Passes[1].Depth);
-                BRUNNER_CHECK(borders.Passes[0].Color != borders.Passes[1].Color);
-                BRUNNER_CHECK(borders.Passes[1].Color == borders.Passes[2].Color);
+                RUNNER_CHECK(!borders.Passes[0].BackBuffer);
+                RUNNER_CHECK(borders.Passes[1].BackBuffer);
+                RUNNER_CHECK(borders.Passes[0].Depth == borders.Passes[1].Depth);
+                RUNNER_CHECK(borders.Passes[0].Color != borders.Passes[1].Color);
+                RUNNER_CHECK(borders.Passes[1].Color == borders.Passes[2].Color);
             }
             renderer.removeObserver(borders);
         }

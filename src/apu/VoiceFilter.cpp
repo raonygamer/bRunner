@@ -1,9 +1,9 @@
-#include <brunner/apu/VoiceFilter.hpp>
+#include <runner/apu/VoiceFilter.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace brunner::apu
+namespace runner::apu
 {
     // Only the low word of each coefficient reaches the register.
     void VoiceFilter::Channel::configure(std::uint32_t cutoff, std::uint32_t resonance) noexcept

@@ -1,7 +1,7 @@
 #include "render/vulkan/VulkanRenderer.hpp"
 
 #include "Log.hpp"
-#include <brunner/platform/Paths.hpp>
+#include <runner/platform/Paths.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -12,7 +12,7 @@
 
 // The Vulkan backend's resources: shaders, textures, samplers, the streaming buffers draws
 // copy their data through, the descriptor and pipeline layouts, and the pipeline cache.
-namespace brunner::render
+namespace runner::render
 {
     namespace
     {

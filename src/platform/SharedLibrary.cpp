@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-namespace brunner::platform
+namespace runner::platform
 {
     std::expected<SharedLibrary, std::string> SharedLibrary::open(const std::filesystem::path& path)
     {

@@ -1,11 +1,11 @@
-#include <brunner/apu/Reverb.hpp>
+#include <runner/apu/Reverb.hpp>
 
-#include <brunner/apu/Voice.hpp>
+#include <runner/apu/Voice.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace brunner::apu
+namespace runner::apu
 {
     namespace
     {

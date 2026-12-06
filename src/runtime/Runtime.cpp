@@ -6,9 +6,9 @@
 
 #include <utility>
 
-namespace brunner::runtime
+namespace runner::runtime
 {
-    std::optional<Runtime> Runtime::start(RunnerContext& runner)
+    std::optional<Runtime> Runtime::start(runner::Context& runner)
     {
         for (const RuntimePackage& package : RuntimePackage::find(runner.Options.Mods))
         {

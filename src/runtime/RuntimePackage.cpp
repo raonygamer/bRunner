@@ -14,7 +14,7 @@
 #include <ranges>
 #include <utility>
 
-namespace brunner::runtime
+namespace runner::runtime
 {
     namespace
     {

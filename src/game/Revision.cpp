@@ -1,4 +1,4 @@
-#include <brunner/game/Revision.hpp>
+#include <runner/game/Revision.hpp>
 
 #include "Runner.hpp"
 
@@ -6,7 +6,7 @@
 
 #include <cstring>
 
-namespace brunner::game
+namespace runner::game
 {
     namespace
     {

@@ -1,4 +1,4 @@
-#include <brunner/nv2a/ShaderCache.hpp>
+#include <runner/nv2a/ShaderCache.hpp>
 
 #include "Log.hpp"
 
@@ -8,7 +8,7 @@
 #include <span>
 #include <type_traits>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {

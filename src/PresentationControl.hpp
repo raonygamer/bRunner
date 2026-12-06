@@ -1,7 +1,7 @@
 #pragma once
 
-#include <brunner/Presentation.hpp>
-#include <brunner/render/Renderer.hpp>
+#include <runner/Presentation.hpp>
+#include <runner/render/Renderer.hpp>
 
 #include <atomic>
 #include <mutex>
@@ -13,7 +13,7 @@ namespace bjit
     class Recompiler;
 }
 
-namespace brunner
+namespace runner
 {
     namespace d3d
     {

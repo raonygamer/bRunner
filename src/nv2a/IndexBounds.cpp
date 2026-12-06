@@ -1,15 +1,15 @@
-#include <brunner/nv2a/IndexBounds.hpp>
+#include <runner/nv2a/IndexBounds.hpp>
 
-#include <brunner/platform/CPUFeatures.hpp>
+#include <runner/platform/CPUFeatures.hpp>
 
 #include <initializer_list>
 
 #if defined(__x86_64__) || defined(_M_X64)
-#define BRUNNER_INDEX_X86 1
+#define RUNNER_INDEX_X86 1
 #include <immintrin.h>
 #endif
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {
@@ -28,7 +28,7 @@ namespace brunner::nv2a
             return count != 0 ? IndexBounds{ lowest, highest } : IndexBounds{};
         }
 
-#ifdef BRUNNER_INDEX_X86
+#ifdef RUNNER_INDEX_X86
         // The bounds of eight words each of lowest and highest: PHMINPOSUW finds the least
         // word, and the greatest as the least of their complements.
         [[gnu::target("avx2")]] IndexBounds foldBounds(__m128i lowest, __m128i highest) noexcept
@@ -95,7 +95,7 @@ namespace brunner::nv2a
         {
             switch (path)
             {
-#ifdef BRUNNER_INDEX_X86
+#ifdef RUNNER_INDEX_X86
             case IndexPath::AVX2:
                 return widenAVX2;
             case IndexPath::AVX512:
@@ -125,7 +125,7 @@ namespace brunner::nv2a
         {
         case IndexPath::Scalar:
             return true;
-#ifdef BRUNNER_INDEX_X86
+#ifdef RUNNER_INDEX_X86
         case IndexPath::AVX2:
             return platform::cpuFeatures().AVX2;
         case IndexPath::AVX512:

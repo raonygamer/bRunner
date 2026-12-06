@@ -1,8 +1,8 @@
 #pragma once
 
-#include <brunner/Input.hpp>
+#include <runner/Input.hpp>
 
-namespace brunner
+namespace runner
 {
     namespace platform
     {

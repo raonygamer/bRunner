@@ -9,19 +9,19 @@
 #include "game/GameDisc.hpp"
 #include "platform/Restart.hpp"
 #include "runtime/Runtime.hpp"
-#include <brunner/apu/Mixer.hpp>
-#include <brunner/d3d/Direct3D.hpp>
-#include <brunner/dsound/DirectSound.hpp>
-#include <brunner/game/Revision.hpp>
-#include <brunner/nv2a/GPU.hpp>
-#include <brunner/nv2a/GPUThread.hpp>
-#include <brunner/platform/AudioOutput.hpp>
-#include <brunner/platform/Gamepads.hpp>
-#include <brunner/platform/Paths.hpp>
-#include <brunner/platform/ThreadName.hpp>
-#include <brunner/platform/Window.hpp>
-#include <brunner/render/RendererFactory.hpp>
-#include <brunner/xinput/XInput.hpp>
+#include <runner/apu/Mixer.hpp>
+#include <runner/d3d/Direct3D.hpp>
+#include <runner/dsound/DirectSound.hpp>
+#include <runner/game/Revision.hpp>
+#include <runner/nv2a/GPU.hpp>
+#include <runner/nv2a/GPUThread.hpp>
+#include <runner/platform/AudioOutput.hpp>
+#include <runner/platform/Gamepads.hpp>
+#include <runner/platform/Paths.hpp>
+#include <runner/platform/ThreadName.hpp>
+#include <runner/platform/Window.hpp>
+#include <runner/render/RendererFactory.hpp>
+#include <runner/xinput/XInput.hpp>
 
 #include <bjit/Magnum.hpp>
 #include <bjit/Recompiler.hpp>
@@ -77,9 +77,9 @@ namespace
             detail = std::format(", fault at {:#010x}", stop.FaultAddress);
         }
         const bjit::RegisterState& r = stop.Registers;
-        brunner::logLine("title: stopped: {}{}, thread {}, eip {:#010x} {}", reasonName(stop.Reason), detail, stop.Thread, r.EIP, stop.Instruction);
-        brunner::logLine("title: eax {:08x} ecx {:08x} edx {:08x} ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
-        brunner::logLine("title: esp {:08x} ebp {:08x} esi {:08x} edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
+        runner::logLine("title: stopped: {}{}, thread {}, eip {:#010x} {}", reasonName(stop.Reason), detail, stop.Thread, r.EIP, stop.Instruction);
+        runner::logLine("title: eax {:08x} ecx {:08x} edx {:08x} ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
+        runner::logLine("title: esp {:08x} ebp {:08x} esi {:08x} edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
     }
 }
 
@@ -87,37 +87,37 @@ namespace
 {
     int runGame(int argc, char** argv)
     {
-        const auto line = brunner::CommandLine::parse(std::span<const char* const>(argv + 1, argv + argc));
+        const auto line = runner::CommandLine::parse(std::span<const char* const>(argv + 1, argv + argc));
         if (!line)
         {
-            std::println(stderr, "bRunner: {}\n\n{}", line.error(), brunner::CommandLine::usage());
+            std::println(stderr, "bRunner: {}\n\n{}", line.error(), runner::CommandLine::usage());
             return EXIT_FAILURE;
         }
         if (line->ShowHelp)
         {
-            std::print("{}", brunner::CommandLine::usage());
+            std::print("{}", runner::CommandLine::usage());
             return EXIT_SUCCESS;
         }
         if (line->ShowVersion)
         {
-            std::println("bRunner {} (bJIT {}, bKRNL {})", BRUNNER_VERSION, bjit::version(), bkrnl::version());
+            std::println("bRunner {} (bJIT {}, bKRNL {})", RUNNER_VERSION, bjit::version(), bkrnl::version());
             return EXIT_SUCCESS;
         }
-        for (const std::filesystem::path& adopted : brunner::platform::adoptBlackoutData())
+        for (const std::filesystem::path& adopted : runner::platform::adoptBlackoutData())
         {
-            brunner::logLine("data: moved to {}", adopted.string());
+            runner::logLine("data: moved to {}", adopted.string());
         }
-        brunner::RunnerContext& runner = brunner::runner();
+        runner::Context& runner = runner::runner();
         runner.Options = line->Options;
         runner.Log = [](std::string_view text)
         {
-            brunner::logLine("{}", text);
+            runner::logLine("{}", text);
         };
-        const brunner::RunnerOptions& options = runner.Options;
-        auto disc = brunner::game::GameDisc::open(options.Game);
+        const runner::RunnerOptions& options = runner.Options;
+        auto disc = runner::game::GameDisc::open(options.Game);
         if (!disc)
         {
-            brunner::logLine("bRunner: {}", disc.error().Message);
+            runner::logLine("bRunner: {}", disc.error().Message);
             return EXIT_FAILURE;
         }
         if (options.TitleAddressing != "automatic")
@@ -125,21 +125,21 @@ namespace
             const auto mode = options.TitleAddressing == "based" ? bjit::TitleAddressing::Based : bjit::TitleAddressing::Identity;
             if (auto set = bjit::setTitleAddressing(mode); !set)
             {
-                brunner::logLine("bRunner: {}", set.error().Message);
+                runner::logLine("bRunner: {}", set.error().Message);
                 return EXIT_FAILURE;
             }
         }
         if (options.Magnum == "translation")
         {
             bjit::magnum::setMode(bjit::magnum::Mode::AtTranslation);
-            brunner::logLine("magnum: inline");
+            runner::logLine("magnum: inline");
         }
         else if (options.Magnum == "background")
         {
             bjit::magnum::setMode(bjit::magnum::Mode::InBackground);
-            brunner::logLine("magnum: background, hot blocks");
+            runner::logLine("magnum: background, hot blocks");
         }
-        const brunner::Diagnostics diagnostics = brunner::Diagnostics::fromCategories(options.Log);
+        const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
         try
         {
             bjit::Recompiler recompiler;
@@ -147,58 +147,58 @@ namespace
             recompiler.setLog(diagnostics.jitSink(), diagnostics.jitCategories());
             if (auto loaded = disc->loadExecutable(recompiler); !loaded)
             {
-                brunner::logLine("bRunner: {}", loaded.error().Message);
+                runner::logLine("bRunner: {}", loaded.error().Message);
                 return EXIT_FAILURE;
             }
-            const std::optional<brunner::Revision> revision = brunner::game::identify(*recompiler.image());
+            const std::optional<runner::Revision> revision = runner::game::identify(*recompiler.image());
             if (!revision)
             {
-                brunner::logLine("bRunner: {}: not a USA or European release of BLACK", options.Game.string());
+                runner::logLine("bRunner: {}: not a USA or European release of BLACK", options.Game.string());
                 return EXIT_FAILURE;
             }
             runner.Release = *revision;
-            brunner::logLine("title: BLACK {}", *revision == brunner::Revision::USA ? "USA" : "Europe");
+            runner::logLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
             if (bjit::titleAddressing() == bjit::TitleAddressing::Based)
             {
-                brunner::logLine("memory: title based at {:#x}", bjit::TitleSpace::base());
+                runner::logLine("memory: title based at {:#x}", bjit::TitleSpace::base());
             }
             else
             {
-                brunner::logLine("memory: title at native addresses");
+                runner::logLine("memory: title at native addresses");
             }
-            if (options.PerfMap && !brunner::platform::perfMapPath().empty())
+            if (options.PerfMap && !runner::platform::perfMapPath().empty())
             {
-                if (auto described = recompiler.setCodeMap(brunner::platform::perfMapPath()); !described)
+                if (auto described = recompiler.setCodeMap(runner::platform::perfMapPath()); !described)
                 {
-                    brunner::logLine("bRunner: {}", described.error().Message);
+                    runner::logLine("bRunner: {}", described.error().Message);
                 }
             }
             const bool paced = !options.Uncapped;
             // Twice the console's 640x480 to start with; the image scales to the window.
-            const auto window = brunner::platform::Window::create("bRunner", { 1280, 960 });
+            const auto window = runner::platform::Window::create("bRunner", { 1280, 960 });
             runner.Window = window.get();
             // The NV2A layer and the renderer's backend work apart from the title, each on a
             // thread of its own where the processor has the threads for it, or else sharing
             // one; with none, on the title's threads.
             const std::uint32_t gpuThreads = options.GPUThreads;
-            brunner::logLine("graphics: {}", gpuThreads == 2 ? "NV2A and renderer threads separate" : gpuThreads == 1 ? "NV2A and renderer on one thread"
-                                                                                                                      : "NV2A and renderer on title threads");
-            const auto renderer = brunner::render::createRenderer(window.get(), paced, gpuThreads == 2);
+            runner::logLine("graphics: {}", gpuThreads == 2 ? "NV2A and renderer threads separate" : gpuThreads == 1 ? "NV2A and renderer on one thread"
+                                                                                                                     : "NV2A and renderer on title threads");
+            const auto renderer = runner::render::createRenderer(window.get(), paced, gpuThreads == 2);
             runner.Renderer = renderer.get();
-            brunner::nv2a::GPU gpu(*renderer, brunner::platform::cacheDirectory());
+            runner::nv2a::GPU gpu(*renderer, runner::platform::cacheDirectory());
             runner.GPU = &gpu;
             // Declared before the Direct3D replacement, so that the title stops before the
             // layer's last work is done.
-            brunner::nv2a::GPUThread gpuThread(gpu, gpuThreads >= 1);
+            runner::nv2a::GPUThread gpuThread(gpu, gpuThreads >= 1);
             runner.GPUThread = &gpuThread;
             // The output opens first: the console's audio setting reports its speakers.
-            brunner::apu::Mixer mixer;
+            runner::apu::Mixer mixer;
             runner.Mixer = &mixer;
-            const auto audio = brunner::platform::AudioOutput::open(mixer);
+            const auto audio = runner::platform::AudioOutput::open(mixer);
             runner.AudioOutput = audio.get();
-            mixer.setSurround(audio->channels() >= brunner::apu::SpeakerCount);
+            mixer.setSurround(audio->channels() >= runner::apu::SpeakerCount);
             // Opened on the main thread, whose event loop keeps the controllers current.
-            const auto gamepads = brunner::platform::Gamepads::open();
+            const auto gamepads = runner::platform::Gamepads::open();
             runner.Gamepads = gamepads.get();
             bkrnl::KernelOptions kernelOptions;
             kernelOptions.Speakers = mixer.surround() ? bkrnl::SpeakerLayout::Surround : bkrnl::SpeakerLayout::Stereo;
@@ -218,7 +218,7 @@ namespace
             auto kernel = bkrnl::Kernel::attach(recompiler, std::move(kernelOptions));
             if (!kernel)
             {
-                brunner::logLine("bRunner: {}", kernel.error().Message);
+                runner::logLine("bRunner: {}", kernel.error().Message);
                 return EXIT_FAILURE;
             }
             runner.Kernel = &*kernel;
@@ -229,34 +229,34 @@ namespace
                 gpu.watchWrites(recompiler);
             }
             // Declared after the kernel, so that it stops the title before the kernel goes.
-            brunner::d3d::Direct3D direct3D(recompiler, *kernel, gpuThread, paced);
+            runner::d3d::Direct3D direct3D(recompiler, *kernel, gpuThread, paced);
             runner.Direct3D = &direct3D;
-            brunner::dsound::DirectSound directSound(recompiler, *kernel, mixer);
+            runner::dsound::DirectSound directSound(recompiler, *kernel, mixer);
             runner.DirectSound = &directSound;
-            brunner::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
+            runner::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
             runner.XInput = &xinput;
-            brunner::InputControl input(window.get(), gamepads.get(), xinput);
+            runner::InputControl input(window.get(), gamepads.get(), xinput);
             runner.Input = &input;
             runner.Disc = &*disc;
-            brunner::SoundControl sound(mixer, *audio, *kernel);
+            runner::SoundControl sound(mixer, *audio, *kernel);
             runner.Sound = &sound;
-            brunner::PresentationControl presentation(recompiler, window.get(), *renderer, gpu, *audio, direct3D, !paced);
+            runner::PresentationControl presentation(recompiler, window.get(), *renderer, gpu, *audio, direct3D, !paced);
             runner.Presentation = &presentation;
             // Last, with the runner whole, and declared after its parts, so that it stops
             // before they go. It fixes what the game assumed of the console and loads the mods.
-            const std::optional<brunner::runtime::Runtime> runtime = brunner::runtime::Runtime::start(runner);
+            const std::optional<runner::runtime::Runtime> runtime = runner::runtime::Runtime::start(runner);
             // With the game's clock following the frames' time, frames wait for the display
             // rather than for the console's presentation interval.
             direct3D.setPaced(paced && !runner.FrameTime);
-            brunner::logLine("timing: {}", runner.FrameTime ? "game clock per frame, display-paced" : "console frame rate");
+            runner::logLine("timing: {}", runner.FrameTime ? "game clock per frame, display-paced" : "console frame rate");
             if (auto started = kernel->start(); !started)
             {
-                brunner::logLine("bRunner: {}", started.error().Message);
+                runner::logLine("bRunner: {}", started.error().Message);
                 return EXIT_FAILURE;
             }
             if (window)
             {
-                window->setTitle(std::format("bRunner - BLACK ({})", *revision == brunner::Revision::USA ? "USA" : "Europe"));
+                window->setTitle(std::format("bRunner - BLACK ({})", *revision == runner::Revision::USA ? "USA" : "Europe"));
             }
             // The title runs on threads of its own; the main thread serves the window until the
             // title stops or the user closes it.
@@ -265,7 +265,7 @@ namespace
             {
                 std::thread waiter([&]
                 {
-                    brunner::platform::nameThisThread("Stop Waiter");
+                    runner::platform::nameThisThread("Stop Waiter");
                     stop = recompiler.waitForStop();
                     window->stop();
                 });
@@ -283,33 +283,33 @@ namespace
             }
             if (!*stop)
             {
-                brunner::logLine("bRunner: {}", stop->error().Message);
+                runner::logLine("bRunner: {}", stop->error().Message);
                 return EXIT_FAILURE;
             }
             printStop(**stop);
             if (bjit::magnum::mode() != bjit::magnum::Mode::Off)
             {
                 const bjit::magnum::Statistics magnum = bjit::magnum::statistics();
-                brunner::logLine("magnum: stores stashed {}, loads rebuilt {}, hot blocks reoptimized {}", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
+                runner::logLine("magnum: stores stashed {}, loads rebuilt {}, hot blocks reoptimized {}", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
             }
         }
         catch (const std::exception& error)
         {
-            brunner::logLine("bRunner: {}", error.what());
+            runner::logLine("bRunner: {}", error.what());
             return EXIT_FAILURE;
         }
         return EXIT_SUCCESS;
     }
 }
 
-int brunner::run(int argc, char** argv)
+int runner::run(int argc, char** argv)
 {
     const int status = runGame(argc, argv);
     // Once everything of the run has gone.
-    if (status == EXIT_SUCCESS && brunner::platform::restartRequested())
+    if (status == EXIT_SUCCESS && runner::platform::restartRequested())
     {
-        brunner::logLine("bRunner: restarting");
-        return brunner::platform::restart(argc, argv);
+        runner::logLine("bRunner: restarting");
+        return runner::platform::restart(argc, argv);
     }
     return status;
 }

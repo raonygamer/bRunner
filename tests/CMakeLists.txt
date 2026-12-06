@@ -28,7 +28,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     find_program(BRUNNER_SPIRV_VAL NAMES spirv-val)
 endif()
 if(BRUNNER_SPIRV_VAL)
-    target_compile_definitions(bRunnerTests PRIVATE BRUNNER_SPIRV_VAL="${BRUNNER_SPIRV_VAL}")
+    target_compile_definitions(bRunnerTests PRIVATE RUNNER_SPIRV_VAL="${BRUNNER_SPIRV_VAL}")
 endif()
 
 add_test(NAME brunner-tests COMMAND bRunnerTests)

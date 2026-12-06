@@ -1,6 +1,6 @@
 #include "CommandLine.hpp"
 
-#include <brunner/platform/Paths.hpp>
+#include <runner/platform/Paths.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <string_view>
 #include <thread>
 
-namespace brunner
+namespace runner
 {
     namespace
     {

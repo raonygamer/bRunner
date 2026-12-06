@@ -1,6 +1,6 @@
 #include "Check.hpp"
 
-#include <brunner/nv2a/IndexBounds.hpp>
+#include <runner/nv2a/IndexBounds.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
@@ -34,16 +34,16 @@ namespace brunner::tests
                 {
                     const std::span<const std::uint16_t> span(elements.data() + 1, count);
                     const nv2a::IndexBounds bounds = nv2a::widenIndices(span, indices, path);
-                    BRUNNER_CHECK(indices.size() == count);
-                    BRUNNER_CHECK(std::ranges::equal(indices, span));
+                    RUNNER_CHECK(indices.size() == count);
+                    RUNNER_CHECK(std::ranges::equal(indices, span));
                     if (count == 0)
                     {
-                        BRUNNER_CHECK(bounds.empty());
+                        RUNNER_CHECK(bounds.empty());
                         continue;
                     }
                     const auto [lowest, highest] = std::ranges::minmax(span);
-                    BRUNNER_CHECK(bounds.Lowest == lowest);
-                    BRUNNER_CHECK(bounds.Highest == highest);
+                    RUNNER_CHECK(bounds.Lowest == lowest);
+                    RUNNER_CHECK(bounds.Highest == highest);
                 }
             }
         });

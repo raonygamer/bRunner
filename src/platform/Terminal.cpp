@@ -10,7 +10,7 @@
 #include <unistd.h>
 #endif
 
-namespace brunner::platform
+namespace runner::platform
 {
     bool supportsColor(std::FILE* stream)
     {

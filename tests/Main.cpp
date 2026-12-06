@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace brunner::tests
+namespace runner::tests
 {
     namespace
     {
@@ -46,11 +46,11 @@ namespace brunner::tests
 
 int main()
 {
-    for (const auto& test : brunner::tests::registry())
+    for (const auto& test : runner::tests::registry())
     {
-        const int before = brunner::tests::failures();
+        const int before = runner::tests::failures();
         test.Body();
-        std::println("{} {}", brunner::tests::failures() == before ? "pass" : "FAIL", test.Name);
+        std::println("{} {}", runner::tests::failures() == before ? "pass" : "FAIL", test.Name);
     }
-    return brunner::tests::failures() == 0 ? 0 : 1;
+    return runner::tests::failures() == 0 ? 0 : 1;
 }

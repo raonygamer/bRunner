@@ -19,7 +19,7 @@
 #include <unistd.h>
 #endif
 
-namespace brunner::platform
+namespace runner::platform
 {
     namespace
     {
@@ -27,7 +27,7 @@ namespace brunner::platform
 
 #ifdef _WIN32
         // Names the event a waiting process gives its child, to be set as the child restarts.
-        constexpr wchar_t RestartEvent[] = L"BRUNNER_RESTART_EVENT";
+        constexpr wchar_t RestartEvent[] = L"RUNNER_RESTART_EVENT";
 
         // Tells the process waiting for this one, if any, to start the next run.
         bool tellWaiting()

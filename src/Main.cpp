@@ -2,5 +2,5 @@
 
 int main(int argc, char** argv)
 {
-    return brunner::run(argc, argv);
+    return runner::run(argc, argv);
 }

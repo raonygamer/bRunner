@@ -1,6 +1,6 @@
-#include <brunner/nv2a/MethodDecoder.hpp>
+#include <runner/nv2a/MethodDecoder.hpp>
 
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {

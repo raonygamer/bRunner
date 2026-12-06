@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace brunner::platform
+namespace runner::platform
 {
     // A shared library loaded at run time: a .so on Linux, a .dll on Windows.
     class SharedLibrary

@@ -4,16 +4,16 @@ Use C++23 for bRunner.
 
 | Construct | Convention | Example |
 | --- | --- | --- |
-| Namespace | Lowercase letters, no separators within a name | `brunner` |
+| Namespace | Lowercase letters, no separators within a name | `runner` |
 | Class, struct, enum | PascalCase | `TitleThread`, `HUDRenderer` |
 | Freestanding function with a plain, unqualified name declared directly in the global namespace | PascalCase | `::bRunnerLoad` |
-| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `brunner::registerGuestCallback`, `findSymbol` |
+| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `runner::registerGuestCallback`, `findSymbol` |
 | Member function, including static member functions | camelCase | `registerHook`, `getUUID` |
 | Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |
 | Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
 | `constexpr` variable, at any scope: namespace, class, function or template | PascalCase, without `s_` | `MaxQueuedFrames`, `PushBufferSize` |
-| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `BRUNNER_HASH_X86`, `THIS_IS_A_DEFINE` |
+| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `RUNNER_HASH_X86`, `THIS_IS_A_DEFINE` |
 
 A `constexpr` variable is named in PascalCase wherever it is declared, as a value fixed at compile time, rather than by the rules for its scope.
 

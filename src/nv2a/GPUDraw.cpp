@@ -1,4 +1,4 @@
-#include <brunner/nv2a/GPU.hpp>
+#include <runner/nv2a/GPU.hpp>
 
 #include "Log.hpp"
 
@@ -10,7 +10,7 @@
 
 // The GPU's draws: gathering a primitive's vertices from the methods, and translating the
 // Kelvin state into the renderer's draw call.
-namespace brunner::nv2a
+namespace runner::nv2a
 {
     namespace
     {
