@@ -59,6 +59,9 @@ namespace brunner::d3d
         void kickOff();
         // D3D_BlockOnTime: hands it over, and returns once the GPU's time has passed time.
         void blockOnTime(std::uint32_t time);
+        // Whether the title draws its interface from here on; see nv2a::GPU. After what the
+        // title pushed so far.
+        void setInterface(bool drawing);
 
         // D3DDevice_SetRenderTarget: later draws and clears go to target, or the current
         // render target where it is null, and depth, which may be null. Calls the library's

@@ -52,6 +52,7 @@ namespace brunner::nv2a
         void restart();
         void setSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
         void setBackBuffer(bjit::Address address, render::Extent size);
+        void setInterface(bool drawing);
         void drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count);
         void drawElements(Primitive primitive, std::span<const std::uint16_t> elements);
         void drawInline(Primitive primitive, std::span<const std::byte> vertices);
@@ -96,6 +97,11 @@ namespace brunner::nv2a
             render::Extent Size;
         };
 
+        struct SetInterface
+        {
+            bool Drawing;
+        };
+
         struct DrawArrays
         {
             Primitive Mode;
@@ -132,7 +138,7 @@ namespace brunner::nv2a
             std::uint32_t Time;
         };
 
-        using Command = std::variant<Execute, Restart, SetSurfaces, SetBackBuffer, DrawArrays, DrawElements, DrawInline, SetGammaRamp, Present, Reach>;
+        using Command = std::variant<Execute, Restart, SetSurfaces, SetBackBuffer, SetInterface, DrawArrays, DrawElements, DrawInline, SetGammaRamp, Present, Reach>;
 
         // Recorded work handed to the layer's thread at once, kept with its storage for the
         // batches after it.

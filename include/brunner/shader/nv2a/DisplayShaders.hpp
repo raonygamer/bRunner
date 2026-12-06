@@ -20,6 +20,9 @@ namespace brunner::shader::nv2a
     BRUNNER_API std::vector<std::uint32_t> writeDisplayVertexShader();
     // Looks each channel of the source up in the ramp.
     BRUNNER_API std::vector<std::uint32_t> writeGammaFragmentShader();
+    // Writes the source's colour, at DisplaySourceBinding, as it is: for the surfaces bRunner
+    // resamples into targets of other sizes.
+    BRUNNER_API std::vector<std::uint32_t> writeCopyFragmentShader();
     // Multiplies the source's colour, at DisplaySourceBinding, by a matrix whose red,
     // green and blue rows are three vec4 at FragmentConstantsBinding, for the renderer's
     // colour filter: not the console's, but what bRunner shows its frames through.

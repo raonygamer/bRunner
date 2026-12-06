@@ -45,6 +45,15 @@ namespace brunner::shader::nv2a
         return w.finish();
     }
 
+    std::vector<std::uint32_t> writeCopyFragmentShader()
+    {
+        ShaderWriter w(spv::ExecutionModel::Fragment);
+        const ShaderWriter::ID source = w.sampler(DisplaySourceBinding, spv::Dim::Dim2D);
+        const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
+        w.store(w.output(ScalarKind::Float, 4, 0), w.sample(source, spv::Dim::Dim2D, coordinates));
+        return w.finish();
+    }
+
     std::vector<std::uint32_t> writeHDR10FragmentShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);

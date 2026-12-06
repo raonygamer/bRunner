@@ -123,6 +123,11 @@ namespace brunner::render
             m_DisplayAspect = aspect;
         }
 
+        float displayAspect() const noexcept
+        {
+            return m_DisplayAspect;
+        }
+
         // Whether frames are shown at the display's vertical blank, from the next present on:
         // otherwise at once where the backend can, tearing. From any thread.
         void setVerticalSync(bool on) noexcept

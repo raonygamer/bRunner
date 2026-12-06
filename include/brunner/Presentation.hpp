@@ -86,6 +86,13 @@ namespace brunner
         // window is resized. 0 renders them at their own size, as bRunner does by default.
         virtual void setRenderResolution(std::uint32_t percent) noexcept = 0;
 
+        // Whether the title draws its interface now, its HUD, menus and text over the
+        // finished scene: what it draws into the back buffer without depth or stencil from
+        // then on is drawn at the resolution the picture is shown at, not the scene's, so
+        // that it stays sharp however the scene is scaled. On the thread that draws, as it
+        // draws: in order with its drawing.
+        virtual void setInterfaceDrawing(bool drawing) = 0;
+
         // The size of the window's drawable area, in pixels; zero while it is minimized or
         // there is no window.
         virtual std::array<std::uint32_t, 2> outputSize() const noexcept = 0;

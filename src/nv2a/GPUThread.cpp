@@ -85,6 +85,11 @@ namespace brunner::nv2a
         record(SetBackBuffer{ address, size });
     }
 
+    void GPUThread::setInterface(bool drawing)
+    {
+        record(SetInterface{ drawing });
+    }
+
     void GPUThread::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
     {
         emplace<DrawArrays>(primitive, first, count);
@@ -282,6 +287,10 @@ namespace brunner::nv2a
                        [&](const SetBackBuffer& c)
         {
             m_GPU.setBackBuffer(c.Address, c.Size);
+        },
+                       [&](const SetInterface& c)
+        {
+            m_GPU.setInterface(c.Drawing);
         },
                        [&](const DrawArrays& c)
         {

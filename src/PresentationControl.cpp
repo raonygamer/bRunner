@@ -13,6 +13,7 @@
 
 #include <bjit/Recompiler.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -92,6 +93,11 @@ namespace brunner
     {
         m_RenderPercent.store(percent, std::memory_order_relaxed);
         applyRenderResolution();
+    }
+
+    void PresentationControl::setInterfaceDrawing(bool drawing)
+    {
+        m_Direct3D.setInterface(drawing);
     }
 
     std::array<std::uint32_t, 2> PresentationControl::outputSize() const noexcept
@@ -223,7 +229,14 @@ namespace brunner
     void PresentationControl::applyRenderResolution() noexcept
     {
         const std::uint32_t percent = m_RenderPercent.load(std::memory_order_relaxed);
-        const std::uint32_t height = outputSize()[1];
+        const auto [width, height] = outputSize();
+        // The interface at the picture's size in the window, as presentation fits it.
+        const float aspect = m_Renderer.displayAspect();
+        if (width != 0 && height != 0 && aspect > 0.f)
+        {
+            const double shown = std::min(static_cast<double>(width), height * static_cast<double>(aspect));
+            m_GPU.setInterfaceSize({ static_cast<std::uint32_t>(shown), static_cast<std::uint32_t>(shown / aspect) });
+        }
         if (percent == 0)
         {
             m_GPU.setRenderHeight(0);

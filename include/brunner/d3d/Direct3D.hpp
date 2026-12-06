@@ -49,6 +49,13 @@ namespace brunner::d3d
             m_Device.hold(held);
         }
 
+        // See Device. On the thread that draws, in order with its drawing.
+        void setInterface(bool drawing)
+        {
+            const std::lock_guard lock(m_Mutex);
+            m_Device.setInterface(drawing);
+        }
+
         std::uint64_t swaps() const noexcept
         {
             return m_Device.swaps();

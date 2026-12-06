@@ -607,6 +607,9 @@ namespace brunner::nv2a
         {
             return;
         }
+        // As the console compares it: what passes always and writes nothing needs no depth.
+        const bool depthTest = m_Kelvin.value(SetDepthTestEnable) != 0 && (m_Kelvin.value(SetDepthMask) != 0 || compareOperation(m_Kelvin.value(SetDepthFunc)) != render::CompareOperation::Always);
+        selectDensity(depthTest || m_Kelvin.value(SetStencilTestEnable) != 0, false);
         beginPass();
         if (!m_Renderer.inPass())
         {

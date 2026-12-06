@@ -54,20 +54,42 @@ namespace brunner::nv2a
 
     render::Rect GPU::scaledArea(const render::Rect& area) const noexcept
     {
-        if (m_Scale == 1.0f)
+        if (m_PassTargetSize == m_PassSize || m_PassSize.Width == 0 || m_PassSize.Height == 0)
         {
             return area;
         }
-        const auto edge = [this](std::int64_t position, std::uint32_t most)
+        // Each axis on its own: the interface's target need not keep the surface's aspect.
+        const auto edge = [](std::int64_t position, std::uint32_t surface, std::uint32_t most)
         {
-            const std::int64_t scaledPosition = std::lround(static_cast<double>(position) * m_Scale);
+            const std::int64_t scaledPosition = std::llround(static_cast<double>(position) * most / surface);
             return static_cast<std::int32_t>(std::clamp<std::int64_t>(scaledPosition, 0, most));
         };
-        const std::int32_t left = edge(area.X, m_PassTargetSize.Width);
-        const std::int32_t top = edge(area.Y, m_PassTargetSize.Height);
-        const std::int32_t right = edge(std::int64_t{ area.X } + area.Width, m_PassTargetSize.Width);
-        const std::int32_t bottom = edge(std::int64_t{ area.Y } + area.Height, m_PassTargetSize.Height);
+        const std::int32_t left = edge(area.X, m_PassSize.Width, m_PassTargetSize.Width);
+        const std::int32_t top = edge(area.Y, m_PassSize.Height, m_PassTargetSize.Height);
+        const std::int32_t right = edge(std::int64_t{ area.X } + area.Width, m_PassSize.Width, m_PassTargetSize.Width);
+        const std::int32_t bottom = edge(std::int64_t{ area.Y } + area.Height, m_PassSize.Height, m_PassTargetSize.Height);
         return { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
+    }
+
+    void GPU::dropTargets()
+    {
+        // The renderer keeps each target until the frames that use it are done.
+        for (const auto& [key, entry] : m_Targets)
+        {
+            for (const render::TargetHandle handle : { entry.Handle, entry.Other })
+            {
+                if (handle)
+                {
+                    m_Renderer.destroyTarget(handle);
+                }
+            }
+        }
+        m_Targets.clear();
+        m_StandingIn = 0;
+        m_PassColorEntry = nullptr;
+        m_PassDepthEntry = nullptr;
+        m_PassColor = {};
+        m_PassDepth = {};
     }
 
     void GPU::rescale()
@@ -82,19 +104,7 @@ namespace brunner::nv2a
         }
         logLine("nv2a: surface scale {:.3f}", wanted);
         m_Renderer.endPass();
-        // The renderer keeps each target until the frames that use it are done.
-        for (const auto& [key, entry] : m_Targets)
-        {
-            if (entry.Handle)
-            {
-                m_Renderer.destroyTarget(entry.Handle);
-            }
-        }
-        m_Targets.clear();
-        m_PassColorEntry = nullptr;
-        m_PassDepthEntry = nullptr;
-        m_PassColor = {};
-        m_PassDepth = {};
+        dropTargets();
         m_Scale = wanted;
     }
 
@@ -136,20 +146,14 @@ namespace brunner::nv2a
                 m_Renderer.destroyTexture(material.Texture);
             }
         }
-        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader })
+        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader, m_CopyShader })
         {
             if (shader)
             {
                 m_Renderer.destroyShader(shader);
             }
         }
-        for (const auto& [key, entry] : m_Targets)
-        {
-            if (entry.Handle)
-            {
-                m_Renderer.destroyTarget(entry.Handle);
-            }
-        }
+        dropTargets();
     }
 
     DecodeResult GPU::execute(std::span<const std::uint32_t> words)
@@ -252,7 +256,7 @@ namespace brunner::nv2a
             logLine("nv2a: render target creation failed, surface {:#010x} {}x{}", key.Address, key.Width, key.Height);
         }
         // Failures are kept too, so that they are not retried at every draw.
-        m_Targets.emplace(key, TargetEntry{ handle });
+        m_Targets.emplace(key, TargetEntry{ .Handle = handle, .Size = description.Size });
         return handle;
     }
 
@@ -398,8 +402,10 @@ namespace brunner::nv2a
             return;
         }
         const render::TargetHandle color = colorTarget(m_Color);
-        const render::TargetHandle depth = zetaTarget(m_Zeta);
         m_PassColorEntry = color ? &m_Targets.at({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 }) : nullptr;
+        // The interface's target is drawn without depth, which stays at the scene's size.
+        const bool interface = m_PassColorEntry && m_PassColorEntry->Interface;
+        const render::TargetHandle depth = interface ? render::TargetHandle{} : zetaTarget(m_Zeta);
         m_PassDepthEntry = depth ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
         if (m_PassDepthEntry && m_Zeta.Format == ZetaFormat::Z24S8)
         {
@@ -432,8 +438,122 @@ namespace brunner::nv2a
         m_PassColor = color;
         m_PassDepth = depth;
         m_PassSize = size;
-        m_PassTargetSize = scaled(size);
+        m_PassTargetSize = interface ? m_PassColorEntry->Size : scaled(size);
         m_Renderer.beginPass(color, depth, m_PassTargetSize, color && m_Color.Memory.Address == m_BackBuffer);
+    }
+
+    void GPU::selectDensity(bool usesDepth, bool whole)
+    {
+        if (m_InterfaceFailed || (!m_Interface && m_StandingIn == 0) || m_BackBuffer == 0 || m_Color.Memory.Address != m_BackBuffer || m_Color.Format == ColorFormat::None ||
+            !hasMemory(m_Color.Memory))
+        {
+            return;
+        }
+        // The open pass's is the current surface's.
+        TargetEntry* open = m_Renderer.inPass() ? m_PassColorEntry : nullptr;
+        if (!open)
+        {
+            if (!colorTarget(m_Color))
+            {
+                return;
+            }
+            open = &m_Targets.at({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 });
+        }
+        TargetEntry& entry = *open;
+        const std::uint64_t packed = m_InterfaceSize.load(std::memory_order_relaxed);
+        const render::Extent wanted{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
+        const render::Extent scene = entry.Interface ? entry.OtherSize : entry.Size;
+        // As the scene's own target already is that large, the interface is drawn into it.
+        const bool larger = wanted.Width > scene.Width || wanted.Height > scene.Height;
+        const bool interface = m_Interface && !usesDepth && larger && wanted.Width != 0 && wanted.Height != 0;
+        if (interface == entry.Interface && (!interface || entry.Size == wanted))
+        {
+            return;
+        }
+        m_Renderer.endPass();
+        if (interface && entry.Interface)
+        {
+            // The interface's size changed while it stood in: back to the scene's first.
+            if (!resample(entry.Handle, entry.Other, entry.OtherSize))
+            {
+                m_InterfaceFailed = true;
+                return;
+            }
+            std::swap(entry.Handle, entry.Other);
+            std::swap(entry.Size, entry.OtherSize);
+            entry.Interface = false;
+            m_StandingIn--;
+        }
+        if (interface && (!entry.Other || entry.OtherSize != wanted))
+        {
+            if (entry.Other)
+            {
+                m_Renderer.destroyTarget(entry.Other);
+            }
+            entry.Other = m_Renderer.createTarget({ .Size = wanted, .PixelFormat = renderFormat(m_Color.Format), .TitleAddress = m_Color.Memory.Address });
+            entry.OtherSize = wanted;
+            if (!entry.Other)
+            {
+                logLine("nv2a: interface target {}x{} creation failed", wanted.Width, wanted.Height);
+                m_InterfaceFailed = true;
+                return;
+            }
+        }
+        if (!whole && !resample(entry.Handle, entry.Other, entry.OtherSize))
+        {
+            m_InterfaceFailed = true;
+            return;
+        }
+        std::swap(entry.Handle, entry.Other);
+        std::swap(entry.Size, entry.OtherSize);
+        entry.Interface = interface;
+        if (interface)
+        {
+            m_StandingIn++;
+        }
+        else
+        {
+            m_StandingIn--;
+        }
+    }
+
+    bool GPU::resample(render::TargetHandle source, render::TargetHandle destination, render::Extent destinationSize)
+    {
+        if (!m_CopyShader)
+        {
+            if (!m_DisplayVertexShader)
+            {
+                m_DisplayVertexShader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
+            }
+            m_CopyShader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeCopyFragmentShader());
+            if (!m_DisplayVertexShader || !m_CopyShader)
+            {
+                // The interface is then drawn with the scene, at its size.
+                logLine("nv2a: interface resampling unsupported");
+                return false;
+            }
+        }
+        render::DrawCall call;
+        call.Pipeline.VertexShader = m_DisplayVertexShader;
+        call.Pipeline.FragmentShader = m_CopyShader;
+        call.Pipeline.ColorFormat = render::Format::BGRA8;
+        call.State.Viewport = { 0, 0, destinationSize.Width, destinationSize.Height };
+        call.State.Scissor = call.State.Viewport;
+        call.Count = 3;
+        // Stretched as presentation would have stretched it.
+        render::TextureBinding& slot = call.Textures[shader::nv2a::DisplaySourceBinding - render::binding::FirstTexture];
+        slot.Target = source;
+        slot.Sampler = {
+            .Minify = render::Filter::Linear,
+            .Magnify = render::Filter::Linear,
+            .U = render::AddressMode::ClampToEdge,
+            .V = render::AddressMode::ClampToEdge,
+            .W = render::AddressMode::ClampToEdge,
+        };
+        m_Renderer.beginPass(destination, {}, destinationSize, false);
+        m_Renderer.draw(call);
+        m_Renderer.endPass();
+        return true;
     }
 
     void GPU::noteWrites(bool color, bool depth)
@@ -450,6 +570,9 @@ namespace brunner::nv2a
 
     void GPU::clear(const ClearRequest& request)
     {
+        const bool whole = request.Color && request.Area.X <= 0 && request.Area.Y <= 0 && request.Area.X + std::int64_t{ request.Area.Width } >= m_Color.Memory.Width &&
+                           request.Area.Y + std::int64_t{ request.Area.Height } >= m_Color.Memory.Height;
+        selectDensity(request.Depth || request.Stencil, whole);
         beginPass();
         if (!m_Renderer.inPass())
         {
@@ -589,8 +712,12 @@ namespace brunner::nv2a
 
     void GPU::present(const ColorSurface& source)
     {
-        const render::Extent size = scaled({ source.Memory.Width, source.Memory.Height });
+        render::Extent size = scaled({ source.Memory.Width, source.Memory.Height });
         render::TargetHandle shown = colorTarget(source);
+        if (shown)
+        {
+            size = m_Targets.at({ source.Memory.Address, source.Memory.Width, source.Memory.Height, 0 }).Size;
+        }
         if (shown && !m_GammaIdentity)
         {
             m_Renderer.endPass();

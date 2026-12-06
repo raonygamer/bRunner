@@ -99,6 +99,14 @@ namespace brunner::nv2a
             m_BackBufferSize = size;
         }
 
+        // Whether the title draws its interface now, over the finished scene: what it then
+        // draws into the back buffer without depth or stencil is drawn at the interface's
+        // resolution, the scene beneath taken into a target of that size, and shown so.
+        void setInterface(bool drawing) noexcept
+        {
+            m_Interface = drawing;
+        }
+
         void clear(const ClearRequest& request);
         // Draws the Direct3D replacement records without methods, as a primitive of
         // NV097_DRAW_ARRAYS, NV097_ARRAY_ELEMENT16 or NV097_INLINE_ARRAY between
@@ -121,6 +129,14 @@ namespace brunner::nv2a
         void setRenderHeight(std::uint32_t pixels) noexcept
         {
             m_RenderHeight.store(pixels, std::memory_order_relaxed);
+        }
+
+        // The size the interface is drawn at: the picture's on the display, at the display's
+        // aspect; zero, or no larger than the scene's, draws it with the scene. From the
+        // next time the interface begins on, from any thread.
+        void setInterfaceSize(render::Extent size) noexcept
+        {
+            m_InterfaceSize.store(std::uint64_t{ size.Width } << 32 | size.Height, std::memory_order_relaxed);
         }
 
         // What decides, for each draw sampling a color target rendered above the title's
@@ -175,9 +191,17 @@ namespace brunner::nv2a
         struct TargetEntry
         {
             render::TargetHandle Handle;
+            // Handle's size in pixels.
+            render::Extent Size;
             // When the title last drew into the target, as m_WriteOrder counts: of a color
             // and a zeta target over the same memory, the one written later holds it.
             std::uint64_t Written = 0;
+            // The back buffer's other target, at the interface's size while Handle is at the
+            // scene's, or the other way, and its size; Interface while Handle is the
+            // interface's.
+            render::TargetHandle Other;
+            render::Extent OtherSize;
+            bool Interface = false;
         };
 
         // Where a primitive's vertices come from.
@@ -211,6 +235,15 @@ namespace brunner::nv2a
         // Opens a pass into the current surfaces, first converting into the zeta target what
         // the title drew into its memory as colors.
         void beginPass();
+        // Before a draw or clear: draws into the back buffer go to its interface's target
+        // while the interface draws without depth or stencil, and to its own otherwise.
+        // What it holds is taken into the other, unless whole is drawn over.
+        void selectDensity(bool usesDepth, bool whole);
+        // Draws source, of size, into destination, of destinationSize, stretched, outside
+        // any pass. False where the renderer cannot.
+        bool resample(render::TargetHandle source, render::TargetHandle destination, render::Extent destinationSize);
+        // Destroys the targets and their interface's.
+        void dropTargets();
         // Notes the open pass's color and depth targets as written.
         void noteWrites(bool color, bool depth);
         void clearFromMethods();
@@ -278,6 +311,14 @@ namespace brunner::nv2a
         render::ShaderHandle m_GammaFragmentShader;
         render::TargetHandle m_DisplayTarget;
         render::Extent m_DisplaySize;
+        // The interface's resampling shader, made when it is first drawn at its own size.
+        render::ShaderHandle m_CopyShader;
+        bool m_InterfaceFailed = false;
+        bool m_Interface = false;
+        // The back buffers the interface's targets stand in for.
+        std::uint32_t m_StandingIn = 0;
+        // Wanted, from any thread: the width above the height.
+        std::atomic<std::uint64_t> m_InterfaceSize{ 0 };
         // The surface conversions' shaders, made at the first conversion.
         render::ShaderHandle m_DepthToColorShader;
         render::ShaderHandle m_ColorToDepthShader;
