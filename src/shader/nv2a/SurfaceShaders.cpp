@@ -42,4 +42,11 @@ namespace brunner::shader::nv2a
         w.store(w.builtInOutput(spv::BuiltIn::FragDepth, ScalarKind::Float, 1), w.divide(value, w.constant(DepthMaximum)));
         return w.finish();
     }
+
+    std::vector<std::uint32_t> writeDepthCopyShader()
+    {
+        ShaderWriter w(spv::ExecutionModel::Fragment);
+        w.store(w.builtInOutput(spv::BuiltIn::FragDepth, ScalarKind::Float, 1), w.component(sourceTexel(w), 0));
+        return w.finish();
+    }
 }

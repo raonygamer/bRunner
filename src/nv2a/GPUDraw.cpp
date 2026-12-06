@@ -616,7 +616,18 @@ namespace brunner::nv2a
         }
         // As the console compares it: what passes always and writes nothing needs no depth.
         const bool depthTest = m_Kelvin.value(SetDepthTestEnable) != 0 && (m_Kelvin.value(SetDepthMask) != 0 || compareOperation(m_Kelvin.value(SetDepthFunc)) != render::CompareOperation::Always);
-        selectDensity(depthTest || m_Kelvin.value(SetStencilTestEnable) != 0, false);
+        // The interface masks with depth at its own size where it can; stencil stays the scene's.
+        selectDensity((depthTest && !interfaceDepth()) || m_Kelvin.value(SetStencilTestEnable) != 0, false);
+        if (depthTest && !m_InterfaceZetaWanted && m_Interface && m_Color.Memory.Address == m_BackBuffer)
+        {
+            const auto entry = m_Targets.find({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 });
+            if (entry != m_Targets.end() && entry->second.Interface)
+            {
+                m_InterfaceZetaWanted = true;
+                // Opened before the interface drew with depth this frame.
+                m_Renderer.endPass();
+            }
+        }
         beginPass();
         if (!m_Renderer.inPass())
         {

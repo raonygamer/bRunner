@@ -21,4 +21,6 @@ namespace brunner::shader::nv2a
     BRUNNER_API std::vector<std::uint32_t> writeDepthToColorShader();
     // Writes the depth an A8R8G8B8 source's colors hold, as a Z24S8 target's depth.
     BRUNNER_API std::vector<std::uint32_t> writeColorToDepthShader();
+    // Writes a zeta source's depth as the target's depth, the source stretched over it.
+    BRUNNER_API std::vector<std::uint32_t> writeDepthCopyShader();
 }

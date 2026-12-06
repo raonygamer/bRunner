@@ -85,6 +85,14 @@ namespace brunner::nv2a
             }
         }
         m_Targets.clear();
+        if (m_InterfaceZeta)
+        {
+            m_Renderer.destroyTarget(m_InterfaceZeta);
+        }
+        m_InterfaceZeta = {};
+        m_InterfaceZetaSize = {};
+        m_InterfaceZetaFor = 0;
+        m_InterfaceZetaCopied = 0;
         m_StandingIn = 0;
         m_PassColorEntry = nullptr;
         m_PassDepthEntry = nullptr;
@@ -146,7 +154,7 @@ namespace brunner::nv2a
                 m_Renderer.destroyTexture(material.Texture);
             }
         }
-        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader, m_CopyShader })
+        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader, m_CopyShader, m_DepthCopyShader })
         {
             if (shader)
             {
@@ -403,10 +411,10 @@ namespace brunner::nv2a
         }
         const render::TargetHandle color = colorTarget(m_Color);
         m_PassColorEntry = color ? &m_Targets.at({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 }) : nullptr;
-        // The interface's target is drawn without depth, which stays at the scene's size.
+        // The interface's target is drawn with its own depth, made as it first needs it.
         const bool interface = m_PassColorEntry && m_PassColorEntry->Interface;
-        const render::TargetHandle depth = interface ? render::TargetHandle{} : zetaTarget(m_Zeta);
-        m_PassDepthEntry = depth ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
+        const render::TargetHandle depth = interface ? (m_InterfaceZetaWanted ? interfaceZeta() : render::TargetHandle{}) : zetaTarget(m_Zeta);
+        m_PassDepthEntry = depth && !interface ? &m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) }) : nullptr;
         if (m_PassDepthEntry && m_Zeta.Format == ZetaFormat::Z24S8)
         {
             // The title uses as depth what it drew into the memory as colors.
@@ -418,7 +426,7 @@ namespace brunner::nv2a
         }
         // A pass covers what both its targets have.
         render::Extent size;
-        if (color && depth)
+        if (color && depth && !interface)
         {
             size = { std::min(m_Color.Memory.Width, m_Zeta.Memory.Width), std::min(m_Color.Memory.Height, m_Zeta.Memory.Height) };
         }
@@ -442,7 +450,90 @@ namespace brunner::nv2a
         m_Renderer.beginPass(color, depth, m_PassTargetSize, color && m_Color.Memory.Address == m_BackBuffer);
     }
 
-    void GPU::selectDensity(bool usesDepth, bool whole)
+    bool GPU::interfaceDepth() const
+    {
+        // Its depth is the surface's stretched, as the interface's colors are the back
+        // buffer's.
+        return !m_InterfaceDepthFailed && m_Zeta.Format != ZetaFormat::None && hasMemory(m_Zeta.Memory) && m_Zeta.Memory.Width == m_Color.Memory.Width && m_Zeta.Memory.Height == m_Color.Memory.Height;
+    }
+
+    render::TargetHandle GPU::interfaceZeta()
+    {
+        if (!m_PassColorEntry || !interfaceDepth())
+        {
+            return {};
+        }
+        const render::TargetHandle scene = zetaTarget(m_Zeta);
+        if (!scene)
+        {
+            return {};
+        }
+        const TargetEntry& source = m_Targets.at({ m_Zeta.Memory.Address, m_Zeta.Memory.Width, m_Zeta.Memory.Height, ZetaKey | static_cast<std::uint32_t>(m_Zeta.Format) });
+        const render::Extent size = m_PassColorEntry->Size;
+        if (!m_InterfaceZeta || m_InterfaceZetaSize != size)
+        {
+            if (m_InterfaceZeta)
+            {
+                m_Renderer.destroyTarget(m_InterfaceZeta);
+            }
+            m_InterfaceZeta = m_Renderer.createTarget({ .Size = size, .PixelFormat = renderFormat(m_Zeta.Format), .TitleAddress = m_Zeta.Memory.Address });
+            m_InterfaceZetaSize = size;
+            m_InterfaceZetaFor = 0;
+            if (!m_InterfaceZeta)
+            {
+                logLine("nv2a: interface depth {}x{} creation failed", size.Width, size.Height);
+                m_InterfaceZetaSize = {};
+                m_InterfaceDepthFailed = true;
+                return {};
+            }
+        }
+        if (m_InterfaceZetaFor == m_Zeta.Memory.Address && m_InterfaceZetaCopied == source.Written)
+        {
+            return m_InterfaceZeta;
+        }
+        if (!m_DepthCopyShader)
+        {
+            if (!m_DisplayVertexShader)
+            {
+                m_DisplayVertexShader = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
+            }
+            m_DepthCopyShader = m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeDepthCopyShader());
+            if (!m_DisplayVertexShader || !m_DepthCopyShader)
+            {
+                // The interface then draws with depth at the scene's size.
+                logLine("nv2a: interface depth copy unsupported");
+                m_InterfaceDepthFailed = true;
+                return {};
+            }
+        }
+        render::DrawCall call;
+        call.Pipeline.VertexShader = m_DisplayVertexShader;
+        call.Pipeline.FragmentShader = m_DepthCopyShader;
+        call.Pipeline.DepthFormat = renderFormat(m_Zeta.Format);
+        call.State.DepthTest = true;
+        call.State.DepthWrite = true;
+        call.State.DepthCompare = render::CompareOperation::Always;
+        call.State.Viewport = { 0, 0, size.Width, size.Height };
+        call.State.Scissor = call.State.Viewport;
+        call.Count = 3;
+        render::TextureBinding& slot = call.Textures[shader::nv2a::SurfaceSourceBinding - render::binding::FirstTexture];
+        slot.Target = scene;
+        slot.Sampler = {
+            .Minify = render::Filter::Nearest,
+            .Magnify = render::Filter::Nearest,
+            .U = render::AddressMode::ClampToEdge,
+            .V = render::AddressMode::ClampToEdge,
+            .W = render::AddressMode::ClampToEdge,
+        };
+        m_Renderer.beginPass({}, m_InterfaceZeta, size, false);
+        m_Renderer.draw(call);
+        m_Renderer.endPass();
+        m_InterfaceZetaFor = m_Zeta.Memory.Address;
+        m_InterfaceZetaCopied = source.Written;
+        return m_InterfaceZeta;
+    }
+
+    void GPU::selectDensity(bool usesZeta, bool whole)
     {
         if (m_InterfaceFailed || (!m_Interface && m_StandingIn == 0) || m_BackBuffer == 0 || m_Color.Memory.Address != m_BackBuffer || m_Color.Format == ColorFormat::None ||
             !hasMemory(m_Color.Memory))
@@ -465,7 +556,7 @@ namespace brunner::nv2a
         const render::Extent scene = entry.Interface ? entry.OtherSize : entry.Size;
         // As the scene's own target already is that large, the interface is drawn into it.
         const bool larger = wanted.Width > scene.Width || wanted.Height > scene.Height;
-        const bool interface = m_Interface && !usesDepth && larger && wanted.Width != 0 && wanted.Height != 0;
+        const bool interface = m_Interface && !usesZeta && larger && wanted.Width != 0 && wanted.Height != 0;
         if (interface == entry.Interface && (!interface || entry.Size == wanted))
         {
             return;
@@ -712,6 +803,7 @@ namespace brunner::nv2a
 
     void GPU::present(const ColorSurface& source)
     {
+        m_InterfaceZetaWanted = false;
         render::Extent size = scaled({ source.Memory.Width, source.Memory.Height });
         render::TargetHandle shown = colorTarget(source);
         if (shown)

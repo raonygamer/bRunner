@@ -236,10 +236,17 @@ namespace brunner::nv2a
         // Opens a pass into the current surfaces, first converting into the zeta target what
         // the title drew into its memory as colors.
         void beginPass();
+        // Whether the interface can draw with depth at its own size.
+        bool interfaceDepth() const;
+        // The interface's own depth for the open pass's interface target, at its size,
+        // holding the zeta surface's depth as the scene last wrote it, copied where the
+        // scene wrote it since; nothing where it cannot.
+        render::TargetHandle interfaceZeta();
         // Before a draw or clear: draws into the back buffer go to its interface's target
-        // while the interface draws without depth or stencil, and to its own otherwise.
-        // What it holds is taken into the other, unless whole is drawn over.
-        void selectDensity(bool usesDepth, bool whole);
+        // while the interface draws without what usesZeta says it needs of the zeta surface,
+        // and to its own otherwise. What it holds is taken into the other, unless whole is
+        // drawn over.
+        void selectDensity(bool usesZeta, bool whole);
         // Draws source, of size, into destination, of destinationSize, stretched, outside
         // any pass. False where the renderer cannot.
         bool resample(render::TargetHandle source, render::TargetHandle destination, render::Extent destinationSize);
@@ -318,6 +325,17 @@ namespace brunner::nv2a
         bool m_Interface = false;
         // The back buffers the interface's targets stand in for.
         std::uint32_t m_StandingIn = 0;
+        // The interface's own depth, so that what it masks with depth is drawn at its size:
+        // for the zeta surface at m_InterfaceZetaFor, holding its depth as the scene had
+        // written it at m_InterfaceZetaCopied, as m_WriteOrder counts.
+        render::TargetHandle m_InterfaceZeta;
+        render::Extent m_InterfaceZetaSize;
+        bjit::Address m_InterfaceZetaFor = 0;
+        std::uint64_t m_InterfaceZetaCopied = 0;
+        render::ShaderHandle m_DepthCopyShader;
+        bool m_InterfaceDepthFailed = false;
+        // Whether the interface drew with depth this frame, so that its passes take it.
+        bool m_InterfaceZetaWanted = false;
         // Wanted, from any thread: the width above the height.
         std::atomic<std::uint64_t> m_InterfaceSize{ 0 };
         // The surface conversions' shaders, made at the first conversion.

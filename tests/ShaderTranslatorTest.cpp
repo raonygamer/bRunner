@@ -178,6 +178,7 @@ namespace brunner::tests
         {
             BRUNNER_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
             BRUNNER_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
+            BRUNNER_CHECK(valid(writeDepthCopyShader(), "surface-depth-copy"));
         });
     }
 }
