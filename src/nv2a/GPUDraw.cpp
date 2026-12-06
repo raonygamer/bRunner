@@ -505,11 +505,14 @@ namespace brunner::nv2a
                                                                  : TextureKind::Normalized2D;
             render::Extent size{ state.ImageRect >> 16, state.ImageRect & 0xFFFF };
             std::uint32_t levels = 1;
+            bool materialLevels = false;
             const auto material = binding.Type == render::TextureType::Texture2D ? m_Materials.find(state.Address) : m_Materials.end();
             if (control0 >> 30 & 1 && material != m_Materials.end())
             {
                 // The texture is read through a module's material.
                 binding.Texture = material->second.Texture;
+                levels = material->second.Levels;
+                materialLevels = levels > 1;
                 key.Materials[stage] = material->second.Number;
                 constants.MaterialParameters[stage] = { material->second.Parameters[0], material->second.Parameters[1], material->second.Parameters[2], material->second.Parameters[3] };
             }
@@ -539,6 +542,10 @@ namespace brunner::nv2a
                 }
             }
             binding.Sampler = samplerOf(m_Kelvin, stage, levels);
+            if (materialLevels)
+            {
+                binding.Sampler.Mipmap = render::MipmapMode::Linear;
+            }
             key.Textures[stage] = kind;
             key.AlphaKill |= static_cast<std::uint8_t>((control0 >> 2 & 1) << stage);
             if (kind == TextureKind::Texel2D && size.Width && size.Height)

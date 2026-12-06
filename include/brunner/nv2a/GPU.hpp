@@ -170,6 +170,7 @@ namespace brunner::nv2a
         {
             std::uint32_t Number = 0;
             render::TextureHandle Texture;
+            std::uint32_t Levels = 1;
             MaterialParameters Parameters{};
         };
 
@@ -199,8 +200,8 @@ namespace brunner::nv2a
             // The back buffer's other target, at the interface's size while Handle is at the
             // scene's, or the other way, and its size; Interface while Handle is the
             // interface's.
-            render::TargetHandle Other;
-            render::Extent OtherSize;
+            render::TargetHandle Other = {};
+            render::Extent OtherSize = {};
             bool Interface = false;
         };
 

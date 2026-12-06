@@ -83,6 +83,7 @@ namespace brunner::shader
         ShaderValue sampleProjected(ID sampler, ShaderValue coordinates);
         // Samples at an explicit level of detail.
         ShaderValue sampleLevel(ID sampler, spv::Dim dimension, ShaderValue coordinates, float level);
+        ShaderValue sampleLevel(ID sampler, spv::Dim dimension, ShaderValue coordinates, ShaderValue level);
         // A 2D sampler's texel at integer coordinates of its first level, unfiltered.
         ShaderValue fetch(ID sampler, ShaderValue texel);
         // A 2D sampler's first level's width and height, as signed integers.

@@ -221,11 +221,16 @@ namespace brunner::shader
 
     ShaderValue ShaderWriter::sampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, float level)
     {
+        return sampleLevel(samplerVariable, dimension, coordinates, constant(level));
+    }
+
+    ShaderValue ShaderWriter::sampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, ShaderValue level)
+    {
         const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
         const ID sampled = m_Builder.typeSampledImage(image);
         const ID loaded = m_Builder.op(spv::Op::OpLoad, sampled, { samplerVariable });
         const ID vec4 = type(ScalarKind::Float, 4);
-        return value(m_Builder.op(spv::Op::OpImageSampleExplicitLod, vec4, { loaded, coordinates.ID, word(spv::ImageOperandsMask::Lod), constant(level).ID }), ScalarKind::Float, 4);
+        return value(m_Builder.op(spv::Op::OpImageSampleExplicitLod, vec4, { loaded, coordinates.ID, word(spv::ImageOperandsMask::Lod), level.ID }), ScalarKind::Float, 4);
     }
 
     ShaderValue ShaderWriter::fetch(ID samplerVariable, ShaderValue texel)

@@ -735,7 +735,16 @@ namespace brunner::nv2a
 
     std::uint32_t GPU::attachMaterial(TextureMaterial material)
     {
-        if (!material.Writer || material.Size.Width == 0 || material.Size.Height == 0 || material.Texels.size() != std::size_t{ material.Size.Width } * material.Size.Height)
+        if (!material.Writer || material.Size.Width == 0 || material.Size.Height == 0 || material.Levels == 0 || material.Levels > 16)
+        {
+            return 0;
+        }
+        std::size_t texels = 0;
+        for (std::uint32_t level = 0; level < material.Levels; ++level)
+        {
+            texels += std::size_t{ std::max(material.Size.Width >> level, 1u) } * std::max(material.Size.Height >> level, 1u);
+        }
+        if (material.Texels.size() != texels)
         {
             return 0;
         }
@@ -797,15 +806,22 @@ namespace brunner::nv2a
                 {
                     drop(it);
                 }
-                const render::TextureHandle texture = m_Renderer.createTexture({ .Size = material.Size, .TitleAddress = address });
+                const render::TextureHandle texture = m_Renderer.createTexture({ .Size = material.Size, .Levels = material.Levels, .TitleAddress = address });
                 if (!texture)
                 {
                     logLine("nv2a: material {} texture failed, {}x{}", change.Number, material.Size.Width, material.Size.Height);
                     continue;
                 }
-                m_Renderer.updateTexture(texture, 0, 0, std::as_bytes(std::span(material.Texels)), material.Size.Width * 4);
+                std::span<const std::uint32_t> texels(material.Texels);
+                for (std::uint32_t level = 0; level < material.Levels; ++level)
+                {
+                    const std::uint32_t width = std::max(material.Size.Width >> level, 1u);
+                    const std::size_t count = std::size_t{ width } * std::max(material.Size.Height >> level, 1u);
+                    m_Renderer.updateTexture(texture, level, 0, std::as_bytes(texels.first(count)), width * 4);
+                    texels = texels.subspan(count);
+                }
                 m_MaterialWriters.emplace(change.Number, material.Writer);
-                m_Materials[address] = { change.Number, texture, {} };
+                m_Materials[address] = { change.Number, texture, material.Levels, {} };
             }
             else if (const auto it = find(change.Number); it != m_Materials.end())
             {

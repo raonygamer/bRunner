@@ -22,8 +22,12 @@ namespace brunner::nv2a
         bjit::Address Texture = 0;
         shader::nv2a::MaterialWriter Writer = nullptr;
         // The data texture: Size's rows of 32-bit words, each read as a BGRA8 texel, blue
-        // the lowest byte.
+        // the lowest byte, then each of its other levels', each half the last's size,
+        // rounded down to no less than 1. A material of more than one level is sampled
+        // linearly between them, whatever the title's filters, so that its writer can
+        // choose the level.
         render::Extent Size;
+        std::uint32_t Levels = 1;
         std::vector<std::uint32_t> Texels;
     };
 
