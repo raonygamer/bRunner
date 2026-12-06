@@ -18,6 +18,15 @@ bRunner is incomplete. On Linux, BLACK plays its videos and menus at full speed 
 - There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
 - The Windows build, cross-compiled from Linux, runs the game under Wine, which serves only as a test harness; it has not been run on Windows itself yet.
 
+## Requirements
+
+For about 60 frames a second:
+
+- Processor: x86-64, with 2 cores and 4 threads, as fast as an Intel Core i5 or i7 of the third generation (2012) or faster. Processors with BMI2 (Intel from 2013, AMD from 2015) track the game's writes with fewer instructions. In a level of the first mission, BLACK ran at 134 frames a second on one thread of a Zen 5 core limited to 1.2 GHz, and at 351 on two of its cores and four threads at that clock.
+- Memory: 1 GB of free RAM; bRunner used 330 MB in that level.
+- Graphics: Vulkan 1.1 with the extensions under [Building](#building), and 512 MB of video memory; it used 130 MB in that level at a render scale of 0.3, and uses more at higher scales and resolutions.
+- System: Linux. The Windows build has only run under Wine so far.
+
 ## Building
 
 ```sh
@@ -62,7 +71,7 @@ Options are written `--name=value`, and switches also as `--name` alone; `--help
 - `--gpu-threads=<0, 1 or 2>` sets the threads the graphics work on apart from the game's: `2` gives the NV2A layer and the renderer one each, `1` one for both, and `0` none, decoding and rendering on the game's own thread as each draw is made. By default it is `2` on processors that run six threads or more at once, and `1` below.
 - `--write-tracking=off` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine; `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
-- `--magnum=translation` has Magnum, bJIT's optimizer, rewrite blocks as they are first translated, and `--magnum=background` only the hot ones, on a thread of its own while the game runs; either reports at exit what it rewrote.
+- `--magnum=<off, translation or background>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all; as blocks are first translated, the default; or only the hot ones, on a thread of its own while the game runs. The last two report at exit what they rewrote.
 - `--log=<categories>` shows more of what bJIT and bKRNL do, on standard error and in color on a terminal, as a comma-separated list: `jit` for the blocks translated, `magnum` for what bJIT's optimizer did to them, `drops` for translations dropped, `links` for exits linked, which are many; `threads`, `memory`, `files` and `sections` for what the game asks the kernel for; or `bjit`, `bkrnl` and `all`. The game's debug output and the kernel's warnings always show. The rest costs a check where bJIT translates and links and where the game calls the kernel, so only debug builds have it by default: configure with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON` to have it in a release build. `timings`, in debug builds only, starts each line bRunner, the runtime and mods log with the seconds since bRunner started; release builds leave it out.
 - `--perf-map` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
 
