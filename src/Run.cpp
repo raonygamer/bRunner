@@ -129,7 +129,12 @@ namespace
                 return EXIT_FAILURE;
             }
         }
-        if (options.Magnum == "translation")
+        if (options.Magnum == "off")
+        {
+            bjit::magnum::setMode(bjit::magnum::Mode::Off);
+            runner::logLine("magnum: off");
+        }
+        else if (options.Magnum == "translation")
         {
             bjit::magnum::setMode(bjit::magnum::Mode::AtTranslation);
             runner::logLine("magnum: inline");
