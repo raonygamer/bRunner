@@ -6,6 +6,7 @@
 #include <runner/nv2a/Kelvin.hpp>
 #include <runner/nv2a/MemoryWatch.hpp>
 #include <runner/nv2a/MethodDecoder.hpp>
+#include <runner/nv2a/NativeDraw.hpp>
 #include <runner/nv2a/PrimitiveAssembly.hpp>
 #include <runner/nv2a/ShaderCache.hpp>
 #include <runner/nv2a/Surface.hpp>
@@ -127,6 +128,18 @@ namespace runner::nv2a
         void setGammaRamp(std::span<const std::uint8_t, GammaEntries> red, std::span<const std::uint8_t, GammaEntries> green, std::span<const std::uint8_t, GammaEntries> blue);
         // Ends the frame, showing source through the gamma ramp.
         void present(const ColorSurface& source);
+
+        // Native drawing (NativeDraw.hpp), in order with the title's: an image of size,
+        // numbered by the caller; all its texels, BGRA8, rows rowPitch bytes apart, read
+        // before the call returns; its end.
+        void createNativeImage(std::uint32_t image, render::Extent size);
+        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void destroyNativeImage(std::uint32_t image);
+        // Triangles, three vertices each, sampling image, blended by their alpha over the
+        // surface the title draws into, as its 2D drawing blends, and cut to clip: at the
+        // interface's resolution while it draws its interface, as its own 2D drawing is. The
+        // vertices are read before the call returns.
+        void drawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip);
 
         // The height, in pixels, that the title's surfaces are rendered at for the surface
         // it presents, every other surface scaled the same; 0 renders them at their own
@@ -346,6 +359,18 @@ namespace runner::nv2a
         bool m_RepeatFrame = false;
         // Wanted, from any thread: the width above the height.
         std::atomic<std::uint64_t> m_InterfaceSize{ 0 };
+
+        // Native drawing's images by number, and its shaders, made at its first draw.
+        struct NativeImage
+        {
+            render::TextureHandle Texture;
+            render::Extent Size;
+        };
+
+        std::unordered_map<std::uint32_t, NativeImage> m_NativeImages;
+        render::ShaderHandle m_NativeVertexShader;
+        render::ShaderHandle m_NativeFragmentShader;
+        bool m_NativeFailed = false;
         // The surface conversions' shaders, made at the first conversion.
         render::ShaderHandle m_DepthToColorShader;
         render::ShaderHandle m_ColorToDepthShader;

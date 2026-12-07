@@ -63,6 +63,31 @@ namespace runner::d3d
             m_Device.repeatFrame();
         }
 
+        // See Device. On the thread that draws, in order with its drawing.
+        std::uint32_t createNativeImage(render::Extent size)
+        {
+            const std::lock_guard lock(m_Mutex);
+            return m_Device.createNativeImage(size);
+        }
+
+        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
+        {
+            const std::lock_guard lock(m_Mutex);
+            m_Device.updateNativeImage(image, texels, rowPitch);
+        }
+
+        void destroyNativeImage(std::uint32_t image)
+        {
+            const std::lock_guard lock(m_Mutex);
+            m_Device.destroyNativeImage(image);
+        }
+
+        void drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+        {
+            const std::lock_guard lock(m_Mutex);
+            m_Device.drawNative(image, vertices, clip);
+        }
+
         std::uint64_t swaps() const noexcept
         {
             return m_Device.swaps();

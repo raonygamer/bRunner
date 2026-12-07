@@ -105,6 +105,31 @@ namespace runner
         m_Direct3D.repeatFrame();
     }
 
+    std::array<std::uint32_t, 2> PresentationControl::interfaceSize() const noexcept
+    {
+        return fittedPicture();
+    }
+
+    std::uint32_t PresentationControl::createNativeImage(std::uint32_t width, std::uint32_t height)
+    {
+        return m_Direct3D.createNativeImage({ width, height });
+    }
+
+    void PresentationControl::updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
+    {
+        m_Direct3D.updateNativeImage(image, texels, rowPitch);
+    }
+
+    void PresentationControl::destroyNativeImage(std::uint32_t image)
+    {
+        m_Direct3D.destroyNativeImage(image);
+    }
+
+    void PresentationControl::drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+    {
+        m_Direct3D.drawNative(image, vertices, clip);
+    }
+
     std::array<std::uint32_t, 2> PresentationControl::outputSize() const noexcept
     {
         if (!m_Window)
@@ -231,16 +256,26 @@ namespace runner
         }
     }
 
+    std::array<std::uint32_t, 2> PresentationControl::fittedPicture() const noexcept
+    {
+        const auto [width, height] = outputSize();
+        const float aspect = m_Renderer.displayAspect();
+        if (width == 0 || height == 0 || aspect <= 0.f)
+        {
+            return {};
+        }
+        const double shown = std::min(static_cast<double>(width), height * static_cast<double>(aspect));
+        return { static_cast<std::uint32_t>(shown), static_cast<std::uint32_t>(shown / aspect) };
+    }
+
     void PresentationControl::applyRenderResolution() noexcept
     {
         const std::uint32_t percent = m_RenderPercent.load(std::memory_order_relaxed);
         const auto [width, height] = outputSize();
         // The interface at the picture's size in the window, as presentation fits it.
-        const float aspect = m_Renderer.displayAspect();
-        if (width != 0 && height != 0 && aspect > 0.f)
+        if (const auto [shownWidth, shownHeight] = fittedPicture(); shownWidth != 0 && shownHeight != 0)
         {
-            const double shown = std::min(static_cast<double>(width), height * static_cast<double>(aspect));
-            m_GPU.setInterfaceSize({ static_cast<std::uint32_t>(shown), static_cast<std::uint32_t>(shown / aspect) });
+            m_GPU.setInterfaceSize({ shownWidth, shownHeight });
         }
         if (percent == 0)
         {

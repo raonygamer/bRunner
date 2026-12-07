@@ -87,6 +87,7 @@ add_library(bRunnerObjects OBJECT
     src/nv2a/ContentHash.cpp
     src/nv2a/GPU.cpp
     src/nv2a/GPUDraw.cpp
+    src/nv2a/GPUNative.cpp
     src/nv2a/GPUThread.cpp
     src/nv2a/IndexBounds.cpp
     src/nv2a/Kelvin.cpp
@@ -119,6 +120,7 @@ add_library(bRunnerObjects OBJECT
     src/render/vulkan/VulkanPipelines.cpp
     src/render/vulkan/VulkanResources.cpp
     src/shader/nv2a/DisplayShaders.cpp
+    src/shader/nv2a/NativeShaders.cpp
     src/shader/nv2a/FragmentShaderTranslator.cpp
     src/shader/nv2a/GeneralShaders.cpp
     src/shader/nv2a/SurfaceShaders.cpp

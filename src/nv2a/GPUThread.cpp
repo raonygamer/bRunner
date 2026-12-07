@@ -121,6 +121,27 @@ namespace runner::nv2a
         record(SetGammaRamp{ { reinterpret_cast<const std::uint8_t*>(bytes.data()), ramps.size() } });
     }
 
+    void GPUThread::createNativeImage(std::uint32_t image, render::Extent size)
+    {
+        record(CreateNativeImage{ image, size });
+    }
+
+    void GPUThread::updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
+    {
+        record(UpdateNativeImage{ image, copy(texels), rowPitch });
+    }
+
+    void GPUThread::destroyNativeImage(std::uint32_t image)
+    {
+        record(DestroyNativeImage{ image });
+    }
+
+    void GPUThread::drawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip)
+    {
+        const std::span<const std::byte> bytes = copy(std::as_bytes(vertices));
+        record(DrawNative{ image, { reinterpret_cast<const NativeVertex*>(bytes.data()), vertices.size() }, clip });
+    }
+
     void GPUThread::present(const ColorSurface& source)
     {
         record(Present{ source });
@@ -320,6 +341,22 @@ namespace runner::nv2a
                        [&](const Present& c)
         {
             m_GPU.present(c.Source);
+        },
+                       [&](const CreateNativeImage& c)
+        {
+            m_GPU.createNativeImage(c.Image, c.Size);
+        },
+                       [&](const UpdateNativeImage& c)
+        {
+            m_GPU.updateNativeImage(c.Image, c.Texels, c.RowPitch);
+        },
+                       [&](const DestroyNativeImage& c)
+        {
+            m_GPU.destroyNativeImage(c.Image);
+        },
+                       [&](const DrawNative& c)
+        {
+            m_GPU.drawNative(c.Image, c.Vertices, c.Clip);
         },
                        [&](const Reach& c)
         {

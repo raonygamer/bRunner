@@ -285,6 +285,43 @@ namespace runner::d3d
         m_GPU.repeatFrame();
     }
 
+    std::uint32_t Device::createNativeImage(render::Extent size)
+    {
+        if (!m_Created || size.Width == 0 || size.Height == 0)
+        {
+            return 0;
+        }
+        const std::uint32_t image = m_NextNativeImage++;
+        m_GPU.createNativeImage(image, size);
+        return image;
+    }
+
+    void Device::updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
+    {
+        if (m_Created)
+        {
+            m_GPU.updateNativeImage(image, texels, rowPitch);
+        }
+    }
+
+    void Device::destroyNativeImage(std::uint32_t image)
+    {
+        if (m_Created)
+        {
+            m_GPU.destroyNativeImage(image);
+        }
+    }
+
+    void Device::drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+    {
+        if (!m_Created)
+        {
+            return;
+        }
+        m_Push.execute(state().Push);
+        m_GPU.drawNative(image, vertices, clip);
+    }
+
     void Device::blockOnTime(std::uint32_t time)
     {
         kickOff();

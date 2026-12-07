@@ -55,6 +55,11 @@ namespace runner
         void setRenderResolution(std::uint32_t percent) noexcept override;
         void setInterfaceDrawing(bool drawing) override;
         void repeatFrame() override;
+        std::array<std::uint32_t, 2> interfaceSize() const noexcept override;
+        std::uint32_t createNativeImage(std::uint32_t width, std::uint32_t height) override;
+        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
+        void destroyNativeImage(std::uint32_t image) override;
+        void drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip) override;
         std::array<std::uint32_t, 2> outputSize() const noexcept override;
         std::vector<DisplayInfo> displays() const override;
         void placeWindow(const WindowPlacement& placement) override;
@@ -74,6 +79,9 @@ namespace runner
         void watch(std::stop_token stop);
         // Hands the GPU the height to render at, from the window's and the percent.
         void applyRenderResolution() noexcept;
+        // The picture's size in the window, as presentation fits it at the display's aspect;
+        // zero without one.
+        std::array<std::uint32_t, 2> fittedPicture() const noexcept;
         // Hands the title's swaps their limit, the display's rate where it is asked for.
         void applyFrameLimit() noexcept;
         // Hands the renderer the HDR output asked for, at the display's luminances, where

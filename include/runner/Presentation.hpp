@@ -1,11 +1,13 @@
 #pragma once
 
+#include <runner/nv2a/NativeDraw.hpp>
 #include <runner/nv2a/TargetResampling.hpp>
 #include <runner/nv2a/TextureMaterial.hpp>
 
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -96,6 +98,25 @@ namespace runner
         // The size of the window's drawable area, in pixels; zero while it is minimized or
         // there is no window.
         virtual std::array<std::uint32_t, 2> outputSize() const noexcept = 0;
+
+        // The size, in pixels, the title's interface is drawn at: the picture's in the
+        // window, as frames are fitted to it; zero while there is none.
+        virtual std::array<std::uint32_t, 2> interfaceSize() const noexcept = 0;
+
+        // Native drawing: what the runtime draws itself, through bRunner's renderer, in order
+        // with the title's drawing, as though the title drew it there: on the surface it
+        // draws into, blended as its 2D drawing blends, at the interface's resolution while
+        // it draws its interface (nv2a/NativeDraw.hpp). Its images are bRunner's, BGRA8.
+        // Each on the thread that draws, as it draws.
+        //
+        // An image of width by height, its texels undefined until updated: its number, or 0
+        // where the title has no device yet.
+        virtual std::uint32_t createNativeImage(std::uint32_t width, std::uint32_t height) = 0;
+        // All of an image's texels, rows rowPitch bytes apart.
+        virtual void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch) = 0;
+        virtual void destroyNativeImage(std::uint32_t image) = 0;
+        // Triangles, three vertices each, sampling image, cut to clip.
+        virtual void drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip) = 0;
 
         // The displays, as the system last reported them; none without a window.
         virtual std::vector<DisplayInfo> displays() const = 0;

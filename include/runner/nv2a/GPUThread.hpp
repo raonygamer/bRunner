@@ -59,6 +59,11 @@ namespace runner::nv2a
         void drawInline(Primitive primitive, std::span<const std::byte> vertices);
         void setGammaRamp(std::span<const std::uint8_t, GPU::GammaEntries> red, std::span<const std::uint8_t, GPU::GammaEntries> green, std::span<const std::uint8_t, GPU::GammaEntries> blue);
         void present(const ColorSurface& source);
+        // Native drawing; see GPU. The texels and vertices are copied as they are recorded.
+        void createNativeImage(std::uint32_t image, render::Extent size);
+        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void destroyNativeImage(std::uint32_t image);
+        void drawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip);
 
         // Once the layer has done the work recorded so far, the GPU has reached time: it is
         // stored at timeAddress in title memory, where the library reads it, unless that is
@@ -137,13 +142,38 @@ namespace runner::nv2a
             ColorSurface Source;
         };
 
+        struct CreateNativeImage
+        {
+            std::uint32_t Image;
+            render::Extent Size;
+        };
+
+        struct UpdateNativeImage
+        {
+            std::uint32_t Image;
+            std::span<const std::byte> Texels;
+            std::uint32_t RowPitch;
+        };
+
+        struct DestroyNativeImage
+        {
+            std::uint32_t Image;
+        };
+
+        struct DrawNative
+        {
+            std::uint32_t Image;
+            std::span<const NativeVertex> Vertices;
+            NativeClip Clip;
+        };
+
         struct Reach
         {
             bjit::Address TimeAddress;
             std::uint32_t Time;
         };
 
-        using Command = std::variant<Execute, Restart, SetSurfaces, SetBackBuffer, SetInterface, RepeatFrame, DrawArrays, DrawElements, DrawInline, SetGammaRamp, Present, Reach>;
+        using Command = std::variant<Execute, Restart, SetSurfaces, SetBackBuffer, SetInterface, RepeatFrame, DrawArrays, DrawElements, DrawInline, SetGammaRamp, Present, CreateNativeImage, UpdateNativeImage, DestroyNativeImage, DrawNative, Reach>;
 
         // Recorded work handed to the layer's thread at once, kept with its storage for the
         // batches after it.

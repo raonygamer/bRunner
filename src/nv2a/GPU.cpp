@@ -155,7 +155,11 @@ namespace runner::nv2a
                 m_Renderer.destroyTexture(material.Texture);
             }
         }
-        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader, m_CopyShader, m_DepthCopyShader })
+        for (const auto& [number, image] : m_NativeImages)
+        {
+            m_Renderer.destroyTexture(image.Texture);
+        }
+        for (const render::ShaderHandle shader : { m_DisplayVertexShader, m_GammaFragmentShader, m_DepthToColorShader, m_ColorToDepthShader, m_CopyShader, m_DepthCopyShader, m_NativeVertexShader, m_NativeFragmentShader })
         {
             if (shader)
             {

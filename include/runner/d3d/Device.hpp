@@ -65,6 +65,12 @@ namespace runner::d3d
         // Leaves the frame being drawn unshown; see nv2a::GPU. After what the title pushed
         // so far, which may end the frame before.
         void repeatFrame();
+        // Native drawing; see nv2a::GPU. Draws after what the title pushed so far. An image's
+        // number, from 1, or 0 before the device is made.
+        std::uint32_t createNativeImage(render::Extent size);
+        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void destroyNativeImage(std::uint32_t image);
+        void drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip);
 
         // D3DDevice_SetRenderTarget: later draws and clears go to target, or the current
         // render target where it is null, and depth, which may be null. Calls the library's
@@ -144,6 +150,8 @@ namespace runner::d3d
         // Packed vertices of D3DDevice_DrawVerticesUP, kept between draws.
         std::vector<std::uint32_t> m_PackedVertices;
         bool m_Created = false;
+        // The next native image's number.
+        std::uint32_t m_NextNativeImage = 1;
         bool m_Paced;
         // The vertical blank the last frame was shown after.
         std::uint64_t m_ShownAt = 0;
