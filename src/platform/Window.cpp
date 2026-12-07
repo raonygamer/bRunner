@@ -14,6 +14,16 @@
 
 namespace runner::platform
 {
+    // Whole before the constructor, whose unwinding destroys the window's pointer to it.
+    struct Window::FileDialog
+    {
+        std::string Title;
+        std::vector<FileKind> Kinds;
+        std::vector<SDL_DialogFileFilter> Filters;
+        std::function<void(std::filesystem::path)> Chosen;
+        std::shared_ptr<std::atomic<bool>> Showing;
+    };
+
     std::unique_ptr<Window> Window::create(std::string_view title, PixelSize size)
     {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
@@ -327,15 +337,6 @@ namespace runner::platform
         m_MouseButtons.store(0, std::memory_order_relaxed);
         static_cast<void>(takeMotion());
     }
-
-    struct Window::FileDialog
-    {
-        std::string Title;
-        std::vector<FileKind> Kinds;
-        std::vector<SDL_DialogFileFilter> Filters;
-        std::function<void(std::filesystem::path)> Chosen;
-        std::shared_ptr<std::atomic<bool>> Showing;
-    };
 
     bool Window::chooseFile(std::string title, std::vector<FileKind> kinds, std::function<void(std::filesystem::path)> chosen)
     {
