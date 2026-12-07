@@ -12,7 +12,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build g++-14
+      # SDL's video, audio and input backends need their systems' development files.
+      - run: >-
+          sudo apt-get update && sudo apt-get install -y ninja-build g++-14
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev
+          libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl-dev libdrm-dev libgbm-dev
+          libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
       - run: cmake --preset linux-release -DBRUNNER_BUILD_TESTS=ON
       - run: cmake --build --preset linux-release
       - run: ctest --preset linux-release -LE format
