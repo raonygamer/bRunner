@@ -138,7 +138,7 @@ namespace runner
     std::expected<CommandLine, std::string> CommandLine::parse(std::span<const char* const> arguments)
     {
         CommandLine line;
-        line.Options.Magnum = "off";
+        line.Options.Magnum = "translation";
         line.Options.TitleAddressing = "automatic";
         line.Options.GPUThreads = std::thread::hardware_concurrency() >= 6 ? 2 : 1;
         bool gameGiven = false;
