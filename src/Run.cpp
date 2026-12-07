@@ -162,6 +162,7 @@ namespace
                 return EXIT_FAILURE;
             }
             runner.Release = *revision;
+            runner.RunnerVersion = RUNNER_VERSION;
             runner::logLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
             if (bjit::titleAddressing() == bjit::TitleAddressing::Based)
             {
