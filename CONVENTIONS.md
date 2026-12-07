@@ -20,7 +20,7 @@ A `constexpr` variable is named in PascalCase wherever it is declared, as a valu
 Reserve PascalCase function names for plain freestanding functions in the global namespace. Determine scope at the declaration, even when a call site uses an unqualified name. Constructors, destructors, operators and externally mandated entry point spellings retain their language or ABI names.
 
 
-Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. Namespace names retain their lowercase spelling. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
+Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. Namespace names retain their lowercase spelling. Numeronyms are not acronyms: write them as words, as `I18n` and `L10n`. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
 
 ## JSON
 
