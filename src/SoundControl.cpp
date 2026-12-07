@@ -9,8 +9,15 @@ namespace runner
 {
     void SoundControl::setSpeakerMode(SpeakerMode mode)
     {
-        const std::uint32_t channels = mode == SpeakerMode::Surround ? apu::SpeakerCount : mode == SpeakerMode::Automatic ? m_Output.deviceChannels()
-                                                                                                                          : 2;
+        std::uint32_t channels = 2;
+        if (mode == SpeakerMode::Surround)
+        {
+            channels = apu::SpeakerCount;
+        }
+        else if (mode == SpeakerMode::Automatic)
+        {
+            channels = m_Output.deviceChannels();
+        }
         m_Output.setChannels(channels);
         const bool surround = m_Output.channels() >= apu::SpeakerCount;
         const bool mono = mode == SpeakerMode::Mono;

@@ -368,11 +368,19 @@ namespace runner::render
             destroyTextureResources(texture);
             return;
         }
+        VkImageViewType viewType = VK_IMAGE_VIEW_TYPE_2D;
+        if (cube)
+        {
+            viewType = VK_IMAGE_VIEW_TYPE_CUBE;
+        }
+        else if (volume)
+        {
+            viewType = VK_IMAGE_VIEW_TYPE_3D;
+        }
         const VkImageViewCreateInfo view{
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
             .image = texture.Image,
-            .viewType = cube ? VK_IMAGE_VIEW_TYPE_CUBE : volume ? VK_IMAGE_VIEW_TYPE_3D
-                                                                : VK_IMAGE_VIEW_TYPE_2D,
+            .viewType = viewType,
             .format = format,
             .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, levels, 0, layers },
         };

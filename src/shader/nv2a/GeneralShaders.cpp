@@ -1145,9 +1145,16 @@ namespace runner::shader::nv2a
         for (std::uint32_t stage = 0; stage < TextureStages; stage++)
         {
             const TextureKind kind = variant.Dimensions[stage];
-            index |= (kind == TextureKind::Cube ? 1u : kind == TextureKind::Volume ? 2u
-                                                                                   : 0u)
-                     << (1 + stage * 2);
+            std::uint32_t code = 0;
+            if (kind == TextureKind::Cube)
+            {
+                code = 1;
+            }
+            else if (kind == TextureKind::Volume)
+            {
+                code = 2;
+            }
+            index |= code << (1 + stage * 2);
         }
         return index;
     }

@@ -109,10 +109,12 @@ namespace runner::apu
 
     float interauralDelay(float azimuth, bool surround) noexcept
     {
-        static constexpr std::uint8_t Delay[61] = { 0, 2, 3, 4, 4, 5, 6, 9, 10, 11, 12, 12, 13, 14, 17, 18,
-                                                    19, 20, 21, 21, 22, 23, 24, 25, 26, 28, 29, 29, 31, 30, 30, 31,
-                                                    30, 28, 27, 28, 27, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
-                                                    14, 13, 13, 12, 11, 8, 7, 6, 6, 3, 2, 2, 0 };
+        static constexpr std::uint8_t Delay[61] = {
+            0, 2, 3, 4, 4, 5, 6, 9, 10, 11, 12, 12, 13, 14, 17, 18,
+            19, 20, 21, 21, 22, 23, 24, 25, 26, 28, 29, 29, 31, 30, 30, 31,
+            30, 28, 27, 28, 27, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
+            14, 13, 13, 12, 11, 8, 7, 6, 6, 3, 2, 2, 0
+        };
         if (surround && std::fabs(azimuth) > 90)
         {
             azimuth = std::copysign(180 - std::fabs(azimuth), azimuth);

@@ -255,8 +255,12 @@ namespace runner::nv2a
         // A8R8G8B8 to red, green, blue and alpha from 0 to 1.
         Vec4 colorOf(std::uint32_t value)
         {
-            return { static_cast<float>(value >> 16 & 0xFF) / 255.0f, static_cast<float>(value >> 8 & 0xFF) / 255.0f, static_cast<float>(value & 0xFF) / 255.0f,
-                     static_cast<float>(value >> 24) / 255.0f };
+            return {
+                static_cast<float>(value >> 16 & 0xFF) / 255.0f,
+                static_cast<float>(value >> 8 & 0xFF) / 255.0f,
+                static_cast<float>(value & 0xFF) / 255.0f,
+                static_cast<float>(value >> 24) / 255.0f,
+            };
         }
 
         render::AddressMode addressMode(std::uint32_t value)
@@ -414,8 +418,12 @@ namespace runner::nv2a
         constants.FinalFactor[1] = colorOf(m_Kelvin.value(SetSpecularFogFactor + 4));
         // Red in the low byte.
         const std::uint32_t fog = m_Kelvin.value(SetFogColor);
-        constants.FogColor = { static_cast<float>(fog & 0xFF) / 255.0f, static_cast<float>(fog >> 8 & 0xFF) / 255.0f, static_cast<float>(fog >> 16 & 0xFF) / 255.0f,
-                               static_cast<float>(fog >> 24) / 255.0f };
+        constants.FogColor = {
+            static_cast<float>(fog & 0xFF) / 255.0f,
+            static_cast<float>(fog >> 8 & 0xFF) / 255.0f,
+            static_cast<float>(fog >> 16 & 0xFF) / 255.0f,
+            static_cast<float>(fog >> 24) / 255.0f,
+        };
         constants.AlphaReference = { static_cast<float>(m_Kelvin.value(SetAlphaRef) & 0xFF), 0.0f, 0.0f, 0.0f };
         for (std::uint32_t i = 0; i < shader::nv2a::TextureStages; i++)
         {

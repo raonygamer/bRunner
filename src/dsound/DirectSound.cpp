@@ -261,8 +261,16 @@ namespace runner::dsound
         bind(symbols::IDirectSound_GetSpeakerConfig, 2, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
-            bjit::store(frame.argument(1), m_Mixer.surround() ? SpeakersSurround : m_Mixer.mono() ? SpeakersMono
-                                                                                                  : SpeakersStereo);
+            auto config = SpeakersStereo;
+            if (m_Mixer.surround())
+            {
+                config = SpeakersSurround;
+            }
+            else if (m_Mixer.mono())
+            {
+                config = SpeakersMono;
+            }
+            bjit::store(frame.argument(1), config);
             frame.returns(OK);
         });
         bind(symbols::IDirectSound_EnableHeadphones, 2, [this](CallFrame& frame)
@@ -353,13 +361,15 @@ namespace runner::dsound
         });
         // Settings the mixer does not reproduce: Doppler, distance and rolloff factors,
         // velocity and effect parameters. Each applies at once, so committing does nothing.
-        for (const auto& [address, arguments] : { std::pair{ symbols::IDirectSound_SetEffectData, 6u },
-                                                  std::pair{ symbols::IDirectSound_CommitEffectData, 1u },
-                                                  std::pair{ symbols::IDirectSound_CommitDeferredSettings, 1u },
-                                                  std::pair{ symbols::IDirectSound_SetDopplerFactor, 3u },
-                                                  std::pair{ symbols::IDirectSound_SetRolloffFactor, 3u },
-                                                  std::pair{ symbols::IDirectSound_SetDistanceFactor, 3u },
-                                                  std::pair{ symbols::IDirectSound_SetVelocity, 5u } })
+        for (const auto& [address, arguments] : {
+                 std::pair{ symbols::IDirectSound_SetEffectData, 6u },
+                 std::pair{ symbols::IDirectSound_CommitEffectData, 1u },
+                 std::pair{ symbols::IDirectSound_CommitDeferredSettings, 1u },
+                 std::pair{ symbols::IDirectSound_SetDopplerFactor, 3u },
+                 std::pair{ symbols::IDirectSound_SetRolloffFactor, 3u },
+                 std::pair{ symbols::IDirectSound_SetDistanceFactor, 3u },
+                 std::pair{ symbols::IDirectSound_SetVelocity, 5u },
+             })
         {
             bind(address, arguments, [](CallFrame& frame)
             {

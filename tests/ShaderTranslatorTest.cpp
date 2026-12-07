@@ -137,8 +137,15 @@ namespace runner::tests
                 }
                 modes.FinalInputs0 = 0x0E0F0C04;
                 modes.FinalInputs1 = 0x0D051C00 | 0xE0;
-                const std::uint32_t stage = mode >= 0xC ? 3 : mode >= 9 ? 2
-                                                                        : 1;
+                std::uint32_t stage = 1;
+                if (mode >= 0xC)
+                {
+                    stage = 3;
+                }
+                else if (mode >= 9)
+                {
+                    stage = 2;
+                }
                 modes.StageProgram = 0x1 | 0x1 << 5 | mode << (stage * 5);
                 modes.DotMapping = 0x321;
                 modes.OtherStageInput = 0x100000;

@@ -154,8 +154,18 @@ namespace runner::nv2a
                         alphas[1] = a1;
                         for (std::uint32_t i = 1; i < 7; i++)
                         {
-                            alphas[i + 1] = a0 > a1 ? ((7 - i) * a0 + i * a1) / 7 : i < 5 ? ((5 - i) * a0 + i * a1) / 5
-                                                                                          : (i == 5 ? 0 : 255);
+                            if (a0 > a1)
+                            {
+                                alphas[i + 1] = ((7 - i) * a0 + i * a1) / 7;
+                            }
+                            else if (i < 5)
+                            {
+                                alphas[i + 1] = ((5 - i) * a0 + i * a1) / 5;
+                            }
+                            else
+                            {
+                                alphas[i + 1] = i == 5 ? 0 : 255;
+                            }
                         }
                         std::memcpy(&alphaBits, block + 2, 6);
                     }

@@ -186,8 +186,16 @@ namespace
             // thread of its own where the processor has the threads for it, or else sharing
             // one; with none, on the title's threads.
             const std::uint32_t gpuThreads = options.GPUThreads;
-            runner::logLine("graphics: {}", gpuThreads == 2 ? "NV2A and renderer threads separate" : gpuThreads == 1 ? "NV2A and renderer on one thread"
-                                                                                                                     : "NV2A and renderer on title threads");
+            std::string_view placement = "NV2A and renderer on title threads";
+            if (gpuThreads == 2)
+            {
+                placement = "NV2A and renderer threads separate";
+            }
+            else if (gpuThreads == 1)
+            {
+                placement = "NV2A and renderer on one thread";
+            }
+            runner::logLine("graphics: {}", placement);
             const auto renderer = runner::render::createRenderer(window.get(), paced, gpuThreads == 2);
             runner.Renderer = renderer.get();
             runner::nv2a::GPU gpu(*renderer, runner::platform::cacheDirectory());
