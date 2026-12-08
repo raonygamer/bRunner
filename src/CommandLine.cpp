@@ -92,9 +92,9 @@ namespace runner
         constexpr std::array<std::string_view, 3> MagnumModes{ "off", "translation", "background" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
-        const std::array<Option, 14>& options()
+        const std::array<Option, 15>& options()
         {
-            static const std::array<Option, 14> s_Options{ {
+            static const std::array<Option, 15> s_Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
@@ -103,6 +103,7 @@ namespace runner
                 { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux, perf-<pid>.map in the app's cache folder on Android.", switchOf(&RunnerOptions::PerfMap) },
                 { "write-tracking", "", "Tracks the game's writes to its memory, so that textures and vertices are checked only when written. On by default.", switchOf(&RunnerOptions::WriteTracking) },
                 { "translation-rules", "", "Lets the runtime translate the game's instructions its own way where that is faster. On by default; off for comparing.", switchOf(&RunnerOptions::TranslationRules) },
+                { "interpreted", "", "Interprets the game's code instead of translating it: many times slower, for checking bJIT's lifter against the whole game. Translation rules do not apply.", switchOf(&RunnerOptions::Interpreted) },
                 { "gpu-threads", "<0, 1 or 2>", "Threads for the NV2A layer and the renderer apart from the game's: one each, one for both, or none. Default: 2 on processors that run six threads or more at once, else 1.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 std::uint32_t threads = 0;

@@ -184,6 +184,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 - `--write-tracking=off` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine. `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `--magnum=<off, translation or background>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all; as blocks are first translated, the default; or only the hot ones, on a thread of its own while the game runs. The last two report at exit what they rewrote.
+- `--interpreted` has bJIT lift the game's code to bIL and interpret it instead of translating it. It is much slower, and is there to check bJIT's lifter on the whole game.
 
 **Diagnostics**
 

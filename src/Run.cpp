@@ -146,6 +146,11 @@ namespace
             bjit::magnum::setMode(bjit::magnum::Mode::InBackground);
             runner::logLine("magnum: background, hot blocks");
         }
+        if (options.Interpreted)
+        {
+            bjit::setExecutionMode(bjit::ExecutionMode::Interpreted);
+            runner::logLine("bjit: interpreted");
+        }
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
         // Before the libraries, whose logs it receives, and after which it goes.
         runner::LogControl logs(diagnostics);
