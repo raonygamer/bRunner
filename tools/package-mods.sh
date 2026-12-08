@@ -7,7 +7,7 @@
 #
 # The Linux preset defaults to linux-debug, the Windows one to windows-cross, which needs
 # XWIN_ROOT the first time it is configured. Each build is configured again with the mods
-# folder, as CMake keeps the package folders it was last given.
+# folder, which it then keeps.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,7 +22,7 @@ build() {
     echo "package-mods: $preset -> $RUNNER_MODS_DIR"
     local log
     if [[ -f "$folder/CMakeCache.txt" ]]; then
-        log="$(cmake -U FOUNDRY_PACKAGE_DIR "$folder" 2>&1)" || { echo "$log"; exit 1; }
+        log="$(cmake "$folder" 2>&1)" || { echo "$log"; exit 1; }
     else
         log="$(cd "$root" && cmake --preset "$preset" 2>&1)" || { echo "$log"; exit 1; }
     fi

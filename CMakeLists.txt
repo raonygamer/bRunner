@@ -177,24 +177,29 @@ else()
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
-# A script beside the executable that starts it on the repository's run folder: the game,
-# run/game.iso, the user's own, the hard disk, run/storage, and the mods, through
-# RUNNER_MODS_DIR, which the runtime and mods are built into as well. A RUNNER_MODS_DIR set
-# in the environment is kept; otherwise debug builds, the ones played in development, use
-# run/mods, and others mods beside the executable, so that they do not replace the
-# debug runtime there. tools/package-mods.sh builds each system's runtime into run/mods.
+# The mods folder, RUNNER_MODS_DIR, which bRunner reads to load mods, and the runtime and
+# the mods built here are built into: RUNNER_MODS_DIR from the environment where it is set,
+# which the build then keeps; otherwise the repository's run/mods for debug builds, the
+# ones played in development, and mods beside the executable for others, so that they do
+# not replace the debug runtime there. tools/package-mods.sh builds each system's runtime
+# into run/mods. A script beside the executable starts bRunner on the run folder: the game,
+# run/game.iso, the user's own, the hard disk, run/storage, and the mods.
 set(BRUNNER_RUN_DIR "${PROJECT_SOURCE_DIR}/run")
-if((NOT DEFINED ENV{RUNNER_MODS_DIR} OR "$ENV{RUNNER_MODS_DIR}" STREQUAL "") AND CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(ENV{RUNNER_MODS_DIR} "${BRUNNER_RUN_DIR}/mods")
-endif()
 if(DEFINED ENV{RUNNER_MODS_DIR} AND NOT "$ENV{RUNNER_MODS_DIR}" STREQUAL "")
-    file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" BRUNNER_MODS_DIR)
+    file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" mods)
+    set(RUNNER_MODS_DIR "${mods}" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built" FORCE)
+elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(RUNNER_MODS_DIR "${BRUNNER_RUN_DIR}/mods" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built")
 else()
-    set(BRUNNER_MODS_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods")
+    set(RUNNER_MODS_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built")
 endif()
+# For the runtime's build: see foundry_mods_dir.
+set(ENV{RUNNER_MODS_DIR} "${RUNNER_MODS_DIR}")
+set(BRUNNER_MODS_DIR "${RUNNER_MODS_DIR}")
 file(TO_NATIVE_PATH "${BRUNNER_MODS_DIR}" BRUNNER_MODS_DIR_NATIVE)
 if(WIN32)
-    file(TO_NATIVE_PATH "${BRUNNER_RUN_DIR}" BRUNNER_RUN_DIR_NATIVE)
+    file(TO_NATIVE_PATH "${BRUNNER_RUN_DIR}/game.iso" BRUNNER_GAME_NATIVE)
+    file(TO_NATIVE_PATH "${BRUNNER_RUN_DIR}/storage" BRUNNER_HDD_NATIVE)
     configure_file(cmake/launch/brunner.cmd.in "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.cmd" @ONLY NEWLINE_STYLE CRLF)
 else()
     configure_file(cmake/launch/brunner.sh.in "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.sh" @ONLY FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
