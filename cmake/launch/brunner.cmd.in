@@ -1,0 +1,3 @@
+@echo off
+rem Starts bRunner with the game and hard disk in the repository's run folder.
+"%~dp0bRunner.exe" --game="@BRUNNER_RUN_DIR_NATIVE@\game.iso" --hdd="@BRUNNER_RUN_DIR_NATIVE@\storage" %*

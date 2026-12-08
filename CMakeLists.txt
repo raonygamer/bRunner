@@ -177,6 +177,16 @@ else()
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
+# A script beside the executable that starts it with the game and hard disk in the
+# repository's run folder: run/game.iso, the user's own, and run/storage.
+set(BRUNNER_RUN_DIR "${PROJECT_SOURCE_DIR}/run")
+if(WIN32)
+    file(TO_NATIVE_PATH "${BRUNNER_RUN_DIR}" BRUNNER_RUN_DIR_NATIVE)
+    configure_file(cmake/launch/brunner.cmd.in "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.cmd" @ONLY NEWLINE_STYLE CRLF)
+else()
+    configure_file(cmake/launch/brunner.sh.in "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.sh" @ONLY FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endif()
+
 foreach(target bRunnerObjects bRunnerCore bRunner)
     target_compile_features(${target} PRIVATE cxx_std_23)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
