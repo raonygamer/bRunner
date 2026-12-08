@@ -179,19 +179,16 @@ endif()
 
 # The mods folder, RUNNER_MODS_DIR, which bRunner reads to load mods, and the runtime and
 # the mods built here are built into: RUNNER_MODS_DIR from the environment where it is set,
-# which the build then keeps; otherwise the repository's run/mods for debug builds, the
-# ones played in development, and mods beside the executable for others, so that they do
-# not replace the debug runtime there. tools/package-mods.sh builds each system's runtime
-# into run/mods. A script beside the executable starts bRunner on the run folder: the game,
+# which the build then keeps; otherwise the repository's run/mods, which every build
+# shares, with the settings in it. tools/package-mods.sh builds each system's runtime
+# into it. A script beside the executable starts bRunner on the run folder: the game,
 # run/game.iso, the user's own, the hard disk, run/storage, and the mods.
 set(BRUNNER_RUN_DIR "${PROJECT_SOURCE_DIR}/run")
 if(DEFINED ENV{RUNNER_MODS_DIR} AND NOT "$ENV{RUNNER_MODS_DIR}" STREQUAL "")
     file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" mods)
     set(RUNNER_MODS_DIR "${mods}" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built" FORCE)
-elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(RUNNER_MODS_DIR "${BRUNNER_RUN_DIR}/mods" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built")
 else()
-    set(RUNNER_MODS_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built")
+    set(RUNNER_MODS_DIR "${BRUNNER_RUN_DIR}/mods" CACHE PATH "The mods folder: where bRunner's script loads mods from, and the runtime is built")
 endif()
 # For the runtime's build: see foundry_mods_dir.
 set(ENV{RUNNER_MODS_DIR} "${RUNNER_MODS_DIR}")
