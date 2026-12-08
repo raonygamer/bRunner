@@ -12,6 +12,7 @@
 /run/game.iso
 # built there: the runtime and the mods; the fonts the runtime makes from the game's
 /run/mods/*
+!/run/mods/.gitkeep
 !/run/mods/data/
 /run/mods/data/*/fonts/
 
