@@ -55,11 +55,15 @@ endif()
 message(STATUS "bRunner: APK with ${tools} and ${jar}")
 
 configure_file(src/platform/android/AndroidManifest.xml.in "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" @ONLY)
+# Debuggable lets run-as reach the app's own files, where mods are copied, and profilers
+# attach; the native code is the same either way.
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(debuggable ON)
+    set(default ON)
 else()
-    set(debuggable OFF)
+    set(default OFF)
 endif()
+option(BRUNNER_ANDROID_DEBUGGABLE "Builds a debuggable APK" ${default})
+set(debuggable ${BRUNNER_ANDROID_DEBUGGABLE})
 set(java_sources "${PROJECT_SOURCE_DIR}/vendor/SDL/android-project/app/src/main/java" "${PROJECT_SOURCE_DIR}/src/platform/android/java")
 file(GLOB_RECURSE java_files CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/platform/android/java/*.java ${PROJECT_SOURCE_DIR}/vendor/SDL/android-project/app/src/main/java/*.java)
 if(DEFINED ENV{HOME})
@@ -68,6 +72,9 @@ else()
     set(keystore "${CMAKE_BINARY_DIR}/android/debug.keystore")
 endif()
 set(apk "${CMAKE_BINARY_DIR}/bRunner.apk")
+# Rewritten only when they change, so that the APK is packaged again when they do.
+set(settings "${CMAKE_BINARY_DIR}/android/package.settings")
+file(CONFIGURE OUTPUT "${settings}" CONTENT "debuggable=${debuggable}\nmin_sdk=${BRUNNER_ANDROID_MIN_SDK}\nkeystore=${keystore}\ntools=${tools}\njar=${jar}\n")
 add_custom_command(OUTPUT "${apk}"
     COMMAND "${CMAKE_COMMAND}"
         "-DSDK_TOOLS=${tools}"
@@ -83,7 +90,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DWORK=${CMAKE_BINARY_DIR}/android/package"
         "-DOUTPUT=${apk}"
         -P "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
-    DEPENDS main bRunnerCore bJIT::Shared bKRNL::Shared ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    DEPENDS main bRunnerCore bJIT::Shared bKRNL::Shared ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
     COMMENT "Packaging bRunner.apk"
     VERBATIM)
 add_custom_target(bRunnerApk ALL DEPENDS "${apk}")

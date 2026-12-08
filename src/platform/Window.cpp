@@ -33,6 +33,12 @@ namespace runner::platform
         }
         // Stopping, and applying the pointer's and the text's state.
         const std::uint32_t events = SDL_RegisterEvents(2);
+#ifdef SDL_PLATFORM_ANDROID
+        // SDL's Android wait pumps events and queues a poll sentinel on each turn, and every
+        // queued event wakes the wait again, so SDL_WaitEvent spun a core. The sentinel only
+        // ends SDL_PollEvent's rounds, which bRunner does not use.
+        SDL_SetEventEnabled(SDL_EVENT_POLL_SENTINEL, false);
+#endif
         const std::string name(title);
         // The game is landscape only: on phones, either way round, whatever the user's
         // rotation lock holds; desktops ignore it.

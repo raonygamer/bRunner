@@ -59,6 +59,8 @@ cmake --build --preset android-a64-debug
 adb install -r out/build/android-a64-debug/bRunner.apk
 ```
 
+`android-a64-release` builds it with `-O3` and without debug information, through the NDK's toolchain on CMake's own Android support. Only debug builds' APKs are debuggable by default; `-DBRUNNER_ANDROID_DEBUGGABLE=ON` makes a release one debuggable too, so that `run-as` reaches the app's files and profilers attach, with the same native code.
+
 The app, `dev.raony.brunner`, runs `game.iso` from its shared files folder (`Android/data/dev.raony.brunner/files`) and loads mods from its own files folder, as Android loads code only from there; the build puts its runtime in `out/build/android-a64-debug/mods`, to copy there with `adb` and `run-as`. Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`. Its log goes to logcat, under the tag `bRunner`.
 
 bJIT and bKRNL are built as shared libraries, `libbJIT.so` and `libbKRNL.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it. The runtime is built into `mods/bundled/blackout-runtime` beside the executable; copy the `mods` folder with it too.

@@ -16,6 +16,9 @@ if(NOT BRUNNER_ANDROID_NDK)
 endif()
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES BRUNNER_ANDROID_NDK)
 
+# The NDK's toolchain on CMake's own Android support, rather than its older one, which adds
+# -g to every build type: release builds are -O3 without debug information.
+set(ANDROID_USE_LEGACY_TOOLCHAIN_FILE OFF)
 set(ANDROID_ABI arm64-v8a)
 set(ANDROID_STL c++_shared)
 if(NOT ANDROID_PLATFORM)
