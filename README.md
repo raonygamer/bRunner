@@ -16,7 +16,7 @@ bRunner is incomplete. On Linux, BLACK plays its videos and menus at full speed 
 - bRunner runs both releases of BLACK, the USA's and the European one, which tells apart by its header. It names the game's functions and data by their addresses in the USA release; the European release has the same code, moved by a fixed amount past a point in each section, so each address maps to it by rule.
 - The game counts its time in console frames. The runtime gives its timer a step of real time, capped at the console's, and adjusts what the game counts per frame so that physics, debris, sounds, weapons, movement, the menus and the films keep the console's speed at any frame rate; bRunner's frames then wait for the display rather than the console's interval (`--console-timing` keeps the console's timing). Without a runtime, the game runs unfixed at the console's 30 frames a second.
 - There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
-- The Windows build, cross-compiled from Linux, runs the game under Wine, which serves only as a test harness; it has not been run on Windows itself yet.
+- The Windows build is cross-compiled from Linux, and its tests run under Wine, which serves only as a test harness. It has run the game on Windows: on an Intel Core i7-3770 with 16 GB of DDR3-1333 and a Radeon RX 580, at about 270 frames a second on average, without stutters.
 - The Android build runs BLACK on AArch64, through bJIT's AArch64 backend, with Vulkan, sound and controllers. On a Snapdragon 8 Elite phone, a release build plays at about 120 frames a second at 720p and about 110 at 1440p, and held 120 for 15 minutes at 720p once the phone's heat had throttled its GPU. bJIT's AArch64 translation is a first one, direct and unoptimized, and is to be replaced; other phones are untested. Saves copied over USB into the shared files folder belong to the shell, which the app may not write, so a hard disk in the app's own folder is used for now, and the picture is rotated by the system's compositor rather than by bRunner.
 
 ## Requirements
@@ -26,7 +26,7 @@ For about 60 frames a second:
 - Processor: x86-64, with 2 cores and 4 threads, as fast as an Intel Core i5 or i7 of the third generation (2012) or faster. Processors with BMI2 (Intel from 2013, AMD from 2015) track the game's writes with fewer instructions. In a level of the first mission, BLACK ran at 134 frames a second on one thread of a Zen 5 core limited to 1.2 GHz, and at 351 on two of its cores and four threads at that clock.
 - Memory: 1 GB of free RAM; bRunner used 330 MB in that level.
 - Graphics: Vulkan 1.1 with the extensions under [Building](#building), and 512 MB of video memory; it used 130 MB in that level at a render scale of 0.3, and uses more at higher scales and resolutions.
-- System: Linux. The Windows build has only run under Wine so far; the Android build has run only on a recent flagship phone.
+- System: Linux or Windows. The Android build has run only on a recent flagship phone.
 
 ## Building
 
