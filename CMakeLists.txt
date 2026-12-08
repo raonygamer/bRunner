@@ -177,9 +177,16 @@ else()
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
-# A script beside the executable that starts it with the game and hard disk in the
-# repository's run folder: run/game.iso, the user's own, and run/storage.
+# A script beside the executable that starts it on the repository's run folder: the game,
+# run/game.iso, the user's own, the hard disk, run/storage, and the mods, run/mods, through
+# RUNNER_MODS_DIR, which the runtime and mods are built into as well. A RUNNER_MODS_DIR set
+# in the environment is kept.
 set(BRUNNER_RUN_DIR "${PROJECT_SOURCE_DIR}/run")
+if(NOT DEFINED ENV{RUNNER_MODS_DIR} OR "$ENV{RUNNER_MODS_DIR}" STREQUAL "")
+    set(ENV{RUNNER_MODS_DIR} "${BRUNNER_RUN_DIR}/mods")
+endif()
+file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" BRUNNER_MODS_DIR)
+file(TO_NATIVE_PATH "${BRUNNER_MODS_DIR}" BRUNNER_MODS_DIR_NATIVE)
 if(WIN32)
     file(TO_NATIVE_PATH "${BRUNNER_RUN_DIR}" BRUNNER_RUN_DIR_NATIVE)
     configure_file(cmake/launch/brunner.cmd.in "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.cmd" @ONLY NEWLINE_STYLE CRLF)

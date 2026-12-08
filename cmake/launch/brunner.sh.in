@@ -1,3 +1,5 @@
 #!/bin/sh
-# Starts bRunner with the game and hard disk in the repository's run folder.
+# Starts bRunner on the repository's run folder: the game, the hard disk and the mods.
+RUNNER_MODS_DIR="${RUNNER_MODS_DIR:-@BRUNNER_MODS_DIR@}"
+export RUNNER_MODS_DIR
 exec "$(dirname "$0")/brunner" --game="@BRUNNER_RUN_DIR@/game.iso" --hdd="@BRUNNER_RUN_DIR@/storage" "$@"

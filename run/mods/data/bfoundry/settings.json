@@ -1,0 +1,298 @@
+{
+    "adaptive_triggers": {
+        "enabled": true,
+        "kick_across_fire_point": true
+    },
+    "audio": {
+        "audio_output": 1
+    },
+    "cinematics": {
+        "fmv_scale": 0,
+        "skip_intros": true
+    },
+    "controller": {
+        "aim_assist": 1.0,
+        "controller_aim_horizontal_sensitivity": 0.7,
+        "controller_aim_vertical_sensitivity": 0.7,
+        "controller_dead_zone": 0.05,
+        "controller_hold_aim": 0.0,
+        "controller_layout": "01234f5789abcde6",
+        "controller_sensitivity": 0.7,
+        "controller_vertical_sensitivity": 0.7,
+        "invert_controller_x": 0.0,
+        "rumble_intensity": 100.0
+    },
+    "display": {
+        "display_mode": "borderless",
+        "fov": 70,
+        "fps_cap": 0,
+        "hdr_output": true,
+        "height": 0,
+        "monitor": "LG Electronics LG ULTRAGEAR 509AZVNJA951 (DP-1)",
+        "render_percent": 100,
+        "ui_percent": 100,
+        "vsync": false,
+        "width": 0
+    },
+    "gyro": {
+        "gyro_activation": 0,
+        "gyro_aim_gain": 100,
+        "gyro_aiming": false,
+        "gyro_axis": 0,
+        "gyro_button": 0,
+        "gyro_button_mode": 0,
+        "gyro_dead_zone": 0.0,
+        "gyro_invert_pitch": false,
+        "gyro_invert_roll": false,
+        "gyro_invert_yaw": false,
+        "gyro_recenter_button": 0,
+        "gyro_sensitivity": 2.0
+    },
+    "i18n": {
+        "language": "auto"
+    },
+    "icons": {
+        "icon_aa_strength": 150,
+        "icon_sharpness_strength": 0,
+        "smooth_icons": true
+    },
+    "interface": {
+        "animation_speed": 2,
+        "colour_blind": 0,
+        "fps_counter": true,
+        "menu_animations": true,
+        "menu_apply_key": "F",
+        "menu_defaults_key": "R",
+        "pause_unfocused": false
+    },
+    "keyboard": {
+        "aim_horizontal_sensitivity": 1.0,
+        "aim_vertical_sensitivity": 1.0,
+        "hold_aim": 1.0,
+        "invert_mouse": 0.0,
+        "invert_mouse_x": 0.0,
+        "mouse_sensitivity": 1.0,
+        "mouse_vertical_sensitivity": 1.0,
+        "walk_speed": 50.0
+    },
+    "keys": {
+        "aim": "RMB",
+        "back": "Tab",
+        "crouch": "C",
+        "fire": "LMB",
+        "firing_mode": "X",
+        "grenade": "G",
+        "health_pack": "H",
+        "hide_hud": "",
+        "interact": "F",
+        "look_down": "Down",
+        "look_left": "Left",
+        "look_right": "Right",
+        "look_up": "Up",
+        "melee": "V",
+        "move_back": "S",
+        "move_forward": "W",
+        "next_track": "N",
+        "pause": "Escape",
+        "reload": "R",
+        "strafe_left": "A",
+        "strafe_right": "D",
+        "suppressor": "T",
+        "walk": "Alt",
+        "weapon_down": "Q,Wheel Down",
+        "weapon_up": "E,Wheel Up"
+    },
+    "text": {
+        "font_aa_strength": 150,
+        "font_glyph_spacing": true,
+        "font_sharpness_strength": 100,
+        "scalable_fonts": true
+    },
+    "weapon_triggers.ak47": {
+        "aim": 18,
+        "aim_mode": 0,
+        "aim_point": 18,
+        "duration": 48,
+        "fire": 42,
+        "fire_mode": 0,
+        "fire_point": 51,
+        "follow_resistance": true,
+        "recoil": 72
+    },
+    "weapon_triggers.dc3_elite": {
+        "aim": 12,
+        "aim_mode": 0,
+        "aim_point": 12,
+        "duration": 35,
+        "fire": 30,
+        "fire_mode": 0,
+        "fire_point": 34,
+        "follow_resistance": true,
+        "recoil": 55
+    },
+    "weapon_triggers.g36c": {
+        "aim": 14,
+        "aim_mode": 0,
+        "aim_point": 16,
+        "duration": 48,
+        "fire": 30,
+        "fire_mode": 0,
+        "fire_point": 39,
+        "follow_resistance": true,
+        "recoil": 58
+    },
+    "weapon_triggers.glock": {
+        "aim": 9,
+        "aim_mode": 0,
+        "aim_point": 10,
+        "duration": 28,
+        "fire": 24,
+        "fire_mode": 0,
+        "fire_point": 28,
+        "follow_resistance": true,
+        "recoil": 44
+    },
+    "weapon_triggers.m16": {
+        "aim": 14,
+        "aim_mode": 0,
+        "aim_point": 16,
+        "duration": 45,
+        "fire": 32,
+        "fire_mode": 0,
+        "fire_point": 40,
+        "follow_resistance": true,
+        "recoil": 56
+    },
+    "weapon_triggers.m16a2": {
+        "aim": 15,
+        "aim_mode": 0,
+        "aim_point": 16,
+        "duration": 45,
+        "fire": 36,
+        "fire_mode": 0,
+        "fire_point": 43,
+        "follow_resistance": true,
+        "recoil": 63
+    },
+    "weapon_triggers.m203": {
+        "aim": 21,
+        "aim_mode": 0,
+        "aim_point": 20,
+        "duration": 42,
+        "fire": 48,
+        "fire_mode": 0,
+        "fire_point": 61,
+        "follow_resistance": true,
+        "recoil": 82
+    },
+    "weapon_triggers.m249": {
+        "aim": 26,
+        "aim_mode": 0,
+        "aim_point": 22,
+        "duration": 60,
+        "fire": 50,
+        "fire_mode": 0,
+        "fire_point": 56,
+        "follow_resistance": true,
+        "recoil": 80
+    },
+    "weapon_triggers.mac10_elite": {
+        "aim": 8,
+        "aim_mode": 0,
+        "aim_point": 10,
+        "duration": 50,
+        "fire": 15,
+        "fire_mode": 0,
+        "fire_point": 24,
+        "follow_resistance": true,
+        "recoil": 48
+    },
+    "weapon_triggers.magnum": {
+        "aim": 17,
+        "aim_mode": 0,
+        "aim_point": 18,
+        "duration": 30,
+        "fire": 60,
+        "fire_mode": 0,
+        "fire_point": 63,
+        "follow_resistance": true,
+        "recoil": 92
+    },
+    "weapon_triggers.mp5": {
+        "aim": 10,
+        "aim_mode": 0,
+        "aim_point": 12,
+        "duration": 50,
+        "fire": 22,
+        "fire_mode": 0,
+        "fire_point": 35,
+        "follow_resistance": true,
+        "recoil": 48
+    },
+    "weapon_triggers.p90": {
+        "aim": 10,
+        "aim_mode": 0,
+        "aim_point": 12,
+        "duration": 55,
+        "fire": 20,
+        "fire_mode": 0,
+        "fire_point": 32,
+        "follow_resistance": true,
+        "recoil": 42
+    },
+    "weapon_triggers.remington870": {
+        "aim": 24,
+        "aim_mode": 0,
+        "aim_point": 24,
+        "duration": 12,
+        "fire": 65,
+        "fire_mode": 0,
+        "fire_point": 68,
+        "follow_resistance": true,
+        "recoil": 100
+    },
+    "weapon_triggers.rpg": {
+        "aim": 28,
+        "aim_mode": 0,
+        "aim_point": 25,
+        "duration": 9,
+        "fire": 70,
+        "fire_mode": 0,
+        "fire_point": 76,
+        "follow_resistance": true,
+        "recoil": 100
+    },
+    "weapon_triggers.spas12": {
+        "aim": 22,
+        "aim_mode": 0,
+        "aim_point": 22,
+        "duration": 14,
+        "fire": 62,
+        "fire_mode": 0,
+        "fire_point": 62,
+        "follow_resistance": true,
+        "recoil": 95
+    },
+    "weapon_triggers.uzi": {
+        "aim": 9,
+        "aim_mode": 0,
+        "aim_point": 10,
+        "duration": 55,
+        "fire": 18,
+        "fire_mode": 0,
+        "fire_point": 25,
+        "follow_resistance": true,
+        "recoil": 45
+    },
+    "weapon_triggers.wa2000": {
+        "aim": 85,
+        "aim_mode": 1,
+        "aim_point": 10,
+        "duration": 7,
+        "fire": 48,
+        "fire_mode": 0,
+        "fire_point": 45,
+        "follow_resistance": true,
+        "recoil": 90
+    }
+}

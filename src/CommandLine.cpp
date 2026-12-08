@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -96,7 +97,7 @@ namespace runner
             static const std::array<Option, 14> s_Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
-                { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
+                { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", switchOf(&RunnerOptions::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", switchOf(&RunnerOptions::Uncapped) },
                 { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux.", switchOf(&RunnerOptions::PerfMap) },
@@ -187,7 +188,8 @@ namespace runner
         }
         if (line.Options.Mods.empty())
         {
-            line.Options.Mods = beside / "mods";
+            const char* mods = std::getenv("RUNNER_MODS_DIR");
+            line.Options.Mods = mods && *mods ? std::filesystem::path(mods) : beside / "mods";
         }
         return line;
     }

@@ -1,3 +1,5 @@
 @echo off
-rem Starts bRunner with the game and hard disk in the repository's run folder.
+rem Starts bRunner on the repository's run folder: the game, the hard disk and the mods.
+setlocal
+if not defined RUNNER_MODS_DIR set "RUNNER_MODS_DIR=@BRUNNER_MODS_DIR_NATIVE@"
 "%~dp0bRunner.exe" --game="@BRUNNER_RUN_DIR_NATIVE@\game.iso" --hdd="@BRUNNER_RUN_DIR_NATIVE@\storage" %*
