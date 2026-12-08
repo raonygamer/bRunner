@@ -425,15 +425,10 @@ namespace runner::d3d
         {
             m_NextSwap = now;
         }
-        // Sleeps to near the time, which a sleep may overshoot, and yields the rest.
-        if (const Clock::time_point wake = m_NextSwap - std::chrono::milliseconds(2); now < wake)
-        {
-            std::this_thread::sleep_until(wake);
-        }
-        while (Clock::now() < m_NextSwap)
-        {
-            std::this_thread::yield();
-        }
+        // Sleeps to the time. Where a sleep wakes late by about the same each time, as on
+        // Linux by its timer slack, the frames keep their spacing, the schedule being
+        // absolute; no core is spent waiting.
+        std::this_thread::sleep_until(m_NextSwap);
     }
 
     void Device::waitToSwap()
