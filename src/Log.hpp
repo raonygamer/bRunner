@@ -1,32 +1,35 @@
 #pragma once
 
-#include <cstdio>
+#include <runner/LogFeed.hpp>
+
+#include <cstdint>
 #include <format>
-#include <print>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace runner
 {
 #ifndef NDEBUG
     // Debug builds only: whether lines start with the seconds since bRunner started, as
-    // --log timings asks. Release builds leave the check out of logLine.
+    // --log timings asks. Release builds leave the check out of writeLine.
     void setLogTimings(bool timed) noexcept;
     bool logTimings() noexcept;
-    void writeTimedLine(const std::string& line);
 #endif
 
-    // Diagnostics for whoever runs bRunner, a line at a time on standard error.
+    // Writes line on standard error, and nowhere else.
+    void writeLine(std::string_view line);
+
+    // Gives line to the log feed, LogControl's, where it runs (LogControl.cpp).
+    void publishLine(LogSource source, std::uint32_t category, std::string_view line);
+
+    // Diagnostics for whoever runs bRunner, a line at a time on standard error, and in the
+    // log feed.
     template <typename... Arguments>
     void logLine(std::format_string<Arguments...> format, Arguments&&... arguments)
     {
-#ifndef NDEBUG
-        if (logTimings())
-        {
-            writeTimedLine(std::format(format, std::forward<Arguments>(arguments)...));
-            return;
-        }
-#endif
-        std::println(stderr, format, std::forward<Arguments>(arguments)...);
+        const std::string line = std::format(format, std::forward<Arguments>(arguments)...);
+        writeLine(line);
+        publishLine(LogSource::Runner, 0, line);
     }
 }

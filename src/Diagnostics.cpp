@@ -84,7 +84,7 @@ namespace runner
         }
 
         // The line with its tag, and with addresses in bold where color shows.
-        std::string decorate(Tag tag, std::string_view line, bool color)
+        std::string tagged(Tag tag, std::string_view line, bool color)
         {
             if (!color)
             {
@@ -165,19 +165,13 @@ namespace runner
         return diagnostics;
     }
 
-    bjit::LogSink Diagnostics::jitSink() const
+    std::string Diagnostics::decorate(bjit::LogCategory category, std::string_view line) const
     {
-        return [color = m_Color](bjit::LogCategory category, std::string_view line)
-        {
-            logLine("{}", decorate(tagOf(category), line, color));
-        };
+        return tagged(tagOf(category), line, m_Color);
     }
 
-    bkrnl::LogSink Diagnostics::kernelSink() const
+    std::string Diagnostics::decorate(bkrnl::LogCategory category, std::string_view line) const
     {
-        return [color = m_Color](bkrnl::LogCategory category, std::string_view line)
-        {
-            logLine("{}", decorate(tagOf(category), line, color));
-        };
+        return tagged(tagOf(category), line, m_Color);
     }
 }

@@ -3,6 +3,7 @@
 #include "Diagnostics.hpp"
 #include "InputControl.hpp"
 #include "Log.hpp"
+#include "LogControl.hpp"
 #include "PresentationControl.hpp"
 #include "Runner.hpp"
 #include "SoundControl.hpp"
@@ -111,7 +112,8 @@ namespace
         runner.Options = line->Options;
         runner.Log = [](std::string_view text)
         {
-            runner::logLine("{}", text);
+            runner::writeLine(text);
+            runner::publishLine(runner::LogSource::Module, 0, text);
         };
         const runner::RunnerOptions& options = runner.Options;
         auto disc = runner::game::GameDisc::open(options.Game);
@@ -145,11 +147,14 @@ namespace
             runner::logLine("magnum: background, hot blocks");
         }
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
+        // Before the libraries, whose logs it receives, and after which it goes.
+        runner::LogControl logs(diagnostics);
+        runner.Logs = &logs;
         try
         {
             bjit::Recompiler recompiler;
             runner.Recompiler = &recompiler;
-            recompiler.setLog(diagnostics.jitSink(), diagnostics.jitCategories());
+            logs.attach(&recompiler);
             if (auto loaded = disc->loadExecutable(recompiler); !loaded)
             {
                 runner::logLine("bRunner: {}", loaded.error().Message);
@@ -219,8 +224,8 @@ namespace
             kernelOptions.DiscRoot = disc->folder();
             kernelOptions.Disc = disc->image();
             kernelOptions.StorageRoot = options.HardDisk;
-            kernelOptions.Log = diagnostics.kernelSink();
-            kernelOptions.LogCategories = diagnostics.kernelCategories();
+            kernelOptions.Log = logs.kernelSink();
+            kernelOptions.LogCategories = logs.kernelCategories();
             // A widescreen TV shows the console's picture, whatever its pixels, at 16:9, as the
             // titles that heed its setting draw for.
             const float displayAspect = kernelOptions.Widescreen ? 16.f / 9.f : 4.f / 3.f;
@@ -236,6 +241,7 @@ namespace
                 return EXIT_FAILURE;
             }
             runner.Kernel = &*kernel;
+            logs.attach(&*kernel);
             // Once the kernel has laid out the console's memory. Untracked, textures are
             // checked by their contents and vertices streamed, as hosts without tracking do.
             if (options.WriteTracking)

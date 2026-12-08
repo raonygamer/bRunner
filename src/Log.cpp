@@ -1,11 +1,16 @@
 #include "Log.hpp"
 
+#include <cstdio>
+#include <print>
+
 #ifndef NDEBUG
 #include <atomic>
 #include <chrono>
+#endif
 
 namespace runner
 {
+#ifndef NDEBUG
     namespace
     {
         // As the library loads, at bRunner's start.
@@ -22,11 +27,18 @@ namespace runner
     {
         return s_Timed.load(std::memory_order_relaxed);
     }
+#endif
 
-    void writeTimedLine(const std::string& line)
+    void writeLine(std::string_view line)
     {
-        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - s_Start).count();
-        std::println(stderr, "[{:10.3f}] {}", seconds, line);
+#ifndef NDEBUG
+        if (logTimings())
+        {
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - s_Start).count();
+            std::println(stderr, "[{:10.3f}] {}", seconds, line);
+            return;
+        }
+#endif
+        std::println(stderr, "{}", line);
     }
 }
-#endif

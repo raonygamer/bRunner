@@ -21,6 +21,7 @@ namespace runner
 {
     class Disc;
     class Input;
+    class LogFeed;
     class Presentation;
     class Sound;
 
@@ -137,7 +138,7 @@ namespace runner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 14;
+        static constexpr std::uint32_t CurrentVersion = 15;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;
@@ -174,6 +175,8 @@ namespace runner
 
         // Writes a line to bRunner's log.
         void (*Log)(std::string_view line) = nullptr;
+        // The log's recent lines, bJIT's and bKRNL's among them: public, in LogFeed.hpp.
+        runner::LogFeed* Logs = nullptr;
 
         // Where the release being run has what the USA release has at address.
         bjit::Address address(bjit::Address address) const noexcept

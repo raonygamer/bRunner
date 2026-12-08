@@ -3,12 +3,13 @@
 #include <bjit/Log.hpp>
 #include <bkrnl/Log.hpp>
 
+#include <string>
 #include <string_view>
 
 namespace runner
 {
-    // The lines bRunner shows of bJIT's and bKRNL's work, on standard error, each tagged
-    // with where it comes from, in color on a terminal that shows it.
+    // The lines bRunner shows of bJIT's and bKRNL's work on standard error, each tagged with
+    // where it comes from, in color on a terminal that shows it. LogControl writes them.
     //
     // The title's debug output and the kernel's diagnostics always show. --log adds
     // more, as a comma-separated list of: jit (blocks translated), magnum (what Magnum did to
@@ -31,8 +32,9 @@ namespace runner
             return m_Kernel;
         }
 
-        bjit::LogSink jitSink() const;
-        bkrnl::LogSink kernelSink() const;
+        // The line as standard error shows it: tagged, and in color where that shows.
+        std::string decorate(bjit::LogCategory category, std::string_view line) const;
+        std::string decorate(bkrnl::LogCategory category, std::string_view line) const;
 
     private:
         bjit::LogCategories m_JIT = 0;
