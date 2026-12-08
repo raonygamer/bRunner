@@ -55,13 +55,4 @@ namespace runner::platform
         const std::string symbol(name);
         return m_Handle ? SDL_LoadFunction(static_cast<SDL_SharedObject*>(m_Handle), symbol.c_str()) : nullptr;
     }
-
-    std::string_view SharedLibrary::systemName() noexcept
-    {
-#ifdef _WIN32
-        return "windows";
-#else
-        return "linux";
-#endif
-    }
 }

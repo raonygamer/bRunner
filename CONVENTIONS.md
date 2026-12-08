@@ -34,6 +34,8 @@ Name a class for its role. A class that owns or manages things of a kind is name
 
 Name C++ files after the principal type or responsibility using PascalCase and the extensions `.hpp` and `.cpp`. For example, a title thread table belongs in `src/threads/ThreadTable.hpp` and `ThreadTable.cpp`. Put declarations in the header and implementation in the source. Keep exported entry points small and delegate stateful work to the owning objects.
 
+Code written once for each architecture or platform goes in a subfolder named for it, under the feature's folder, with the same file names in each, never in a suffix or behind `#ifdef`s: `src/platform/posix/Restart.cpp`, not `RestartPOSIX.cpp` or an `#ifdef` around each system's code. What every system shares stays in the feature's folder. Architectures are named `i386` (the title's), `amd64`, `aarch64` and `aarch32`; platforms `posix`, `windows` and `android`, which takes posix's file where it has none of its own. `#ifdef`s remain for a line or two, and for what differs by compiler.
+
 ## Game memory layouts
 
 Model game state with named types. Put verified game globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.

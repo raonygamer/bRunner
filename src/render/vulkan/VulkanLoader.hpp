@@ -1,6 +1,8 @@
 #pragma once
 
 #define VK_NO_PROTOTYPES
+#include "platform/SharedLibrary.hpp"
+
 #include <vulkan/vulkan.h>
 
 #include <memory>
@@ -168,8 +170,8 @@ namespace runner::render
 #undef RUNNER_VULKAN_MEMBER
 
     private:
-        explicit VulkanLoader(void* library) noexcept;
+        explicit VulkanLoader(platform::SharedLibrary library) noexcept;
 
-        void* m_Library;
+        platform::SharedLibrary m_Library;
     };
 }

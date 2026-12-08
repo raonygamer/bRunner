@@ -2,9 +2,9 @@
 
 #include <SDL3/SDL_cpuinfo.h>
 
-#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+#ifdef _MSC_VER
 #include <intrin.h>
-#elif defined(__x86_64__) || defined(__i386__)
+#else
 #include <cpuid.h>
 #endif
 
@@ -16,7 +16,7 @@ namespace runner::platform
         bool processorHasAVX512BW() noexcept
         {
             constexpr unsigned AVX512BWBit = 1u << 30;
-#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+#ifdef _MSC_VER
             int registers[4] = {};
             __cpuid(registers, 0);
             if (registers[0] < 7)
@@ -25,14 +25,12 @@ namespace runner::platform
             }
             __cpuidex(registers, 7, 0);
             return (static_cast<unsigned>(registers[1]) & AVX512BWBit) != 0;
-#elif defined(__x86_64__) || defined(__i386__)
+#else
             unsigned eax = 0;
             unsigned ebx = 0;
             unsigned ecx = 0;
             unsigned edx = 0;
             return __get_cpuid_count(7, 0, &eax, &ebx, &ecx, &edx) && (ebx & AVX512BWBit) != 0;
-#else
-            return false;
 #endif
         }
     }

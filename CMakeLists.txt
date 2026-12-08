@@ -100,14 +100,10 @@ add_library(bRunnerObjects OBJECT
     src/nv2a/TextureFormat.cpp
     src/nv2a/VertexCache.cpp
     src/platform/AudioOutput.cpp
-    src/platform/CPUFeatures.cpp
     src/platform/Gamepads.cpp
-    src/platform/LogOutput.cpp
     src/platform/Paths.cpp
     src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
-    src/platform/Terminal.cpp
-    src/platform/ThreadName.cpp
     src/platform/Window.cpp
     src/render/Renderer.cpp
     src/runtime/ModVersion.cpp
@@ -131,6 +127,29 @@ add_library(bRunnerObjects OBJECT
     src/shader/spirv/ShaderWriter.cpp
     src/xinput/XInput.cpp
 )
+
+# What differs between systems and processors, in a folder for each: Android takes its own
+# file where it has one, and posix's otherwise.
+if(WIN32)
+    set(RUNNER_PLATFORMS windows)
+elseif(ANDROID)
+    set(RUNNER_PLATFORMS android posix)
+else()
+    set(RUNNER_PLATFORMS posix)
+endif()
+foreach(RUNNER_UNIT IN ITEMS platform/LogOutput platform/Paths platform/Restart platform/SharedLibrary platform/Terminal platform/ThreadName platform/VulkanLibrary)
+    get_filename_component(RUNNER_UNIT_FOLDER ${RUNNER_UNIT} DIRECTORY)
+    get_filename_component(RUNNER_UNIT_NAME ${RUNNER_UNIT} NAME)
+    foreach(RUNNER_PLATFORM IN LISTS RUNNER_PLATFORMS)
+        set(RUNNER_UNIT_SOURCE src/${RUNNER_UNIT_FOLDER}/${RUNNER_PLATFORM}/${RUNNER_UNIT_NAME}.cpp)
+        if(EXISTS ${PROJECT_SOURCE_DIR}/${RUNNER_UNIT_SOURCE})
+            target_sources(bRunnerObjects PRIVATE ${RUNNER_UNIT_SOURCE})
+            break()
+        endif()
+    endforeach()
+endforeach()
+# The processor bJIT translates for, amd64 or aarch64.
+target_sources(bRunnerObjects PRIVATE src/platform/${BJIT_HOST_ARCHITECTURE}/CPUFeatures.cpp src/nv2a/${BJIT_HOST_ARCHITECTURE}/ContentHash.cpp src/nv2a/${BJIT_HOST_ARCHITECTURE}/IndexBounds.cpp)
 target_include_directories(bRunnerObjects PUBLIC src "${PROJECT_SOURCE_DIR}/include")
 # The Khronos headers only; the Vulkan loader is opened at run time.
 target_include_directories(bRunnerObjects SYSTEM PUBLIC

@@ -1,55 +1,21 @@
 #include "render/vulkan/VulkanLoader.hpp"
 
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#endif
+#include "platform/VulkanLibrary.hpp"
+
+#include <utility>
 
 namespace runner::render
 {
-    namespace
-    {
-        void* openLibrary()
-        {
-#ifdef _WIN32
-            return LoadLibraryA("vulkan-1.dll");
-#else
-            void* library = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
-            return library ? library : dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
-#endif
-        }
-
-        void* librarySymbol(void* library, const char* name)
-        {
-#ifdef _WIN32
-            return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(library), name));
-#else
-            return dlsym(library, name);
-#endif
-        }
-
-        void closeLibrary(void* library)
-        {
-#ifdef _WIN32
-            FreeLibrary(static_cast<HMODULE>(library));
-#else
-            dlclose(library);
-#endif
-        }
-    }
-
     std::unique_ptr<VulkanLoader> VulkanLoader::load()
     {
-        void* library = openLibrary();
+        std::optional<platform::SharedLibrary> library = platform::openVulkanLibrary();
         if (!library)
         {
             return nullptr;
         }
-        std::unique_ptr<VulkanLoader> loader(new VulkanLoader(library));
-        loader->vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(librarySymbol(library, "vkGetInstanceProcAddr"));
+        const auto getInstanceProcAddr = library->function<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+        std::unique_ptr<VulkanLoader> loader(new VulkanLoader(std::move(*library)));
+        loader->vkGetInstanceProcAddr = getInstanceProcAddr;
         if (!loader->vkGetInstanceProcAddr)
         {
             return nullptr;
@@ -66,15 +32,12 @@ namespace runner::render
         return loader;
     }
 
-    VulkanLoader::VulkanLoader(void* library) noexcept :
-        m_Library(library)
+    VulkanLoader::VulkanLoader(platform::SharedLibrary library) noexcept :
+        m_Library(std::move(library))
     {
     }
 
-    VulkanLoader::~VulkanLoader()
-    {
-        closeLibrary(m_Library);
-    }
+    VulkanLoader::~VulkanLoader() = default;
 
     bool VulkanLoader::loadInstanceFunctions(VkInstance instance)
     {
