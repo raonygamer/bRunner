@@ -9,6 +9,7 @@
 
 # user's own game files
 /assets/
+/storage/
 
 # code derived from the game, left over from the static recompiler
 /generated/
