@@ -52,7 +52,7 @@ namespace runner
             switch (category)
             {
             case bjit::LogCategory::Translation:
-                return { "bJIT jit", "\x1b[36m" };
+                return { "bJIT", "\x1b[36m" };
             case bjit::LogCategory::Optimization:
                 return { "bJIT magnum", "\x1b[1;35m" };
             case bjit::LogCategory::Invalidation:
