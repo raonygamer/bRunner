@@ -552,7 +552,10 @@ namespace runner::nv2a
             binding.Sampler = samplerOf(m_Kelvin, stage, levels);
             if (materialLevels)
             {
+                binding.Sampler.Minify = render::Filter::Linear;
+                binding.Sampler.Magnify = render::Filter::Linear;
                 binding.Sampler.Mipmap = render::MipmapMode::Linear;
+                binding.Sampler.LevelBias = 0.0f;
             }
             key.Textures[stage] = kind;
             key.AlphaKill |= static_cast<std::uint8_t>((control0 >> 2 & 1) << stage);
