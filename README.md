@@ -66,7 +66,7 @@ Use your own copy of the game: an image of its disc, as an `.iso` made by extrac
 
 Options are written `--name=value`, and switches also as `--name` alone; `--help` lists them:
 - `--game=<disc image, folder or default.xbe>`, `--hdd=<folder>` and `--mods=<folder>` put the game, the hard disk and the mods elsewhere. A bare argument is the game too.
-- `RUNNER_MODS_DIR` names the mods folder where `--mods` does not. The build sets it to the repository's `run/mods` and builds the runtime there, as it does mods built against it, unless it is set already.
+- `RUNNER_MODS_DIR` names the mods folder where `--mods` does not. Where it is not set, debug builds set it to the repository's `run/mods` and build the runtime there, as they do mods built against it; other builds keep theirs beside the executable. `tools/package-mods.sh` builds the runtime for Linux, through `linux-debug`, and for Windows, through `windows-cross`, into the same folder, as a package carries each system's library.
 - A build's `bin` folder also has `brunner.sh` (`brunner.cmd` on Windows), which runs bRunner on the repository's `run` folder: the game's image as `run/game.iso`, the hard disk in `run/storage` and the mods in `run/mods`, through `RUNNER_MODS_DIR`. Only the image, the runtime and the mods built there stay out of Git. Other arguments are passed on.
 - `--console-timing` keeps the console's 30 frames a second and steps of a thirtieth, for comparing.
 - `--uncapped` lets the game's frames go without waiting for vertical blanks, and presents without vertical sync where the driver can, to measure how fast it runs, whatever vertical sync and frame rate limit the runtime sets. The game's own timing is left as it is, so it runs faster than it should.

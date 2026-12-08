@@ -178,14 +178,20 @@ else()
 endif()
 
 # A script beside the executable that starts it on the repository's run folder: the game,
-# run/game.iso, the user's own, the hard disk, run/storage, and the mods, run/mods, through
+# run/game.iso, the user's own, the hard disk, run/storage, and the mods, through
 # RUNNER_MODS_DIR, which the runtime and mods are built into as well. A RUNNER_MODS_DIR set
-# in the environment is kept.
+# in the environment is kept; otherwise debug builds, the ones played in development, use
+# run/mods, and others mods beside the executable, so that they do not replace the
+# debug runtime there. tools/package-mods.sh builds each system's runtime into run/mods.
 set(BRUNNER_RUN_DIR "${PROJECT_SOURCE_DIR}/run")
-if(NOT DEFINED ENV{RUNNER_MODS_DIR} OR "$ENV{RUNNER_MODS_DIR}" STREQUAL "")
+if((NOT DEFINED ENV{RUNNER_MODS_DIR} OR "$ENV{RUNNER_MODS_DIR}" STREQUAL "") AND CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(ENV{RUNNER_MODS_DIR} "${BRUNNER_RUN_DIR}/mods")
 endif()
-file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" BRUNNER_MODS_DIR)
+if(DEFINED ENV{RUNNER_MODS_DIR} AND NOT "$ENV{RUNNER_MODS_DIR}" STREQUAL "")
+    file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" BRUNNER_MODS_DIR)
+else()
+    set(BRUNNER_MODS_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods")
+endif()
 file(TO_NATIVE_PATH "${BRUNNER_MODS_DIR}" BRUNNER_MODS_DIR_NATIVE)
 if(WIN32)
     file(TO_NATIVE_PATH "${BRUNNER_RUN_DIR}" BRUNNER_RUN_DIR_NATIVE)
