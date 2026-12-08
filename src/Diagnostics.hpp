@@ -13,7 +13,8 @@ namespace runner
     //
     // The title's debug output and the kernel's diagnostics always show. --log adds
     // more, as a comma-separated list of: jit (blocks translated), magnum (what Magnum did to
-    // them), drops (translations dropped), links (exits linked, which are many), threads,
+    // them), drops (translations dropped), links (exits linked, which are many), coherence
+    // (where blocks differ from their reference; see --enforce-coherence), threads,
     // memory, files and sections (what the title asks the kernel for), and bjit, bkrnl and
     // all for each library's or everything.
     class Diagnostics

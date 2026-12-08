@@ -31,6 +31,7 @@ namespace runner
             Name{ "magnum", static_cast<bjit::LogCategories>(bjit::LogCategory::Optimization), 0 },
             Name{ "drops", static_cast<bjit::LogCategories>(bjit::LogCategory::Invalidation), 0 },
             Name{ "links", static_cast<bjit::LogCategories>(bjit::LogCategory::Linking), 0 },
+            Name{ "coherence", static_cast<bjit::LogCategories>(bjit::LogCategory::Coherence), 0 },
             Name{ "threads", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Threads) },
             Name{ "memory", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Memory) },
             Name{ "files", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Files) },
@@ -59,6 +60,8 @@ namespace runner
                 return { "bJIT drop", "\x1b[33m" };
             case bjit::LogCategory::Linking:
                 return { "bJIT link", "\x1b[2;34m" };
+            case bjit::LogCategory::Coherence:
+                return { "bJIT coherence", "\x1b[1;31m" };
             }
             return { "bJIT", "" };
         }
@@ -150,7 +153,7 @@ namespace runner
             }
             if (!known)
             {
-                logLine("--log: unknown category {}; categories: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
+                logLine("--log: unknown category {}; categories: jit, magnum, drops, links, coherence, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
             }
         }
         // Release builds leave the libraries' logs out, as they cost a check on hot paths.
