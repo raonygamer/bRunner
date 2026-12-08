@@ -34,6 +34,9 @@ namespace runner::platform
         // Stopping, and applying the pointer's and the text's state.
         const std::uint32_t events = SDL_RegisterEvents(2);
         const std::string name(title);
+        // The game is landscape only: on phones, either way round, whatever the user's
+        // rotation lock holds; desktops ignore it.
+        SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
         SDL_Window* window = SDL_CreateWindow(name.c_str(), static_cast<int>(size.Width), static_cast<int>(size.Height), SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!window || events == 0)
         {
@@ -97,6 +100,15 @@ namespace runner::platform
             return VK_NULL_HANDLE;
         }
         return surface;
+    }
+
+    bool Window::hasSurface() const noexcept
+    {
+#ifdef __ANDROID__
+        return SDL_GetPointerProperty(SDL_GetWindowProperties(m_Window), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr) != nullptr;
+#else
+        return true;
+#endif
     }
 
     PixelSize Window::pixelSize() const noexcept

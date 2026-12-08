@@ -1,7 +1,8 @@
 #include "Log.hpp"
 
-#include <cstdio>
-#include <print>
+#include "platform/LogOutput.hpp"
+
+#include <format>
 
 #ifndef NDEBUG
 #include <atomic>
@@ -35,10 +36,10 @@ namespace runner
         if (logTimings())
         {
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - s_Start).count();
-            std::println(stderr, "[{:10.3f}] {}", seconds, line);
+            platform::writeLogLine(std::format("[{:10.3f}] {}", seconds, line));
             return;
         }
 #endif
-        std::println(stderr, "{}", line);
+        platform::writeLogLine(line);
     }
 }

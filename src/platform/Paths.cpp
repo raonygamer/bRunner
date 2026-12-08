@@ -89,7 +89,11 @@ namespace runner::platform
 
     std::filesystem::path perfMapPath()
     {
-#ifdef __linux__
+#if defined(__ANDROID__)
+        // The app's own cache folder, which run-as reads: an app has no /tmp.
+        const std::filesystem::path cache = cacheDirectory();
+        return cache.empty() ? std::filesystem::path() : cache / std::format("perf-{}.map", getpid());
+#elif defined(__linux__)
         return std::format("/tmp/perf-{}.map", getpid());
 #else
         return {};

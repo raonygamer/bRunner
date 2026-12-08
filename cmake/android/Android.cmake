@@ -1,0 +1,89 @@
+# bRunner on Android: libmain.so, which SDL's activity runs, and the APK, bRunner.apk in the
+# build's folder, built when the Android SDK is found: ANDROID_HOME or ANDROID_SDK_ROOT, with
+# a build-tools folder and a platform's android.jar.
+
+# The system log, where bRunner's log goes.
+target_link_libraries(bRunnerObjects PUBLIC log)
+target_link_libraries(bRunnerCore PRIVATE log)
+
+add_library(main SHARED src/platform/android/Main.cpp)
+target_link_libraries(main PRIVATE bRunnerCore SDL3::Headers)
+target_include_directories(main PRIVATE src)
+target_compile_features(main PRIVATE cxx_std_23)
+set_target_properties(main PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_options(main PRIVATE -Wall -Wextra -Wpedantic)
+
+set(BRUNNER_ANDROID_PACKAGE "dev.raony.brunner" CACHE STRING "The Android package's name")
+set(BRUNNER_ANDROID_TARGET_SDK 35 CACHE STRING "The Android API level the package targets")
+string(REGEX REPLACE "^android-" "" BRUNNER_ANDROID_MIN_SDK "${ANDROID_PLATFORM}")
+
+set(sdk "")
+foreach(variable ANDROID_HOME ANDROID_SDK_ROOT)
+    if(sdk STREQUAL "" AND DEFINED ENV{${variable}} AND IS_DIRECTORY "$ENV{${variable}}")
+        set(sdk "$ENV{${variable}}")
+    endif()
+endforeach()
+set(BRUNNER_ANDROID_SDK "${sdk}" CACHE PATH "The Android SDK, for the APK")
+
+# The newest build tools and platform.
+set(tools "")
+set(jar "")
+if(IS_DIRECTORY "${BRUNNER_ANDROID_SDK}")
+    file(GLOB versions LIST_DIRECTORIES true "${BRUNNER_ANDROID_SDK}/build-tools/*")
+    list(SORT versions COMPARE NATURAL ORDER DESCENDING)
+    foreach(folder IN LISTS versions)
+        if(tools STREQUAL "" AND EXISTS "${folder}/aapt2" AND EXISTS "${folder}/d8" AND EXISTS "${folder}/apksigner" AND EXISTS "${folder}/zipalign")
+            set(tools "${folder}")
+        endif()
+    endforeach()
+    file(GLOB platforms LIST_DIRECTORIES true "${BRUNNER_ANDROID_SDK}/platforms/android-*")
+    list(SORT platforms COMPARE NATURAL ORDER DESCENDING)
+    foreach(folder IN LISTS platforms)
+        if(jar STREQUAL "" AND EXISTS "${folder}/android.jar")
+            set(jar "${folder}/android.jar")
+        endif()
+    endforeach()
+endif()
+find_package(Java COMPONENTS Development QUIET)
+find_program(BRUNNER_ZIP zip)
+find_program(BRUNNER_KEYTOOL keytool)
+
+if(tools STREQUAL "" OR jar STREQUAL "" OR NOT Java_JAVAC_EXECUTABLE OR NOT BRUNNER_ZIP OR NOT BRUNNER_KEYTOOL)
+    message(STATUS "bRunner: no APK; it needs the Android SDK's build tools and a platform (ANDROID_HOME), javac, zip and keytool")
+    return()
+endif()
+message(STATUS "bRunner: APK with ${tools} and ${jar}")
+
+configure_file(src/platform/android/AndroidManifest.xml.in "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" @ONLY)
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(debuggable ON)
+else()
+    set(debuggable OFF)
+endif()
+set(java_sources "${PROJECT_SOURCE_DIR}/vendor/SDL/android-project/app/src/main/java" "${PROJECT_SOURCE_DIR}/src/platform/android/java")
+file(GLOB_RECURSE java_files CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/platform/android/java/*.java ${PROJECT_SOURCE_DIR}/vendor/SDL/android-project/app/src/main/java/*.java)
+if(DEFINED ENV{HOME})
+    set(keystore "$ENV{HOME}/.android/debug.keystore")
+else()
+    set(keystore "${CMAKE_BINARY_DIR}/android/debug.keystore")
+endif()
+set(apk "${CMAKE_BINARY_DIR}/bRunner.apk")
+add_custom_command(OUTPUT "${apk}"
+    COMMAND "${CMAKE_COMMAND}"
+        "-DSDK_TOOLS=${tools}"
+        "-DANDROID_JAR=${jar}"
+        "-DJAVAC=${Java_JAVAC_EXECUTABLE}"
+        "-DMANIFEST=${CMAKE_BINARY_DIR}/android/AndroidManifest.xml"
+        "-DJAVA_SOURCES=${java_sources}"
+        "-DLIBRARIES_DIR=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
+        "-DCXX_SHARED=${CMAKE_SYSROOT}/usr/lib/aarch64-linux-android/libc++_shared.so"
+        "-DMIN_SDK=${BRUNNER_ANDROID_MIN_SDK}"
+        "-DDEBUGGABLE=${debuggable}"
+        "-DKEYSTORE=${keystore}"
+        "-DWORK=${CMAKE_BINARY_DIR}/android/package"
+        "-DOUTPUT=${apk}"
+        -P "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    DEPENDS main bRunnerCore bJIT::Shared bKRNL::Shared ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    COMMENT "Packaging bRunner.apk"
+    VERBATIM)
+add_custom_target(bRunnerApk ALL DEPENDS "${apk}")

@@ -10,6 +10,7 @@
 #include <limits>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace runner::render
 {
@@ -726,6 +727,41 @@ namespace runner::render
         m_Lost = true;
     }
 
+    void VulkanRenderer::loseSurface()
+    {
+        const VulkanLoader& vk = *m_Vulkan;
+        logLine("vulkan: surface lost, waiting for the window");
+        vk.vkDeviceWaitIdle(m_Device);
+        destroySwapchain();
+        vk.vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
+        m_Surface = VK_NULL_HANDLE;
+        m_SurfaceLost = true;
+    }
+
+    bool VulkanRenderer::restoreSurface()
+    {
+        if (!m_SurfaceLost || !m_Window->hasSurface())
+        {
+            return false;
+        }
+        const VulkanLoader& vk = *m_Vulkan;
+        m_Surface = m_Window->createVulkanSurface(m_Instance);
+        VkBool32 supported = VK_FALSE;
+        if (m_Surface && (vk.vkGetPhysicalDeviceSurfaceSupportKHR(m_PhysicalDevice, m_QueueFamily, m_Surface, &supported) != VK_SUCCESS || !supported))
+        {
+            vk.vkDestroySurfaceKHR(m_Instance, m_Surface, nullptr);
+            m_Surface = VK_NULL_HANDLE;
+        }
+        if (!m_Surface)
+        {
+            return false;
+        }
+        logLine("vulkan: surface restored");
+        m_SurfaceLost = false;
+        m_SwapchainStale = true;
+        return true;
+    }
+
     void VulkanRenderer::createTarget(TargetHandle handle, const TargetDescription& description)
     {
         const VulkanLoader& vk = *m_Vulkan;
@@ -1173,11 +1209,20 @@ namespace runner::render
         {
             return false;
         }
+        // Images are blitted to, which cannot rotate them: where the display is turned from
+        // its panel, as a phone's is in landscape, they are made as the window is, and the
+        // system turns them as it shows them.
+        const VkSurfaceTransformFlagBitsKHR transform = (capabilities.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : capabilities.currentTransform;
         VkExtent2D extent = capabilities.currentExtent;
         if (extent.width == std::numeric_limits<std::uint32_t>::max())
         {
             extent.width = std::clamp(window.Width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
             extent.height = std::clamp(window.Height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+        }
+        else if ((extent.width > extent.height) != (window.Width > window.Height) && extent.width != extent.height)
+        {
+            // A current extent given as the panel is turned, not as the window is.
+            std::swap(extent.width, extent.height);
         }
         if (extent.width == 0 || extent.height == 0)
         {
@@ -1248,7 +1293,7 @@ namespace runner::render
             .imageArrayLayers = 1,
             .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
             .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
-            .preTransform = capabilities.currentTransform,
+            .preTransform = transform,
             .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
             .presentMode = m_PresentMode,
             .clipped = VK_TRUE,
@@ -1377,6 +1422,10 @@ namespace runner::render
         // Acquire an image to present into, where there is a window to show it in and the
         // frame is to be shown.
         std::optional<std::uint32_t> imageIndex;
+        if (present.Shown && !m_Surface)
+        {
+            restoreSurface();
+        }
         if (present.Shown && m_Surface && updateSwapchain())
         {
             std::uint32_t index = 0;
@@ -1389,6 +1438,10 @@ namespace runner::render
             else if (acquired == VK_ERROR_OUT_OF_DATE_KHR)
             {
                 m_SwapchainStale = true;
+            }
+            else if (acquired == VK_ERROR_SURFACE_LOST_KHR)
+            {
+                loseSurface();
             }
             else
             {
@@ -1474,6 +1527,10 @@ namespace runner::render
             if (presented == VK_SUBOPTIMAL_KHR || presented == VK_ERROR_OUT_OF_DATE_KHR)
             {
                 m_SwapchainStale = true;
+            }
+            else if (presented == VK_ERROR_SURFACE_LOST_KHR)
+            {
+                loseSurface();
             }
             else if (presented != VK_SUCCESS)
             {

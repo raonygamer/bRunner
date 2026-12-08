@@ -17,6 +17,7 @@ bRunner is incomplete. On Linux, BLACK plays its videos and menus at full speed 
 - The game counts its time in console frames. The runtime gives its timer a step of real time, capped at the console's, and adjusts what the game counts per frame so that physics, debris, sounds, weapons, movement, the menus and the films keep the console's speed at any frame rate; bRunner's frames then wait for the display rather than the console's interval (`--console-timing` keeps the console's timing). Without a runtime, the game runs unfixed at the console's 30 frames a second.
 - There is no OpenGL backend yet, so a system without Vulkan 1.1 and the extensions below runs the game without rendering.
 - The Windows build, cross-compiled from Linux, runs the game under Wine, which serves only as a test harness; it has not been run on Windows itself yet.
+- The Android build, on AArch64 through bJIT's AArch64 backend, plays the game on a phone with Vulkan, sound and controllers, but its processor is the limit: on a Snapdragon 8 Elite it falls below 30 frames a second at times. Saves copied over USB into the shared files folder belong to the shell, which the app may not write, so a hard disk in the app's own folder is used for now, and the picture is rotated by the system's compositor rather than by bRunner.
 
 ## Requirements
 
@@ -25,7 +26,7 @@ For about 60 frames a second:
 - Processor: x86-64, with 2 cores and 4 threads, as fast as an Intel Core i5 or i7 of the third generation (2012) or faster. Processors with BMI2 (Intel from 2013, AMD from 2015) track the game's writes with fewer instructions. In a level of the first mission, BLACK ran at 134 frames a second on one thread of a Zen 5 core limited to 1.2 GHz, and at 351 on two of its cores and four threads at that clock.
 - Memory: 1 GB of free RAM; bRunner used 330 MB in that level.
 - Graphics: Vulkan 1.1 with the extensions under [Building](#building), and 512 MB of video memory; it used 130 MB in that level at a render scale of 0.3, and uses more at higher scales and resolutions.
-- System: Linux. The Windows build has only run under Wine so far.
+- System: Linux. The Windows build has only run under Wine so far; the Android build runs, but below these frame rates.
 
 ## Building
 
@@ -49,6 +50,16 @@ To build for Windows from Linux, with clang-cl, lld-link and the Windows SDK and
 XWIN_ROOT=<xwin splat output> cmake --preset windows-cross
 cmake --build --preset windows-cross
 ```
+
+To build the Android app for AArch64, with the NDK (`ANDROID_NDK_HOME`) and, for the APK, the SDK's build tools and a platform (`ANDROID_HOME`), Java and `zip`, signed with the debug key in `~/.android/debug.keystore`:
+
+```sh
+ANDROID_NDK_HOME=<ndk> ANDROID_HOME=<sdk> cmake --preset android-a64-debug
+cmake --build --preset android-a64-debug
+adb install -r out/build/android-a64-debug/bRunner.apk
+```
+
+The app, `dev.raony.brunner`, runs `game.iso` from its shared files folder (`Android/data/dev.raony.brunner/files`) and loads mods from its own files folder, as Android loads code only from there; the build puts its runtime in `out/build/android-a64-debug/mods`, to copy there with `adb` and `run-as`. Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`. Its log goes to logcat, under the tag `bRunner`.
 
 bJIT and bKRNL are built as shared libraries, `libbJIT.so` and `libbKRNL.so` on Linux and `bJIT.dll` and `bKRNL.dll` on Windows, which bRunner loads from its own folder: copy them with it. The runtime is built into `mods/bundled/blackout-runtime` beside the executable; copy the `mods` folder with it too.
 
@@ -75,7 +86,7 @@ Options are written `--name=value`, and switches also as `--name` alone; `--help
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine; `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `--magnum=<off, translation or background>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all; as blocks are first translated, the default; or only the hot ones, on a thread of its own while the game runs. The last two report at exit what they rewrote.
 - `--log=<categories>` shows more of what bJIT and bKRNL do, on standard error and in color on a terminal, as a comma-separated list: `jit` for the blocks translated, `magnum` for what bJIT's optimizer did to them, `drops` for translations dropped, `links` for exits linked, which are many; `threads`, `memory`, `files` and `sections` for what the game asks the kernel for; or `bjit`, `bkrnl` and `all`. The game's debug output and the kernel's warnings always show. The rest costs a check where bJIT translates and links and where the game calls the kernel, so only debug builds have it by default: configure with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON` to have it in a release build. `timings`, in debug builds only, starts each line bRunner, the runtime and mods log with the seconds since bRunner started; release builds leave it out. The same lines reach the runtime through its log feed (`runner::Context::Logs`), which keeps the last thousand or so and asks bJIT and bKRNL for more categories only while a reader wants them: the runtime's F8 console and F9 toasts show it.
-- `--perf-map` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, so that profilers can name the title's code.
+- `--perf-map` writes a map of the translated code to `/tmp/perf-<pid>.map` on Linux, and to `perf-<pid>.map` in the app's cache folder on Android, so that profilers can name the title's code.
 
 The Vulkan backend's checks stay environment variables: `RUNNER_VULKAN_VALIDATION=1` turns on the Vulkan validation layer where it is installed, `RUNNER_FALLBACK_SHADERS=always` draws everything with the general shaders, to check them against the specialized ones, and `0` turns them off, and `RUNNER_PUSH_DESCRIPTORS=0` has draws allocate descriptor sets, as on devices without `VK_KHR_push_descriptor`.
 

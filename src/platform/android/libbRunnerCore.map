@@ -1,0 +1,10 @@
+/* What libbRunnerCore.so exports on Android: bRunner's C++ API, which RUNNER_API marks, and
+   JNI_OnLoad, through which SDL, linked in, registers its Java natives. SDL's other symbols,
+   all C, stay its own. */
+{
+    global:
+        _Z*;
+        JNI_OnLoad;
+    local:
+        *;
+};

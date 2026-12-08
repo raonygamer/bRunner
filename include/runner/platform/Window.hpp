@@ -123,6 +123,10 @@ namespace runner::platform
         std::vector<const char*> vulkanInstanceExtensions() const;
         // A surface for the window on instance, or VK_NULL_HANDLE. The caller destroys it.
         VkSurfaceKHR createVulkanSurface(VkInstance instance) const;
+        // Whether the system has a surface for the window to show it on: on Android, not
+        // while the app is in the background, which takes it away, losing the Vulkan surface
+        // made on it; elsewhere, always. Thread-safe.
+        bool hasSurface() const noexcept;
 
         // Shows title in the window's title bar. On the main thread.
         void setTitle(std::string_view title);

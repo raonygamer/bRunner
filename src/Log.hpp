@@ -17,13 +17,14 @@ namespace runner
     bool logTimings() noexcept;
 #endif
 
-    // Writes line on standard error, and nowhere else.
+    // Writes line where the system shows diagnostics (platform::writeLogLine), and nowhere
+    // else.
     void writeLine(std::string_view line);
 
     // Gives line to the log feed, LogControl's, where it runs (LogControl.cpp).
     void publishLine(LogSource source, std::uint32_t category, std::string_view line);
 
-    // Diagnostics for whoever runs bRunner, a line at a time on standard error, and in the
+    // Diagnostics for whoever runs bRunner, a line at a time where the system shows them, and in the
     // log feed.
     template <typename... Arguments>
     void logLine(std::format_string<Arguments...> format, Arguments&&... arguments)

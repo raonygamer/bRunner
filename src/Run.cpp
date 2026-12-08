@@ -91,7 +91,7 @@ namespace
         const auto line = runner::CommandLine::parse(std::span<const char* const>(argv + 1, argv + argc));
         if (!line)
         {
-            std::println(stderr, "bRunner: {}\n\n{}", line.error(), runner::CommandLine::usage());
+            runner::writeLine(std::format("bRunner: {}\n\n{}", line.error(), runner::CommandLine::usage()));
             return EXIT_FAILURE;
         }
         if (line->ShowHelp)

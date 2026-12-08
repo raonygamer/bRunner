@@ -100,7 +100,7 @@ namespace runner
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", switchOf(&RunnerOptions::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", switchOf(&RunnerOptions::Uncapped) },
-                { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux.", switchOf(&RunnerOptions::PerfMap) },
+                { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux, perf-<pid>.map in the app's cache folder on Android.", switchOf(&RunnerOptions::PerfMap) },
                 { "write-tracking", "", "Tracks the game's writes to its memory, so that textures and vertices are checked only when written. On by default.", switchOf(&RunnerOptions::WriteTracking) },
                 { "translation-rules", "", "Lets the runtime translate the game's instructions its own way where that is faster. On by default; off for comparing.", switchOf(&RunnerOptions::TranslationRules) },
                 { "gpu-threads", "<0, 1 or 2>", "Threads for the NV2A layer and the renderer apart from the game's: one each, one for both, or none. Default: 2 on processors that run six threads or more at once, else 1.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>

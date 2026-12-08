@@ -102,6 +102,7 @@ add_library(bRunnerObjects OBJECT
     src/platform/AudioOutput.cpp
     src/platform/CPUFeatures.cpp
     src/platform/Gamepads.cpp
+    src/platform/LogOutput.cpp
     src/platform/Paths.cpp
     src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
@@ -149,7 +150,11 @@ target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_include_directories(bRunnerCore SYSTEM PUBLIC vendor/Vulkan-Headers/include vendor/SPIRV-Headers/include)
 target_link_libraries(bRunnerCore PUBLIC bJIT::Shared PRIVATE bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 set_target_properties(bRunnerCore PROPERTIES OUTPUT_NAME bRunnerCore)
-if(NOT WIN32)
+if(ANDROID)
+    # SDL's symbols stay its own but JNI_OnLoad, which registers its Java natives.
+    target_link_options(bRunnerCore PRIVATE "LINKER:--version-script=${PROJECT_SOURCE_DIR}/src/platform/android/libbRunnerCore.map" "LINKER:--no-undefined")
+    set_property(TARGET bRunnerCore APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/src/platform/android/libbRunnerCore.map")
+elseif(NOT WIN32)
     # The static libraries' symbols, SDL's among them, stay its own.
     target_link_options(bRunnerCore PRIVATE "LINKER:--exclude-libs,ALL" "LINKER:--no-undefined")
 endif()
@@ -175,6 +180,10 @@ if(WIN32)
     target_link_options(bRunner PRIVATE /ENTRY:mainCRTStartup)
 else()
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
+endif()
+
+if(ANDROID)
+    include(cmake/android/Android.cmake)
 endif()
 
 # The mods folder, RUNNER_MODS_DIR, which bRunner reads to load mods, and the runtime and

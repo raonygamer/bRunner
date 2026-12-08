@@ -112,6 +112,11 @@ namespace runner::platform
             return EXIT_SUCCESS;
         }
         return waitForRuns();
+#elif defined(__ANDROID__)
+        // The process is the app's, started by the system, not one bRunner can start again.
+        (void)argv;
+        logLine("bRunner: restart unavailable on Android; start bRunner again");
+        return EXIT_SUCCESS;
 #else
         // argv ends with a null, as main receives it.
         execv("/proc/self/exe", argv);

@@ -255,6 +255,10 @@ namespace runner::render
         VkFormat vulkanFormat(Format format) const;
         std::uint32_t memoryType(std::uint32_t allowed, VkMemoryPropertyFlags wanted) const;
         void fail(const char* operation, VkResult result);
+        // Lets the lost surface and its swapchain go, and makes a new surface once the
+        // window has one again: false until then.
+        void loseSurface();
+        bool restoreSurface();
 
         std::unique_ptr<VulkanLoader> m_Vulkan;
         platform::Window* m_Window;
@@ -315,5 +319,8 @@ namespace runner::render
         Capabilities m_Capabilities;
         // Set when the device fails; recording stops, and the title keeps running.
         bool m_Lost = false;
+        // Set when the window's surface is lost, as Android takes it away in the background:
+        // frames are not shown until the window has one again, and a new surface is made.
+        bool m_SurfaceLost = false;
     };
 }
