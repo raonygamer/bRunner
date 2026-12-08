@@ -122,6 +122,9 @@ namespace runner
         // Interprets the title's code instead of translating it: many times slower, for
         // checking bJIT's lifter against the whole game.
         bool Interpreted = false;
+        // Lowers the title's code from bJIT's bIL rather than re-encoding it, for checking
+        // and measuring the lowering against the whole game.
+        bool Lowered = false;
         // The threads the NV2A layer and the renderer work on apart from the title's, from 0
         // to 2.
         std::uint32_t GPUThreads = 2;
@@ -141,7 +144,7 @@ namespace runner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 16;
+        static constexpr std::uint32_t CurrentVersion = 17;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;

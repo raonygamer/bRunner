@@ -151,6 +151,11 @@ namespace
             bjit::setExecutionMode(bjit::ExecutionMode::Interpreted);
             runner::logLine("bjit: interpreted");
         }
+        else if (options.Lowered)
+        {
+            bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
+            runner::logLine("bjit: lowered");
+        }
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
         // Before the libraries, whose logs it receives, and after which it goes.
         runner::LogControl logs(diagnostics);
