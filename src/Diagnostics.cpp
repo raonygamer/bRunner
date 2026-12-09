@@ -32,6 +32,7 @@ namespace runner
             Name{ "drops", static_cast<bjit::LogCategories>(bjit::LogCategory::Invalidation), 0 },
             Name{ "links", static_cast<bjit::LogCategories>(bjit::LogCategory::Linking), 0 },
             Name{ "coherence", static_cast<bjit::LogCategories>(bjit::LogCategory::Coherence), 0 },
+            Name{ "lowering", static_cast<bjit::LogCategories>(bjit::LogCategory::Lowering), 0 },
             Name{ "threads", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Threads) },
             Name{ "memory", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Memory) },
             Name{ "files", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Files) },
@@ -62,6 +63,8 @@ namespace runner
                 return { "bJIT link", "\x1b[2;34m" };
             case bjit::LogCategory::Coherence:
                 return { "bJIT coherence", "\x1b[1;31m" };
+            case bjit::LogCategory::Lowering:
+                return { "bJIT lowering", "\x1b[2;36m" };
             }
             return { "bJIT", "" };
         }
