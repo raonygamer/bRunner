@@ -83,8 +83,8 @@ namespace runner::d3d
             {
                 frame.registerValue(reg) = value;
             }
-            const bjit::TitleCallResult result = frame.call(function, std::span(arguments.begin(), arguments.size()));
-            if (result.Status != bjit::TitleCallStatus::Returned)
+            const bjit::GuestCallResult result = frame.call(function, std::span(arguments.begin(), arguments.size()));
+            if (result.Status != bjit::GuestCallStatus::Returned)
             {
                 return std::nullopt;
             }
@@ -180,7 +180,7 @@ namespace runner::d3d
             return OutOfMemory;
         }
         std::memset(bjit::toPointer<void>(m_GPUTime), 0, GPUTimeBlock);
-        bjit::TitleWrites::note(m_GPUTime, GPUTimeBlock);
+        bjit::GuestWrites::note(m_GPUTime, GPUTimeBlock);
         device.GPUTime = m_GPUTime;
         device.Push = m_Push.base();
         device.PushThreshold = m_Push.threshold();

@@ -124,8 +124,8 @@ namespace
         }
         if (options.TitleAddressing != "automatic")
         {
-            const auto mode = options.TitleAddressing == "based" ? bjit::TitleAddressing::Based : bjit::TitleAddressing::Identity;
-            if (auto set = bjit::setTitleAddressing(mode); !set)
+            const auto mode = options.TitleAddressing == "based" ? bjit::GuestAddressing::Based : bjit::GuestAddressing::Identity;
+            if (auto set = bjit::setGuestAddressing(mode); !set)
             {
                 runner::logLine("bRunner: {}", set.error().Message);
                 return EXIT_FAILURE;
@@ -186,9 +186,9 @@ namespace
             runner.Release = *revision;
             runner.RunnerVersion = RUNNER_VERSION;
             runner::logLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
-            if (bjit::titleAddressing() == bjit::TitleAddressing::Based)
+            if (bjit::guestAddressing() == bjit::GuestAddressing::Based)
             {
-                runner::logLine("memory: title based at {:#x}", bjit::TitleSpace::base());
+                runner::logLine("memory: title based at {:#x}", bjit::GuestSpace::base());
             }
             else
             {

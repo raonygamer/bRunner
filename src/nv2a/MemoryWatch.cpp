@@ -9,7 +9,7 @@ namespace runner::nv2a
 {
     bool MemoryWatch::attach(bjit::Recompiler& recompiler)
     {
-        if (auto tracked = recompiler.trackTitleWrites(PhysicalWindow, PhysicalSize); !tracked)
+        if (auto tracked = recompiler.trackGuestWrites(PhysicalWindow, PhysicalSize); !tracked)
         {
             logLine("nv2a: write watch unavailable, hashing contents: {}", tracked.error().Message);
             return false;
@@ -26,7 +26,7 @@ namespace runner::nv2a
             return false;
         }
         m_Written.clear();
-        if (!m_Recompiler->takeTitleWrites(address, static_cast<std::uint32_t>(size), m_Written))
+        if (!m_Recompiler->takeGuestWrites(address, static_cast<std::uint32_t>(size), m_Written))
         {
             return false;
         }

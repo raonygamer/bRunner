@@ -180,7 +180,7 @@ namespace runner::dsound
         }
         m_EffectsMemory.push_back(description);
         std::memset(bjit::toPointer<void>(description), 0, descriptionSize);
-        bjit::TitleWrites::note(description, descriptionSize);
+        bjit::GuestWrites::note(description, descriptionSize);
         bjit::store(description, layout::EffectImageDescription{ count, read(at + offsetof(layout::EffectImageDescription, TotalScratchSize)) });
         for (std::uint32_t effect = 0; effect < count; effect++)
         {
@@ -195,7 +195,7 @@ namespace runner::dsound
                 {
                     m_EffectsMemory.push_back(data);
                     std::memset(bjit::toPointer<void>(data), 0, allocated);
-                    bjit::TitleWrites::note(data, allocated);
+                    bjit::GuestWrites::note(data, allocated);
                 }
                 map.Segments[segment] = { data, segmentSize };
             }
@@ -209,8 +209,8 @@ namespace runner::dsound
         for (const Completion& completion : callbacks)
         {
             const std::uint32_t arguments[] = { completion.Context, completion.PacketContext, completion.Status };
-            const bjit::TitleCallResult result = frame.call(completion.Callback, arguments);
-            if (result.Status != bjit::TitleCallStatus::Returned)
+            const bjit::GuestCallResult result = frame.call(completion.Callback, arguments);
+            if (result.Status != bjit::GuestCallStatus::Returned)
             {
                 return;
             }
@@ -231,7 +231,7 @@ namespace runner::dsound
                     return;
                 }
                 std::memset(bjit::toPointer<void>(m_Device), 0, DeviceSize);
-                bjit::TitleWrites::note(m_Device, DeviceSize);
+                bjit::GuestWrites::note(m_Device, DeviceSize);
                 logLine("dsound: device created");
             }
             if (const Address out = frame.argument(1))
@@ -345,7 +345,7 @@ namespace runner::dsound
             if (const Address data = frame.argument(3))
             {
                 std::memset(bjit::toPointer<void>(data), 0, frame.argument(4));
-                bjit::TitleWrites::note(data, frame.argument(4));
+                bjit::GuestWrites::note(data, frame.argument(4));
             }
             frame.returns(OK);
         });
@@ -355,7 +355,7 @@ namespace runner::dsound
             if (const Address levels = frame.argument(1))
             {
                 std::memset(bjit::toPointer<void>(levels), 0, layout::OutputLevelsSize);
-                bjit::TitleWrites::note(levels, layout::OutputLevelsSize);
+                bjit::GuestWrites::note(levels, layout::OutputLevelsSize);
             }
             frame.returns(OK);
         });

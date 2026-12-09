@@ -56,11 +56,11 @@ namespace runner::dsound
                 return;
             }
             std::memset(bjit::toPointer<void>(object), 0, BufferObjectSize);
-            bjit::TitleWrites::note(object, BufferObjectSize);
+            bjit::GuestWrites::note(object, BufferObjectSize);
             if (data)
             {
                 std::memset(bjit::toPointer<void>(data), 0, description.BufferBytes);
-                bjit::TitleWrites::note(data, description.BufferBytes);
+                bjit::GuestWrites::note(data, description.BufferBytes);
             }
             m_Buffers[object] = Buffer{ .References = 1, .OwnedData = data };
             apu::Voice& voice = m_Mixer.addVoice(object);
@@ -132,7 +132,7 @@ namespace runner::dsound
                     return OutOfMemory;
                 }
                 std::memset(bjit::toPointer<void>(voice.Data), 0, bytes);
-                bjit::TitleWrites::note(voice.Data, bytes);
+                bjit::GuestWrites::note(voice.Data, bytes);
             }
             voice.Filter.reset();
             voice.forgetDecoded();

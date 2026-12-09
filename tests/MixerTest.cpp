@@ -21,8 +21,8 @@ namespace runner::tests
 
             explicit SampleMemory(std::uint32_t size)
             {
-                const auto reserved = Recompiler.reserveTitleMemory(0x10000000, 0x20000000, size);
-                if (reserved && Recompiler.commitTitleMemory(*reserved, size))
+                const auto reserved = Recompiler.reserveGuestMemory(0x10000000, 0x20000000, size);
+                if (reserved && Recompiler.commitGuestMemory(*reserved, size))
                 {
                     Base = *reserved;
                 }
