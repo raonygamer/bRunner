@@ -114,8 +114,8 @@ namespace runner
         bool Uncapped = false;
         // Names the translated code where profilers look for it.
         bool PerfMap = false;
-        // Where bJIT writes each block it translates, as the title's code, its bIL and the
-        // host's code; empty for nowhere.
+        // Where bJIT writes each block it translates, a folder each, and what links to what;
+        // empty for nowhere.
         std::filesystem::path TranslationDump;
         // Tracks the title's writes to its memory, so that the GPU knows what changed.
         bool WriteTracking = true;

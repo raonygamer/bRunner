@@ -205,7 +205,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 
   The same lines reach the runtime through its log feed (`runner::Context::Logs`), which keeps the last thousand or so, and asks bJIT and bKRNL for more categories only while a reader wants them. The runtime's F8 console and F9 toasts show it.
 - `--perf-map` writes a map of the translated code, so that profilers can name the title's code: to `/tmp/perf-<pid>.map` on Linux, and to `perf-<pid>.map` in the app's cache folder on Android.
-- `--dump-translation=<folder>` has bJIT write each block it translates to the folder, as the game's code, its bIL and the host's code, linked to each other by line. A thread of its own writes them, and drops blocks rather than make the game wait for the disk.
+- `--dump-translation=<folder>` has bJIT write each block it translates to a folder of its own in the folder (`source.asm`, `lifted.bil`, `optimized.bil`, `target.asm`, linked to each other by line), and `linkings.json`, which lists what links to what. A thread of its own writes them, and drops blocks rather than make the game wait for the disk.
 
 ### Vulkan checks
 
