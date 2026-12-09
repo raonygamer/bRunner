@@ -92,9 +92,9 @@ namespace runner
         constexpr std::array<std::string_view, 3> MagnumModes{ "off", "translation", "background" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
-        const std::array<Option, 18>& options()
+        const std::array<Option, 19>& options()
         {
-            static const std::array<Option, 18> s_Options{ {
+            static const std::array<Option, 19> s_Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
@@ -116,6 +116,7 @@ namespace runner
                 line.Options.Lowered = true;
                 return std::nullopt;
             } },
+                { "capture-coherence", "<folder>", "With enforce-coherence, writes each block that differs to the folder, a file each, for bJIT's lowering tests: its bIL, the state it was entered with and the memory it read or wrote. They hold the game's code and data.", pathOf(&RunnerOptions::CoherenceCapture) },
                 { "gpu-threads", "<0, 1 or 2>", "Threads for the NV2A layer and the renderer apart from the game's: one each, one for both, or none. Default: 2 on processors that run six threads or more at once, else 1.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 std::uint32_t threads = 0;

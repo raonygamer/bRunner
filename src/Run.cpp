@@ -150,6 +150,10 @@ namespace
         {
             bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
             bjit::setCoherenceReference(bjit::CoherenceReference::Interpreted);
+            if (!options.CoherenceCapture.empty())
+            {
+                bjit::setCoherenceCapture(options.CoherenceCapture);
+            }
             runner::logLine("bjit: lowered, checked against the interpreter");
         }
         else if (options.Interpreted)
