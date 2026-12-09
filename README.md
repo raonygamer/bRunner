@@ -29,7 +29,7 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 
 - **Linux** is where bRunner is developed and tested.
 - **Windows** builds are cross-compiled from Linux. Their tests run under Wine, which serves only as a test harness; the game itself has run on Windows.
-- **Android** builds run on AArch64, through bJIT's AArch64 backend. That translation is a first one, direct and unoptimized, and is to be replaced. Other phones are untested.
+- **Android** builds run on aarch64, through bJIT's aarch64 backend. That translation is a first one, direct and unoptimized, and is to be replaced. Other phones are untested.
 
 ### Known gaps
 
@@ -51,7 +51,7 @@ For about 60 frames a second:
 
 | | Minimum |
 | --- | --- |
-| Processor | x86-64, with 2 cores and 4 threads, as fast as an Intel Core i5 or i7 of the third generation (2012) or faster |
+| Processor | amd64, with 2 cores and 4 threads, as fast as an Intel Core i5 or i7 of the third generation (2012) or faster |
 | Memory | 1 GB of free RAM |
 | Graphics | Vulkan 1.1 with the extensions under [Building](#building), and 512 MB of video memory |
 | System | Linux or Windows; the Android build has run only on a recent flagship phone |
@@ -97,25 +97,25 @@ cmake --build --preset windows-cross
 
 ### Android
 
-The Android app is built for AArch64, with:
+The Android app is built for aarch64, with:
 
 - the NDK, named by `ANDROID_NDK_HOME`;
 - for the APK, the SDK's build tools and a platform, named by `ANDROID_HOME`, with Java and `zip`. It is signed with the debug key in `~/.android/debug.keystore`.
 
 ```sh
-ANDROID_NDK_HOME=<ndk> ANDROID_HOME=<sdk> cmake --preset android-a64-debug
-cmake --build --preset android-a64-debug
-adb install -r out/build/android-a64-debug/bRunner.apk
+ANDROID_NDK_HOME=<ndk> ANDROID_HOME=<sdk> cmake --preset android-aarch64-debug
+cmake --build --preset android-aarch64-debug
+adb install -r out/build/android-aarch64-debug/bRunner.apk
 ```
 
-`android-a64-release` builds it with `-O3` and without debug information, through the NDK's toolchain on CMake's own Android support.
+`android-aarch64-release` builds it with `-O3` and without debug information, through the NDK's toolchain on CMake's own Android support.
 
 Only debug builds' APKs are debuggable by default. `-DBRUNNER_ANDROID_DEBUGGABLE=ON` makes a release one debuggable too, so that `run-as` reaches the app's files and profilers attach; the native code is the same.
 
 On the phone:
 
 - The app, `dev.raony.brunner`, runs `game.iso` from its shared files folder, `Android/data/dev.raony.brunner/files`.
-- It loads mods from its own files folder, as Android loads code only from there. The build puts its runtime in `out/build/android-a64-debug/mods`, to copy there with `adb` and `run-as`.
+- It loads mods from its own files folder, as Android loads code only from there. The build puts its runtime in `out/build/android-aarch64-debug/mods`, to copy there with `adb` and `run-as`.
 - Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`.
 - Its log goes to logcat, under the tag `bRunner`.
 
