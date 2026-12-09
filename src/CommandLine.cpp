@@ -10,6 +10,7 @@
 #include <format>
 #include <functional>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <thread>
 
@@ -92,9 +93,9 @@ namespace runner
         constexpr std::array<std::string_view, 3> MagnumModes{ "off", "translation", "background" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
-        const std::array<Option, 19>& options()
+        const std::array<Option, 20>& options()
         {
-            static const std::array<Option, 19> s_Options{ {
+            static const std::array<Option, 20> s_Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
@@ -116,6 +117,22 @@ namespace runner
                 line.Options.Lowered = true;
                 return std::nullopt;
             } },
+                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+            {
+                bjit::LoweringOptimizations without = 0;
+                for (const auto part : std::views::split(value, ','))
+                {
+                    const std::string_view name(part.begin(), part.end());
+                    const bjit::LoweringOptimizations named = bjit::loweringOptimizationNamed(name);
+                    if (named == 0)
+                    {
+                        return std::format("is a list of forms, not {}", name);
+                    }
+                    without |= named;
+                }
+                line.LoweringWithout = without;
+                return std::nullopt;
+            } },
                 { "capture-coherence", "<folder>", "With enforce-coherence, writes each block that differs to the folder, a file each, for bJIT's lowering tests: its bIL, the state it was entered with and the memory it read or wrote. They hold the game's code and data.", pathOf(&RunnerOptions::CoherenceCapture) },
                 { "gpu-threads", "<0, 1 or 2>", "Threads for the NV2A layer and the renderer apart from the game's: one each, one for both, or none. Default: 2 on processors that run six threads or more at once, else 1.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
@@ -128,7 +145,7 @@ namespace runner
                 line.Options.GPUThreads = threads;
                 return std::nullopt;
             } },
-                { "log", "<categories>", "More of what bJIT and bKRNL do, as a comma-separated list: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl or all; timings, in debug builds, starts each line with the seconds since bRunner started.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "log", "<categories>", "More of what bJIT and bKRNL do, as a comma-separated list: jit, magnum, drops, links, coherence, lowering, threads, memory, files, sections, bjit, bkrnl or all; timings, in debug builds, starts each line with the seconds since bRunner started.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 line.Options.Log = value;
                 return std::nullopt;

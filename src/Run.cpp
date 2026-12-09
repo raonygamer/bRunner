@@ -166,6 +166,20 @@ namespace
             bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
             runner::logLine("bjit: lowered");
         }
+        if (line->LoweringWithout != 0)
+        {
+            bjit::setLoweringOptimizations(bjit::AllLoweringOptimizations & ~line->LoweringWithout);
+            std::string names;
+            for (bjit::LoweringOptimizations bit = 1; bit != 0 && bit <= bjit::AllLoweringOptimizations; bit <<= 1)
+            {
+                if ((line->LoweringWithout & bit) != 0)
+                {
+                    names += names.empty() ? "" : ", ";
+                    names += bjit::loweringOptimizationName(static_cast<bjit::LoweringOptimization>(bit));
+                }
+            }
+            runner::logLine("bjit: lowering without {}", names);
+        }
         // What coherence checks find goes to standard error whatever else is logged.
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Coherence.empty() ? options.Log : options.Log + ",coherence");
         // Before the libraries, whose logs it receives, and after which it goes.

@@ -2,6 +2,8 @@
 
 #include <runner/Context.hpp>
 
+#include <bjit/Execution.hpp>
+
 #include <expected>
 #include <span>
 #include <string>
@@ -13,6 +15,9 @@ namespace runner
     struct CommandLine
     {
         RunnerOptions Options;
+        // The optimizations of bJIT's lowering to run without, for telling which of them a
+        // difference comes from. bRunner's own: the runtime has no use for it.
+        bjit::LoweringOptimizations LoweringWithout = 0;
         bool ShowVersion = false;
         bool ShowHelp = false;
 
