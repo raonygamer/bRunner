@@ -114,6 +114,9 @@ namespace runner
         bool Uncapped = false;
         // Names the translated code where profilers look for it.
         bool PerfMap = false;
+        // Where bJIT writes each block it translates, as the title's code, its bIL and the
+        // host's code; empty for nowhere.
+        std::filesystem::path TranslationDump;
         // Tracks the title's writes to its memory, so that the GPU knows what changed.
         bool WriteTracking = true;
         // Lets the runtime translate the title's instructions its own way where that is
@@ -147,7 +150,7 @@ namespace runner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 18;
+        static constexpr std::uint32_t CurrentVersion = 19;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;

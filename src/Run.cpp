@@ -201,6 +201,13 @@ namespace
                     runner::logLine("bRunner: {}", described.error().Message);
                 }
             }
+            if (!options.TranslationDump.empty())
+            {
+                if (auto dumping = recompiler.setTranslationDump(options.TranslationDump); !dumping)
+                {
+                    runner::logLine("bRunner: {}", dumping.error().Message);
+                }
+            }
             const bool paced = !options.Uncapped;
             // Twice the console's 640x480 to start with; the image scales to the window.
             const auto window = runner::platform::Window::create("bRunner", { 1280, 960 });
