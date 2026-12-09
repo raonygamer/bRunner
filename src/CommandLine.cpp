@@ -117,7 +117,7 @@ namespace runner
                 line.Options.Lowered = true;
                 return std::nullopt;
             } },
-                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms, flags. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms, flags, demand. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 bjit::LoweringOptimizations without = 0;
                 for (const auto part : std::views::split(value, ','))
@@ -126,7 +126,7 @@ namespace runner
                     const bjit::LoweringOptimizations named = bjit::loweringOptimizationNamed(name);
                     if (named == 0)
                     {
-                        return std::format("is a list of forms and flags, not {}", name);
+                        return std::format("is a list of forms, flags and demand, not {}", name);
                     }
                     without |= named;
                 }
