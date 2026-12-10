@@ -146,24 +146,7 @@ namespace
             bjit::magnum::setMode(bjit::magnum::Mode::InBackground);
             runner::logLine("magnum: background, hot blocks");
         }
-        if (!options.Coherence.empty())
-        {
-            bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
-            bjit::setCoherenceReference(bjit::CoherenceReference::Interpreted);
-            runner::logLine("bjit: lowered, checked against the interpreter");
-        }
-        else if (options.Interpreted)
-        {
-            bjit::setExecutionMode(bjit::ExecutionMode::Interpreted);
-            runner::logLine("bjit: interpreted");
-        }
-        else if (options.Lowered)
-        {
-            bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
-            runner::logLine("bjit: lowered");
-        }
-        // What coherence checks find goes to standard error whatever else is logged.
-        const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Coherence.empty() ? options.Log : options.Log + ",coherence");
+        const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
         // Before the libraries, whose logs it receives, and after which it goes.
         runner::LogControl logs(diagnostics);
         runner.Logs = &logs;

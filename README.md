@@ -184,9 +184,6 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 - `--write-tracking=off` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine. `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `--magnum=<off, translation or background>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all; as blocks are first translated, the default; or only the hot ones, on a thread of its own while the game runs. The last two report at exit what they rewrote.
-- `--interpreted` has bJIT lift the game's code to bIL and interpret it instead of translating it. It is much slower, and is there to check bJIT's lifter on the whole game.
-- `--lowered` has bJIT lift the game's code to bIL and lower it to host code rather than re-encode it, to check and measure the lowering on the whole game.
-
 **Diagnostics**
 
 - `--log=<categories>` shows more of what bJIT and bKRNL do, on standard error and in color on a terminal, as a comma-separated list:
@@ -205,7 +202,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 
   The same lines reach the runtime through its log feed (`runner::Context::Logs`), which keeps the last thousand or so, and asks bJIT and bKRNL for more categories only while a reader wants them. The runtime's F8 console and F9 toasts show it.
 - `--perf-map` writes a map of the translated code, so that profilers can name the title's code: to `/tmp/perf-<pid>.map` on Linux, and to `perf-<pid>.map` in the app's cache folder on Android.
-- `--dump-translation=<folder>` has bJIT write each block it translates to a folder of its own in the folder (`source.asm`, `lifted.bil`, `optimized.bil`, `target.asm`, linked to each other by line), and `linkings.json`, which lists what links to what. A thread of its own writes them, and drops blocks rather than make the game wait for the disk.
+- `--dump-translation=<folder>` has bJIT write each block it translates to a folder of its own in the folder (`source.asm` and `target.asm`, linked to each other by line), and `linkings.json`, which lists what links to what. A thread of its own writes them, and drops blocks rather than make the game wait for the disk.
 
 ### Vulkan checks
 

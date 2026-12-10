@@ -101,21 +101,9 @@ namespace runner
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", switchOf(&RunnerOptions::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", switchOf(&RunnerOptions::Uncapped) },
                 { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux, perf-<pid>.map in the app's cache folder on Android.", switchOf(&RunnerOptions::PerfMap) },
-                { "dump-translation", "<folder>", "Writes each block bJIT translates to a folder of its own in the folder: the game's code, its bIL before and after Magnum's passes, and the host's code, linked to each other by line; and linkings.json, what links to what. Written on a thread of its own; blocks are dropped rather than wait for the disk.", pathOf(&RunnerOptions::TranslationDump) },
+                { "dump-translation", "<folder>", "Writes each block bJIT translates to a folder of its own in the folder: the game's code and the host's code, linked to each other by line; and linkings.json, what links to what. Written on a thread of its own; blocks are dropped rather than wait for the disk.", pathOf(&RunnerOptions::TranslationDump) },
                 { "write-tracking", "", "Tracks the game's writes to its memory, so that textures and vertices are checked only when written. On by default.", switchOf(&RunnerOptions::WriteTracking) },
                 { "translation-rules", "", "Lets the runtime translate the game's instructions its own way where that is faster. On by default; off for comparing.", switchOf(&RunnerOptions::TranslationRules) },
-                { "interpreted", "", "Interprets the game's code instead of translating it: many times slower, for checking bJIT's lifter against the whole game. Translation rules do not apply.", switchOf(&RunnerOptions::Interpreted) },
-                { "lowered", "", "Lowers the game's code from bJIT's IR rather than re-encoding it, for checking and measuring the lowering against the whole game.", switchOf(&RunnerOptions::Lowered) },
-                { "enforce-coherence", "<interpreted:lowered>", "Runs the game's code lowered, each block checked against the interpreter as it first runs: what differs is logged and made the interpreter's. Slow. The interpreter is the only reference, as only its stores can be undone, and lowered blocks the only ones checked, as only they leave all state where it can be compared.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
-            {
-                if (value != "interpreted:lowered")
-                {
-                    return std::format("is interpreted:lowered, not {}", value);
-                }
-                line.Options.Coherence = value;
-                line.Options.Lowered = true;
-                return std::nullopt;
-            } },
                 { "gpu-threads", "<0, 1 or 2>", "Threads for the NV2A layer and the renderer apart from the game's: one each, one for both, or none. Default: 2 on processors that run six threads or more at once, else 1.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 std::uint32_t threads = 0;
