@@ -185,7 +185,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine. `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `--magnum=<off, translation or background>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all; as blocks are first translated, the default; or only the hot ones, on a thread of its own while the game runs. The last two report at exit what they rewrote.
 - `--interpreted` has bJIT lift the game's code to bIL and interpret it instead of translating it. It is much slower, and is there to check bJIT's lifter on the whole game.
-- `--lowered` has bJIT lift the game's code to bIL and lower it to host code rather than re-encode it, to check and measure the lowering on the whole game. `--lowering-without=forms` lowers without that optimization of the lowering, which leaves the slower code it stands on, to tell where a difference comes from.
+- `--lowered` has bJIT lift the game's code to bIL and lower it to host code rather than re-encode it, to check and measure the lowering on the whole game. `--lowering-without=forms` lowers without that optimization of the lowering, which leaves the slower code it stands on, to tell where a difference comes from, and `--lowering-with=resident` lowers with one bJIT does not start with yet.
 
 **Diagnostics**
 

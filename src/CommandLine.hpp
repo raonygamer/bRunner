@@ -18,6 +18,9 @@ namespace runner
         // The optimizations of bJIT's lowering to run without, for telling which of them a
         // difference comes from. bRunner's own: the runtime has no use for it.
         bjit::LoweringOptimizations LoweringWithout = 0;
+        // And those to run with that bJIT does not start with, for checking one against
+        // the whole game before it is a default.
+        bjit::LoweringOptimizations LoweringWith = 0;
         bool ShowVersion = false;
         bool ShowHelp = false;
 

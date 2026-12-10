@@ -166,19 +166,31 @@ namespace
             bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
             runner::logLine("bjit: lowered");
         }
-        if (line->LoweringWithout != 0)
+        // The names of the lowering's optimizations in a mask, for the log.
+        const auto namesOf = [](bjit::LoweringOptimizations optimizations)
         {
-            bjit::setLoweringOptimizations(bjit::AllLoweringOptimizations & ~line->LoweringWithout);
             std::string names;
             for (bjit::LoweringOptimizations bit = 1; bit != 0 && bit <= bjit::AllLoweringOptimizations; bit <<= 1)
             {
-                if ((line->LoweringWithout & bit) != 0)
+                if ((optimizations & bit) != 0)
                 {
                     names += names.empty() ? "" : ", ";
                     names += bjit::loweringOptimizationName(static_cast<bjit::LoweringOptimization>(bit));
                 }
             }
-            runner::logLine("bjit: lowering without {}", names);
+            return names;
+        };
+        if (line->LoweringWithout != 0 || line->LoweringWith != 0)
+        {
+            bjit::setLoweringOptimizations((bjit::DefaultLoweringOptimizations | line->LoweringWith) & ~line->LoweringWithout);
+        }
+        if (line->LoweringWithout != 0)
+        {
+            runner::logLine("bjit: lowering without {}", namesOf(line->LoweringWithout));
+        }
+        if (line->LoweringWith != 0)
+        {
+            runner::logLine("bjit: lowering with {}", namesOf(line->LoweringWith));
         }
         // What coherence checks find goes to standard error whatever else is logged.
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Coherence.empty() ? options.Log : options.Log + ",coherence");
