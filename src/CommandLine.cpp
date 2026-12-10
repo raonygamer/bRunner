@@ -140,7 +140,7 @@ namespace runner
             {
                 return loweringOptimizationsOf(value, line.LoweringWithout);
             } },
-                { "lowering-with", "<optimizations>", "With lowered or enforce-coherence, lowers with optimizations of the lowering that bJIT does not start with, as a comma-separated list: resident. For checking and measuring one against the whole game before it is a default.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "lowering-with", "<optimizations>", "With lowered or enforce-coherence, lowers with optimizations of the lowering that bJIT does not start with, as a comma-separated list: resident, inplace. For checking and measuring one against the whole game before it is a default.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 return loweringOptimizationsOf(value, line.LoweringWith);
             } },
