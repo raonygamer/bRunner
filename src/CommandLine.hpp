@@ -21,6 +21,9 @@ namespace runner
         // And those to run with that bJIT does not start with, for checking one against
         // the whole game before it is a default.
         bjit::LoweringOptimizations LoweringWith = 0;
+        // Whether the lowering expands every operation an expansion exists for, for
+        // checking the expansions against the whole game.
+        bool LoweringExpandAll = false;
         bool ShowVersion = false;
         bool ShowHelp = false;
 

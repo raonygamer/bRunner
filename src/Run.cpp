@@ -192,6 +192,11 @@ namespace
         {
             runner::logLine("bjit: lowering with {}", namesOf(line->LoweringWith));
         }
+        if (line->LoweringExpandAll)
+        {
+            bjit::setLoweringExpansion(bjit::LoweringExpansion::All);
+            runner::logLine("bjit: lowering expands all");
+        }
         // What coherence checks find goes to standard error whatever else is logged.
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Coherence.empty() ? options.Log : options.Log + ",coherence");
         // Before the libraries, whose logs it receives, and after which it goes.
