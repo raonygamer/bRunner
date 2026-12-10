@@ -185,7 +185,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine. `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `--magnum=<off, translation or background>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all; as blocks are first translated, the default; or only the hot ones, on a thread of its own while the game runs. The last two report at exit what they rewrote.
 - `--interpreted` has bJIT lift the game's code to bIL and interpret it instead of translating it. It is much slower, and is there to check bJIT's lifter on the whole game.
-- `--lowered` has bJIT lift the game's code to bIL and lower it to host code rather than re-encode it, to check and measure the lowering on the whole game. `--lowering-without=forms` lowers without that optimization of the lowering, which leaves the slower code it stands on, to tell where a difference comes from, and `--lowering-with=resident,inplace` lowers with ones bJIT does not start with yet.
+- `--lowered` has bJIT lift the game's code to bIL and lower it to host code rather than re-encode it, to check and measure the lowering on the whole game. `--lowering-without=forms` lowers without that optimization of the lowering, which leaves the slower code it stands on, to tell where a difference comes from, and `--lowering-with=<names>` lowers with ones bJIT does not start with. `--compare-blocks=direct:lowered` runs lowered and translates each block directly too, discarding that code, and logs where the lowered code covers other instructions or is larger as a warning, and where it is smaller as a notice.
 
 **Diagnostics**
 
@@ -197,11 +197,15 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
   | `magnum` | what bJIT's optimizer did to them |
   | `drops` | translations dropped |
   | `links` | exits linked, which are many |
+  | `coherence` | where lowered blocks differ from the interpreter, with `--enforce-coherence` |
+  | `lowering` | what each stage of the lowering made of each block, which are many |
+  | `comparison` | where lowered blocks' code is larger or smaller than their direct translation's, with `--compare-blocks` |
+  | `throughput` | what bJIT translated each second it translated, and the share of each stage of translation: decode, lift, magnum, the lowering's stages, encode, place |
   | `threads`, `memory`, `files`, `sections` | what the game asks the kernel for |
   | `bjit`, `bkrnl`, `all` | those groups |
   | `timings` | each line bRunner, the runtime and mods log starts with the seconds since bRunner started; debug builds only |
 
-  The game's debug output and the kernel's warnings always show. The rest costs a check where bJIT translates and links and where the game calls the kernel, so only debug builds have it by default: configure with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON` to have it in a release build.
+  The game's debug output, the kernel's warnings, and bJIT's drops, coherence, comparison and throughput lines are in every build. At exit bRunner reports how many blocks bJIT translated and how fast. The rest comes for every block or kernel call and costs a check there, so only debug builds have it by default: configure with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON` to have `jit`, `magnum`, `links`, `lowering` and the kernel's categories in a release build.
 
   The same lines reach the runtime through its log feed (`runner::Context::Logs`), which keeps the last thousand or so, and asks bJIT and bKRNL for more categories only while a reader wants them. The runtime's F8 console and F9 toasts show it.
 - `--perf-map` writes a map of the translated code, so that profilers can name the title's code: to `/tmp/perf-<pid>.map` on Linux, and to `perf-<pid>.map` in the app's cache folder on Android.

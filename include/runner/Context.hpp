@@ -134,6 +134,10 @@ namespace runner
         // Where blocks that differ from the reference are captured for bJIT's lowering tests;
         // empty for nowhere.
         std::filesystem::path CoherenceCapture;
+        // What the title's blocks are compared with as they are translated, as
+        // "<reference>:<compared>": "direct:lowered", or empty for nothing. Implies the
+        // compared mode.
+        std::string BlockComparison;
         // The threads the NV2A layer and the renderer work on apart from the title's, from 0
         // to 2.
         std::uint32_t GPUThreads = 2;
@@ -153,7 +157,7 @@ namespace runner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 20;
+        static constexpr std::uint32_t CurrentVersion = 21;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;

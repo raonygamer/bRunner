@@ -26,6 +26,7 @@
 
 #include <bjit/Magnum.hpp>
 #include <bjit/Recompiler.hpp>
+#include <bjit/Throughput.hpp>
 #include <bkrnl/Kernel.hpp>
 
 #include <cstdio>
@@ -156,12 +157,20 @@ namespace
             }
             runner::logLine("bjit: lowered, checked against the interpreter");
         }
-        else if (options.Interpreted)
+        if (!options.BlockComparison.empty())
+        {
+            bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
+            bjit::setBlockComparison(bjit::BlockComparison::Direct);
+            runner::logLine("bjit: lowered, compared with direct translation");
+        }
+        // Checked or compared, the title runs lowered.
+        const bool examined = !options.Coherence.empty() || !options.BlockComparison.empty();
+        if (!examined && options.Interpreted)
         {
             bjit::setExecutionMode(bjit::ExecutionMode::Interpreted);
             runner::logLine("bjit: interpreted");
         }
-        else if (options.Lowered)
+        else if (!examined && options.Lowered)
         {
             bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
             runner::logLine("bjit: lowered");
@@ -197,8 +206,18 @@ namespace
             bjit::setLoweringExpansion(bjit::LoweringExpansion::All);
             runner::logLine("bjit: lowering expands all");
         }
-        // What coherence checks find goes to standard error whatever else is logged.
-        const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Coherence.empty() ? options.Log : options.Log + ",coherence");
+        // What coherence checks and block comparisons find goes to standard error whatever
+        // else is logged.
+        std::string categories = options.Log;
+        if (!options.Coherence.empty())
+        {
+            categories += ",coherence";
+        }
+        if (!options.BlockComparison.empty())
+        {
+            categories += ",comparison";
+        }
+        const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(categories);
         // Before the libraries, whose logs it receives, and after which it goes.
         runner::LogControl logs(diagnostics);
         runner.Logs = &logs;
@@ -370,6 +389,11 @@ namespace
             {
                 const bjit::magnum::Statistics magnum = bjit::magnum::statistics();
                 runner::logLine("magnum: stores stashed {}, loads rebuilt {}, hot blocks reoptimized {}", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
+            }
+            if (const bjit::TranslationThroughput translated = bjit::translationThroughput(); translated.Blocks != 0 && translated.Nanoseconds != 0)
+            {
+                const double whole = static_cast<double>(translated.Nanoseconds);
+                runner::logLine("bjit: translated {} blocks, {:.1f} KB in {:.1f} ms, {:.0f} blocks/s", translated.Blocks, static_cast<double>(translated.GuestBytes) / 1024.0, whole / 1e6, static_cast<double>(translated.Blocks) * 1e9 / whole);
             }
         }
         catch (const std::exception& error)

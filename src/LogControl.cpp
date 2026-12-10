@@ -162,7 +162,7 @@ namespace runner
 
     std::uint32_t LogControl::builtJITCategories() const noexcept
     {
-        return bjit::logBuilt() ? bjit::AllLogCategories : 0;
+        return bjit::builtLogCategories();
     }
 
     std::uint32_t LogControl::builtKernelCategories() const noexcept

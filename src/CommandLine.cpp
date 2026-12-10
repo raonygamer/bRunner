@@ -112,9 +112,9 @@ namespace runner
         constexpr std::array<std::string_view, 3> MagnumModes{ "off", "translation", "background" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
-        const std::array<Option, 22>& options()
+        const std::array<Option, 23>& options()
         {
-            static const std::array<Option, 22> s_Options{ {
+            static const std::array<Option, 23> s_Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
@@ -136,11 +136,21 @@ namespace runner
                 line.Options.Lowered = true;
                 return std::nullopt;
             } },
-                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms, flags, demand, schedule, homes, registers, transitions, writes, targets, kept, immediates, fused, stack. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "compare-blocks", "<direct:lowered>", "Runs the game's code lowered, each block also translated directly as it is lowered, that code discarded: where the two cover other instructions or the lowered code is larger, a warning is logged, and where it is smaller, a notice, most often only tighter code. Translation is about twice as slow.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+            {
+                if (value != "direct:lowered")
+                {
+                    return std::format("is direct:lowered, not {}", value);
+                }
+                line.Options.BlockComparison = value;
+                line.Options.Lowered = true;
+                return std::nullopt;
+            } },
+                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms, flags, demand, schedule, homes, registers, transitions, writes, targets, kept, immediates, fused, stack, resident, inplace, status, calls, found, addresses, marks, indexed, absolute, frames, popped, transcendentals. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 return loweringOptimizationsOf(value, line.LoweringWithout);
             } },
-                { "lowering-with", "<optimizations>", "With lowered or enforce-coherence, lowers with optimizations of the lowering that bJIT does not start with, as a comma-separated list: resident, inplace. For checking and measuring one against the whole game before it is a default.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "lowering-with", "<optimizations>", "With lowered or enforce-coherence, lowers with optimizations of the lowering that bJIT does not start with, as a comma-separated list of the names lowering-without takes. For checking and measuring one against the whole game before it is a default.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 return loweringOptimizationsOf(value, line.LoweringWith);
             } },
@@ -166,7 +176,7 @@ namespace runner
                 line.Options.GPUThreads = threads;
                 return std::nullopt;
             } },
-                { "log", "<categories>", "More of what bJIT and bKRNL do, as a comma-separated list: jit, magnum, drops, links, coherence, lowering, threads, memory, files, sections, bjit, bkrnl or all; timings, in debug builds, starts each line with the seconds since bRunner started.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "log", "<categories>", "More of what bJIT and bKRNL do, as a comma-separated list: jit, magnum, drops, links, coherence, lowering, comparison, throughput, threads, memory, files, sections, bjit, bkrnl or all; timings, in debug builds, starts each line with the seconds since bRunner started.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 line.Options.Log = value;
                 return std::nullopt;

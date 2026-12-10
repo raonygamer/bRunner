@@ -33,6 +33,8 @@ namespace runner
             Name{ "links", static_cast<bjit::LogCategories>(bjit::LogCategory::Linking), 0 },
             Name{ "coherence", static_cast<bjit::LogCategories>(bjit::LogCategory::Coherence), 0 },
             Name{ "lowering", static_cast<bjit::LogCategories>(bjit::LogCategory::Lowering), 0 },
+            Name{ "comparison", static_cast<bjit::LogCategories>(bjit::LogCategory::Comparison), 0 },
+            Name{ "throughput", static_cast<bjit::LogCategories>(bjit::LogCategory::Throughput), 0 },
             Name{ "threads", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Threads) },
             Name{ "memory", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Memory) },
             Name{ "files", 0, static_cast<bkrnl::LogCategories>(bkrnl::LogCategory::Files) },
@@ -49,7 +51,7 @@ namespace runner
             std::string_view Color;
         };
 
-        Tag tagOf(bjit::LogCategory category)
+        Tag tagOf(bjit::LogCategory category, std::string_view line)
         {
             switch (category)
             {
@@ -65,6 +67,11 @@ namespace runner
                 return { "bJIT coherence", "\x1b[1;31m" };
             case bjit::LogCategory::Lowering:
                 return { "bJIT lowering", "\x1b[2;36m" };
+            case bjit::LogCategory::Comparison:
+                // A notice is most often only tighter code.
+                return { "bJIT compare", line.starts_with("notice: ") ? "\x1b[32m" : "\x1b[33m" };
+            case bjit::LogCategory::Throughput:
+                return { "bJIT throughput", "\x1b[96m" };
             }
             return { "bJIT", "" };
         }
@@ -156,13 +163,14 @@ namespace runner
             }
             if (!known)
             {
-                logLine("--log: unknown category {}; categories: jit, magnum, drops, links, coherence, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
+                logLine("--log: unknown category {}; categories: jit, magnum, drops, links, coherence, lowering, comparison, throughput, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
             }
         }
-        // Release builds leave the libraries' logs out, as they cost a check on hot paths.
-        if (diagnostics.m_JIT != 0 && !bjit::logBuilt())
+        // Release builds leave the libraries' frequent categories out, as they cost a check
+        // on paths taken often.
+        if ((diagnostics.m_JIT & ~bjit::builtLogCategories()) != 0)
         {
-            logLine("--log: bJIT built without logging (-DBJIT_LOGGING=ON)");
+            logLine("--log: bJIT built without jit, magnum, links and lowering logging (-DBJIT_LOGGING=ON)");
         }
         if ((diagnostics.m_Kernel & ~bkrnl::builtLogCategories()) != 0)
         {
@@ -173,7 +181,7 @@ namespace runner
 
     std::string Diagnostics::decorate(bjit::LogCategory category, std::string_view line) const
     {
-        return tagged(tagOf(category), line, m_Color);
+        return tagged(tagOf(category, line), line, m_Color);
     }
 
     std::string Diagnostics::decorate(bkrnl::LogCategory category, std::string_view line) const
