@@ -316,7 +316,10 @@ namespace runner::apu
                 voice.Position = 0;
                 return false;
             }
-            voice.Position = region.Start + std::fmod(voice.Position - region.Start, double(region.End - region.Start));
+            // Wrapped by whole lengths: GCC computes fmod on the x87.
+            const double length = region.End - region.Start;
+            const double past = voice.Position - region.Start;
+            voice.Position = region.Start + (past - length * std::floor(past / length));
             frame = static_cast<std::uint32_t>(voice.Position);
         }
         if (!voice.Data)

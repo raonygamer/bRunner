@@ -27,7 +27,9 @@ namespace runner::dsound
 
     void DirectSound::bind(Address address, std::uint32_t argumentCount, bjit::HostFunction function)
     {
-        m_Recompiler.bindFunction(address, std::move(function), bjit::CallingConvention::Stdcall, argumentCount);
+        // They leave the x87 alone: bRunner's build checks its code for x87 instructions
+        // (bjit_check_x87), and what they reach is the mixer, which mixes on the audio output's thread.
+        m_Recompiler.bindFunction(address, std::move(function), bjit::CallingConvention::Stdcall, argumentCount, bjit::HostTraits{ .X87 = bjit::X87Use::Leaves });
         m_Bound.push_back(address);
     }
 

@@ -17,12 +17,13 @@ namespace runner::d3d
         {
             std::scoped_lock lock(m_Mutex);
             function(frame);
-        }, convention, argumentCount);
+        }, convention, argumentCount, m_Traits);
         m_Bound.push_back(address);
     }
 
     Direct3D::Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced) :
         m_Recompiler(recompiler),
+        m_Traits{ .X87 = gpu.threaded() ? bjit::X87Use::Leaves : bjit::X87Use::Arbitrary },
         m_Device(kernel, gpu, paced)
     {
         bind(symbols::Direct3D_CreateDevice, CallingConvention::Stdcall, 6, [this](CallFrame& frame)
@@ -68,7 +69,7 @@ namespace runner::d3d
             m_Device.waitToSwap();
             std::scoped_lock lock(m_Mutex);
             frame.returns(m_Device.swap(frame.argument(0)));
-        }, CallingConvention::Stdcall, 1);
+        }, CallingConvention::Stdcall, 1, m_Traits);
         m_Bound.push_back(symbols::D3DDevice_Swap);
     }
 

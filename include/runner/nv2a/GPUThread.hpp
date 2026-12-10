@@ -44,6 +44,12 @@ namespace runner::nv2a
         GPUThread(const GPUThread&) = delete;
         GPUThread& operator=(const GPUThread&) = delete;
 
+        // Whether the layer works on a thread of its own, or on the caller's.
+        bool threaded() const noexcept
+        {
+            return m_Threaded;
+        }
+
         // Methods the title's library wrote, which may end in the middle of one: the rest of
         // it is taken from the next words.
         void execute(std::span<const std::uint32_t> words);
