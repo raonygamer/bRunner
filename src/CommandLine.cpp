@@ -112,9 +112,9 @@ namespace runner
         constexpr std::array<std::string_view, 3> MagnumModes{ "off", "translation", "background" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
-        const std::array<Option, 23>& options()
+        const std::array<Option, 24>& options()
         {
-            static const std::array<Option, 23> s_Options{ {
+            static const std::array<Option, 24> s_Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
@@ -126,6 +126,7 @@ namespace runner
                 { "translation-rules", "", "Lets the runtime translate the game's instructions its own way where that is faster. On by default; off for comparing.", switchOf(&RunnerOptions::TranslationRules) },
                 { "interpreted", "", "Interprets the game's code instead of translating it: many times slower, for checking bJIT's lifter against the whole game. Translation rules do not apply.", switchOf(&RunnerOptions::Interpreted) },
                 { "lowered", "", "Lowers the game's code from bJIT's IR rather than re-encoding it, for checking and measuring the lowering against the whole game.", switchOf(&RunnerOptions::Lowered) },
+                { "unsafe-x87", "", "Runs host code with whatever the game has in the x87, nothing kept from it, directly translated or lowered. Unsafe: for seeing what breaks.", switchOf(&RunnerOptions::UnsafeX87) },
                 { "enforce-coherence", "<interpreted:lowered>", "Runs the game's code lowered, each block checked against the interpreter as it first runs: what differs is logged and made the interpreter's. Slow. The interpreter is the only reference, as only its stores can be undone, and lowered blocks the only ones checked, as only they leave all state where it can be compared.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 if (value != "interpreted:lowered")

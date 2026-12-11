@@ -128,6 +128,9 @@ namespace runner
         // Lowers the title's code from bJIT's bIL rather than re-encoding it, for checking
         // and measuring the lowering against the whole game.
         bool Lowered = false;
+        // Runs host code with whatever the title has in the host's x87, nothing kept from
+        // it: bjit::setUnsafeX87. For seeing what breaks.
+        bool UnsafeX87 = false;
         // What the title's code is checked against as it runs, as "<reference>:<checked>":
         // "interpreted:lowered", or empty for nothing. Implies the checked mode.
         std::string Coherence;
@@ -157,7 +160,7 @@ namespace runner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 21;
+        static constexpr std::uint32_t CurrentVersion = 22;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;

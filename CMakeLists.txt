@@ -177,9 +177,6 @@ elseif(NOT WIN32)
     # The static libraries' symbols, SDL's among them, stay its own.
     target_link_options(bRunnerCore PRIVATE "LINKER:--exclude-libs,ALL" "LINKER:--no-undefined")
 endif()
-# The replaced libraries are declared to leave the x87 alone. SDL's fmod, its public
-# function, computes on it, and nothing of bRunner's or SDL's calls it.
-bjit_check_x87(bRunnerCore ALLOW "SDL_fmodf?_REAL")
 
 # What the runtime and mods build against.
 add_library(bRunnerSDK INTERFACE)
@@ -240,11 +237,6 @@ foreach(target bRunnerObjects bRunnerCore bRunner)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
-        # The replaced libraries leave the x87 alone (X87Use::Leaves): GCC computes some
-        # float and double functions there unless told not to.
-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-            target_compile_options(${target} PRIVATE -mno-fancy-math-387)
-        endif()
     endif()
 endforeach()
 

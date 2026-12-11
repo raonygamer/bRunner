@@ -175,6 +175,11 @@ namespace
             bjit::setExecutionMode(bjit::ExecutionMode::Lowered);
             runner::logLine("bjit: lowered");
         }
+        if (options.UnsafeX87)
+        {
+            bjit::setUnsafeX87(true);
+            runner::logLine("bjit: unsafe x87, nothing kept from host code");
+        }
         // The names of the lowering's optimizations in a mask, for the log.
         const auto namesOf = [](bjit::LoweringOptimizations optimizations)
         {

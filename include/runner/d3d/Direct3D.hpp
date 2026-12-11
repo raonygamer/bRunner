@@ -98,10 +98,6 @@ namespace runner::d3d
         void bind(bjit::Address address, bjit::CallingConvention convention, std::uint32_t argumentCount, Function function);
 
         bjit::Recompiler& m_Recompiler;
-        // Of the replaced functions: they leave the x87 alone where the layer works on a
-        // thread of its own, and only record what the renderer does there; unthreaded, the
-        // renderer's backend runs on the title's thread, a driver among it.
-        bjit::HostTraits m_Traits;
         Device m_Device;
         // Recursive, for replacements that call title code which calls another.
         std::recursive_mutex m_Mutex;
