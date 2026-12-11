@@ -121,8 +121,8 @@ Track the processes each test starts, including launchers, workers, and child pr
 
 bRunner runs BLACK by translating its code at run time with [bJIT](vendor/bJIT), on the Xbox kernel [bKRNL](vendor/bKRNL). Both are vendored submodules. The layers are:
 
-- bJIT: the CPU layer. It loads the XBE, translates and runs title code, and binds title-callable addresses to host functions. It is generic and knows nothing about BLACK or the Xbox kernel's behavior.
-- bKRNL: the Xbox kernel, the exports titles call, implemented on bJIT's API. It is generic to Xbox titles. Kernel work belongs in its repository, not in bRunner.
+- bJIT: the CPU layer. It loads the XBE, translates and runs title code, and binds title-callable addresses to host functions. It is made for BLACK and may rely on how BLACK behaves, but knows nothing of the Xbox kernel's behavior.
+- bKRNL: the Xbox kernel, the exports BLACK calls, implemented on bJIT's API. It is made for BLACK and may rely on how BLACK uses the kernel. Kernel work belongs in its repository, not in bRunner.
 - bRunner: owns both, hands the kernel to bJIT, and replaces BLACK-specific code such as the XDK's Direct3D and DirectSound libraries.
 - The runtime ([packages/bFoundry](packages/bFoundry), its own repository): the mod bRunner loads from its mods folder. It fixes what BLACK assumed of the console and loads the other mods. Game fixes and mods belong there, not in bRunner.
 
