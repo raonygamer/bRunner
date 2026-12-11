@@ -146,7 +146,7 @@ namespace runner
                 line.Options.Lowered = true;
                 return std::nullopt;
             } },
-                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms, flags, demand, schedule, homes, registers, transitions, writes, targets, kept, immediates, fused, stack, resident, inplace, status, calls, found, addresses, marks, indexed, absolute, frames, popped, transcendentals. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+                { "lowering-without", "<optimizations>", "With lowered or enforce-coherence, lowers without some of the lowering's optimizations, as a comma-separated list: forms, flags, demand, schedule, homes, registers, transitions, writes, targets, kept, immediates, fused, status, calls, found, addresses, marks, indexed, absolute, frames, popped, landings, borrowed, exitflags, remade, narrowed. What is left is the code each stands on, slower and as right, for telling which of them a difference comes from.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 return loweringOptimizationsOf(value, line.LoweringWithout);
             } },
