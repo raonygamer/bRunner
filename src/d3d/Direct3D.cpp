@@ -1,6 +1,7 @@
 #include <runner/d3d/Direct3D.hpp>
 
 #include <runner/d3d/Symbols.hpp>
+#include <runner/game/Bindings.hpp>
 
 #include <algorithm>
 
@@ -17,7 +18,7 @@ namespace runner::d3d
         {
             std::scoped_lock lock(m_Mutex);
             function(frame);
-        }, convention, argumentCount);
+        }, convention, argumentCount, game::LibraryTraits);
         m_Bound.push_back(address);
     }
 
@@ -68,7 +69,7 @@ namespace runner::d3d
             m_Device.waitToSwap();
             std::scoped_lock lock(m_Mutex);
             frame.SetResult(m_Device.swap(frame.GetArgument(0)));
-        }, CallingConvention::Stdcall, 1);
+        }, CallingConvention::Stdcall, 1, game::LibraryTraits);
         m_Bound.push_back(symbols::D3DDevice_Swap);
     }
 

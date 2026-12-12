@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include <runner/dsound/Symbols.hpp>
+#include <runner/game/Bindings.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -27,7 +28,7 @@ namespace runner::dsound
 
     void DirectSound::bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
     {
-        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount);
+        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount, game::LibraryTraits);
         m_Bound.push_back(address);
     }
 

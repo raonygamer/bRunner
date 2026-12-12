@@ -1,6 +1,7 @@
 #include <runner/xinput/XInput.hpp>
 
 #include "Log.hpp"
+#include <runner/game/Bindings.hpp>
 #include <runner/xinput/Symbols.hpp>
 
 #include <cstring>
@@ -67,7 +68,7 @@ namespace runner::xinput
 
     void XInput::bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
     {
-        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount);
+        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount, game::LibraryTraits);
         m_Bound.push_back(address);
     }
 
