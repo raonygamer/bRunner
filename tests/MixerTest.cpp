@@ -3,7 +3,7 @@
 #include <runner/apu/ADPCM.hpp>
 #include <runner/apu/Mixer.hpp>
 
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 
 #include <cmath>
 #include <cstring>
@@ -16,13 +16,13 @@ namespace runner::tests
         // Title memory for sample data, which the mixer reads where the title put it.
         struct SampleMemory
         {
-            bjit::Recompiler Recompiler;
-            bjit::Address Base = 0;
+            bjit::guest::Machine Recompiler;
+            bjit::guest::Address Base = 0;
 
             explicit SampleMemory(std::uint32_t size)
             {
-                const auto reserved = Recompiler.reserveGuestMemory(0x10000000, 0x20000000, size);
-                if (reserved && Recompiler.commitGuestMemory(*reserved, size))
+                const auto reserved = Recompiler.ReserveMemory(0x10000000, 0x20000000, size);
+                if (reserved && Recompiler.CommitMemory(*reserved, size))
                 {
                     Base = *reserved;
                 }
@@ -79,7 +79,7 @@ namespace runner::tests
             // 100 frames of mono 16-bit at half scale.
             for (std::uint32_t i = 0; i < 100; i++)
             {
-                bjit::store<std::int16_t>(memory.Base + i * 2, 16384);
+                bjit::guest::Store<std::int16_t>(memory.Base + i * 2, 16384);
             }
             apu::Mixer mixer;
             {
@@ -133,7 +133,7 @@ namespace runner::tests
             }
             for (std::uint32_t i = 0; i < 64; i++)
             {
-                bjit::store<std::int16_t>(memory.Base + i * 2, 8192);
+                bjit::guest::Store<std::int16_t>(memory.Base + i * 2, 8192);
             }
             apu::Mixer mixer;
             {

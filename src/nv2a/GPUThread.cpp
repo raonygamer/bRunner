@@ -80,7 +80,7 @@ namespace runner::nv2a
         record(SetSurfaces{ color, zeta });
     }
 
-    void GPUThread::setBackBuffer(bjit::Address address, render::Extent size)
+    void GPUThread::setBackBuffer(bjit::guest::Address address, render::Extent size)
     {
         record(SetBackBuffer{ address, size });
     }
@@ -156,7 +156,7 @@ namespace runner::nv2a
         }
     }
 
-    void GPUThread::reach(bjit::Address timeAddress, std::uint32_t time)
+    void GPUThread::reach(bjit::guest::Address timeAddress, std::uint32_t time)
     {
         emplace<Reach>(timeAddress, time);
         // The title may wait on the time without asking the layer to finish.
@@ -362,8 +362,8 @@ namespace runner::nv2a
         {
             if (c.TimeAddress)
             {
-                std::atomic_ref(*bjit::toPointer<std::uint32_t>(c.TimeAddress)).store(c.Time, std::memory_order_release);
-                bjit::GuestWrites::note(c.TimeAddress, sizeof(std::uint32_t));
+                std::atomic_ref(*bjit::guest::ToPointer<std::uint32_t>(c.TimeAddress)).store(c.Time, std::memory_order_release);
+                bjit::guest::WriteMarks::Note(c.TimeAddress, sizeof(std::uint32_t));
             }
             m_Reached.store(c.Time, std::memory_order_release);
             if (m_Threaded)

@@ -7,9 +7,9 @@
 
 namespace runner::nv2a
 {
-    bool MemoryWatch::attach(bjit::Recompiler& recompiler)
+    bool MemoryWatch::attach(bjit::guest::Machine& recompiler)
     {
-        if (auto tracked = recompiler.trackGuestWrites(PhysicalWindow, PhysicalSize); !tracked)
+        if (auto tracked = recompiler.TrackWrites(PhysicalWindow, PhysicalSize); !tracked)
         {
             logLine("nv2a: write watch unavailable, hashing contents: {}", tracked.error().Message);
             return false;
@@ -19,14 +19,14 @@ namespace runner::nv2a
         return true;
     }
 
-    bool MemoryWatch::take(bjit::Address address, std::size_t size)
+    bool MemoryWatch::take(bjit::guest::Address address, std::size_t size)
     {
         if (!m_Recompiler || address < PhysicalWindow || address - PhysicalWindow + std::uint64_t(size) > PhysicalSize || size == 0)
         {
             return false;
         }
         m_Written.clear();
-        if (!m_Recompiler->takeGuestWrites(address, static_cast<std::uint32_t>(size), m_Written))
+        if (!m_Recompiler->TakeWrites(address, static_cast<std::uint32_t>(size), m_Written))
         {
             return false;
         }
@@ -34,7 +34,7 @@ namespace runner::nv2a
         if (!m_Written.empty())
         {
             ++m_Clock;
-            for (const bjit::AddressRange& range : m_Written)
+            for (const bjit::guest::AddressRange& range : m_Written)
             {
                 const std::uint64_t first = std::max<std::uint64_t>(range.Start, PhysicalWindow) - PhysicalWindow;
                 const std::uint64_t end = std::min<std::uint64_t>(std::uint64_t(range.Start) + range.Size - PhysicalWindow, PhysicalSize);
@@ -56,20 +56,20 @@ namespace runner::nv2a
         return *std::max_element(m_Pages.begin() + static_cast<std::ptrdiff_t>(first), m_Pages.begin() + static_cast<std::ptrdiff_t>(last) + 1);
     }
 
-    bool MemoryWatch::pageChanged(std::size_t page, bjit::Address address, std::size_t size, std::uint64_t& known, std::uint64_t& hash) const noexcept
+    bool MemoryWatch::pageChanged(std::size_t page, bjit::guest::Address address, std::size_t size, std::uint64_t& known, std::uint64_t& hash) const noexcept
     {
         if (m_Pages[page] == known)
         {
             return false;
         }
         known = m_Pages[page];
-        const std::uint64_t current = hashContents(bjit::toPointer<const std::byte>(address), size);
+        const std::uint64_t current = hashContents(bjit::guest::ToPointer<const std::byte>(address), size);
         const bool changed = current != hash;
         hash = current;
         return changed;
     }
 
-    bool MemoryWatch::changed(bjit::Address address, std::size_t size, RangeState& state)
+    bool MemoryWatch::changed(bjit::guest::Address address, std::size_t size, RangeState& state)
     {
         if (!take(address, size))
         {
@@ -90,7 +90,7 @@ namespace runner::nv2a
         if (last != first)
         {
             const std::uint64_t lastStart = last * std::uint64_t{ PageSize };
-            changed |= pageChanged(last, static_cast<bjit::Address>(PhysicalWindow + lastStart), static_cast<std::size_t>(end - lastStart), state.Last, state.LastHash);
+            changed |= pageChanged(last, static_cast<bjit::guest::Address>(PhysicalWindow + lastStart), static_cast<std::size_t>(end - lastStart), state.Last, state.LastHash);
         }
         return changed;
     }

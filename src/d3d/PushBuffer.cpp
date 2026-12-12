@@ -24,7 +24,7 @@ namespace runner::d3d
     bool PushBuffer::allocate(std::uint32_t size)
     {
         const std::uint32_t rounded = (std::max(size, 2 * Slack) + 0xFFF) & ~0xFFFu;
-        const bjit::Address base = m_Kernel.allocateContiguous(rounded);
+        const bjit::guest::Address base = m_Kernel.allocateContiguous(rounded);
         if (!base)
         {
             return false;
@@ -39,7 +39,7 @@ namespace runner::d3d
         return true;
     }
 
-    void PushBuffer::execute(bjit::Address push)
+    void PushBuffer::execute(bjit::guest::Address push)
     {
         if (push < m_Read || push > limit())
         {
@@ -47,11 +47,11 @@ namespace runner::d3d
             m_Read = push;
             return;
         }
-        m_GPU.execute(std::span(bjit::toPointer<const std::uint32_t>(m_Read), (push - m_Read) / 4));
+        m_GPU.execute(std::span(bjit::guest::ToPointer<const std::uint32_t>(m_Read), (push - m_Read) / 4));
         m_Read = push;
     }
 
-    bjit::Address PushBuffer::makeSpace(bjit::Address push, std::uint32_t bytes)
+    bjit::guest::Address PushBuffer::makeSpace(bjit::guest::Address push, std::uint32_t bytes)
     {
         execute(push);
         m_GPU.restart();

@@ -228,7 +228,7 @@ namespace runner::apu
         if (block != state.SpareBlock)
         {
             const std::uint32_t channels = std::min<std::uint32_t>(voice.Format.Channels, 8);
-            decodeADPCMBlock(bjit::toPointer<const std::uint8_t>(static_cast<bjit::Address>(block)), channels, state.Decoded[state.Slot ^ 1]);
+            decodeADPCMBlock(bjit::guest::ToPointer<const std::uint8_t>(static_cast<bjit::guest::Address>(block)), channels, state.Decoded[state.Slot ^ 1]);
         }
         state.SpareBlock = before;
         state.Block = block;
@@ -237,7 +237,7 @@ namespace runner::apu
         return state.Decoded[state.Slot];
     }
 
-    float Mixer::sample(Voice& voice, bjit::Address data, std::uint32_t frame, std::uint32_t channel)
+    float Mixer::sample(Voice& voice, bjit::guest::Address data, std::uint32_t frame, std::uint32_t channel)
     {
         const SampleFormat& format = voice.Format;
         channel = std::min<std::uint32_t>(channel, format.Channels - 1);
@@ -248,11 +248,11 @@ namespace runner::apu
             return float(decodedBlock(voice, block)[(frame % ADPCMFrames) * format.Channels + channel]) / 32768.0f;
         }
         case Encoding::PCM8:
-            return float(bjit::load<std::uint8_t>(data + frame * format.BlockAlign + channel) - 128) / 128.0f;
+            return float(bjit::guest::Load<std::uint8_t>(data + frame * format.BlockAlign + channel) - 128) / 128.0f;
         case Encoding::PCM16:
             break;
         }
-        return float(bjit::load<std::int16_t>(data + frame * format.BlockAlign + channel * 2)) / 32768.0f;
+        return float(bjit::guest::Load<std::int16_t>(data + frame * format.BlockAlign + channel * 2)) / 32768.0f;
     }
 
     // The stream's two channels at its position, between this frame and the next. Packets
@@ -323,7 +323,7 @@ namespace runner::apu
         {
             return false;
         }
-        const bjit::Address base = voice.Data + voice.PlayStart;
+        const bjit::guest::Address base = voice.Data + voice.PlayStart;
         // The frame after the last is the loop's start, or the last again.
         std::uint32_t next = frame;
         if (frame + 1 < region.End)

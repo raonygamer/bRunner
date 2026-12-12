@@ -7,7 +7,7 @@
 #include <runner/render/Renderer.hpp>
 #include <runner/shader/nv2a/FragmentShaderTranslator.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -19,7 +19,7 @@ namespace runner::nv2a
     // What a texture stage's methods say about its texture.
     struct TextureStageState
     {
-        bjit::Address Address = 0;
+        bjit::guest::Address Address = 0;
         // NV097_SET_TEXTURE_FORMAT, NV097_SET_TEXTURE_CONTROL1 (pitch in the high half),
         // NV097_SET_TEXTURE_IMAGE_RECT (width high, height low) and
         // NV097_SET_TEXTURE_PALETTE.

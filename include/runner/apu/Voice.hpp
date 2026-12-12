@@ -2,7 +2,7 @@
 
 #include <runner/apu/VoiceFilter.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cmath>
@@ -58,7 +58,7 @@ namespace runner::apu
     // Title memory a stream voice plays, in the order queued.
     struct Packet
     {
-        bjit::Address Data = 0;
+        bjit::guest::Address Data = 0;
         std::uint32_t Size = 0;
     };
 
@@ -87,7 +87,7 @@ namespace runner::apu
 
         // A buffer: the play region in bytes from Data, the loop region in bytes from the
         // play region.
-        bjit::Address Data = 0;
+        bjit::guest::Address Data = 0;
         std::uint32_t Bytes = 0;
         std::uint32_t PlayStart = 0;
         std::uint32_t PlayLength = 0;

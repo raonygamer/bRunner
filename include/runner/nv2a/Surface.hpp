@@ -1,6 +1,6 @@
 #pragma once
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstdint>
 
@@ -33,7 +33,7 @@ namespace runner::nv2a
     // Where a surface lives in title memory, and its shape.
     struct SurfaceMemory
     {
-        bjit::Address Address = 0;
+        bjit::guest::Address Address = 0;
         std::uint32_t Pitch = 0;
         std::uint32_t Width = 0;
         std::uint32_t Height = 0;

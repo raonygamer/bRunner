@@ -3,7 +3,7 @@
 #include <runner/render/RenderTypes.hpp>
 #include <runner/shader/nv2a/FragmentShaderTranslator.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cstdint>
@@ -19,7 +19,7 @@ namespace runner::nv2a
     {
         // The address of the title's texture's texels, as its header's data has it, which
         // the draws that sample it give.
-        bjit::Address Texture = 0;
+        bjit::guest::Address Texture = 0;
         shader::nv2a::MaterialWriter Writer = nullptr;
         // The data texture: Size's rows of 32-bit words, each read as a BGRA8 texel, blue
         // the lowest byte, then each of its other levels', each half the last's size,

@@ -5,7 +5,7 @@
 #include <runner/nv2a/GPU.hpp>
 #include <runner/support/ByteArena.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <atomic>
 #include <condition_variable>
@@ -51,7 +51,7 @@ namespace runner::nv2a
         // still incomplete is dropped.
         void restart();
         void setSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
-        void setBackBuffer(bjit::Address address, render::Extent size);
+        void setBackBuffer(bjit::guest::Address address, render::Extent size);
         void setInterface(bool drawing);
         void repeatFrame();
         void drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count);
@@ -68,7 +68,7 @@ namespace runner::nv2a
         // Once the layer has done the work recorded so far, the GPU has reached time: it is
         // stored at timeAddress in title memory, where the library reads it, unless that is
         // 0.
-        void reach(bjit::Address timeAddress, std::uint32_t time);
+        void reach(bjit::guest::Address timeAddress, std::uint32_t time);
         // Returns once the GPU's time has passed time, or the layer has done all the work
         // recorded, which reaches every time set.
         void waitFor(std::uint32_t time);
@@ -99,7 +99,7 @@ namespace runner::nv2a
 
         struct SetBackBuffer
         {
-            bjit::Address Address;
+            bjit::guest::Address Address;
             render::Extent Size;
         };
 
@@ -169,7 +169,7 @@ namespace runner::nv2a
 
         struct Reach
         {
-            bjit::Address TimeAddress;
+            bjit::guest::Address TimeAddress;
             std::uint32_t Time;
         };
 

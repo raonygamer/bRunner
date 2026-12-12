@@ -4,7 +4,7 @@
 
 #include <runner/nv2a/GPUThread.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 #include <bkrnl/Kernel.hpp>
 
 #include <cstdint>
@@ -27,32 +27,32 @@ namespace runner::d3d
 
         bool allocate(std::uint32_t size);
 
-        bjit::Address base() const noexcept
+        bjit::guest::Address base() const noexcept
         {
             return m_Base;
         }
 
-        bjit::Address limit() const noexcept
+        bjit::guest::Address limit() const noexcept
         {
             return m_Base + m_Size;
         }
 
-        bjit::Address threshold() const noexcept
+        bjit::guest::Address threshold() const noexcept
         {
             return limit() - Slack;
         }
 
         // Hands the NV2A layer the methods written up to push.
-        void execute(bjit::Address push);
+        void execute(bjit::guest::Address push);
         // Hands them over, then returns where to write next with at least bytes of room.
-        bjit::Address makeSpace(bjit::Address push, std::uint32_t bytes);
+        bjit::guest::Address makeSpace(bjit::guest::Address push, std::uint32_t bytes);
 
     private:
         bkrnl::Kernel& m_Kernel;
         nv2a::GPUThread& m_GPU;
-        bjit::Address m_Base = 0;
+        bjit::guest::Address m_Base = 0;
         std::uint32_t m_Size = 0;
         // The first word not handed over yet.
-        bjit::Address m_Read = 0;
+        bjit::guest::Address m_Read = 0;
     };
 }

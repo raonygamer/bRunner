@@ -6,14 +6,14 @@
 
 namespace runner::d3d
 {
-    using bjit::CallFrame;
-    using bjit::CallingConvention;
-    using bjit::Register;
+    using bjit::guest::CallFrame;
+    using bjit::guest::CallingConvention;
+    using bjit::guest::Register;
 
     template <typename Function>
-    void Direct3D::bind(bjit::Address address, CallingConvention convention, std::uint32_t argumentCount, Function function)
+    void Direct3D::bind(bjit::guest::Address address, CallingConvention convention, std::uint32_t argumentCount, Function function)
     {
-        m_Recompiler.bindFunction(address, [this, function = std::move(function)](CallFrame& frame)
+        m_Recompiler.BindFunction(address, [this, function = std::move(function)](CallFrame& frame)
         {
             std::scoped_lock lock(m_Mutex);
             function(frame);
@@ -21,22 +21,22 @@ namespace runner::d3d
         m_Bound.push_back(address);
     }
 
-    Direct3D::Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced) :
+    Direct3D::Direct3D(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced) :
         m_Recompiler(recompiler),
         m_Device(kernel, gpu, paced)
     {
         bind(symbols::Direct3D_CreateDevice, CallingConvention::Stdcall, 6, [this](CallFrame& frame)
         {
-            frame.returns(m_Device.create(frame.argument(4), frame.argument(3), frame.argument(5)));
+            frame.SetResult(m_Device.create(frame.GetArgument(4), frame.GetArgument(3), frame.GetArgument(5)));
         });
         bind(symbols::D3DDevice_MakeSpace, CallingConvention::Cdecl, 0, [this](CallFrame& frame)
         {
-            frame.returns(m_Device.makeSpace(0));
+            frame.SetResult(m_Device.makeSpace(0));
         });
         bind(symbols::D3D_MakeRequestedSpace, CallingConvention::Stdcall, 1, [this](CallFrame& frame)
         {
-            const std::uint32_t needed = frame.registerValue(Register::EAX);
-            frame.returns(m_Device.makeSpace(std::max(needed, frame.argument(0))));
+            const std::uint32_t needed = frame.GetRegister(Register::EAX);
+            frame.SetResult(m_Device.makeSpace(std::max(needed, frame.GetArgument(0))));
         });
         bind(symbols::CDevice_KickOff, CallingConvention::Cdecl, 0, [this](CallFrame&)
         {
@@ -44,41 +44,41 @@ namespace runner::d3d
         });
         bind(symbols::D3D_BlockOnTime, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
         {
-            m_Device.blockOnTime(frame.argument(0));
+            m_Device.blockOnTime(frame.GetArgument(0));
         });
         bind(symbols::D3DDevice_SetRenderTarget, CallingConvention::Stdcall, 2, [this](CallFrame& frame)
         {
-            m_Device.setRenderTarget(frame, frame.argument(0), frame.argument(1));
+            m_Device.setRenderTarget(frame, frame.GetArgument(0), frame.GetArgument(1));
         });
         bind(symbols::D3DDevice_DrawVertices, CallingConvention::Stdcall, 3, [this](CallFrame& frame)
         {
-            m_Device.drawVertices(frame, frame.argument(0), frame.argument(1), frame.argument(2));
+            m_Device.drawVertices(frame, frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2));
         });
         bind(symbols::D3DDevice_DrawIndexedVertices, CallingConvention::Stdcall, 3, [this](CallFrame& frame)
         {
-            m_Device.drawIndexedVertices(frame, frame.argument(0), frame.argument(1), frame.argument(2));
+            m_Device.drawIndexedVertices(frame, frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2));
         });
         bind(symbols::D3DDevice_DrawVerticesUP, CallingConvention::Stdcall, 4, [this](CallFrame& frame)
         {
-            m_Device.drawVerticesUP(frame, frame.argument(0), frame.argument(1), frame.argument(2), frame.argument(3));
+            m_Device.drawVerticesUP(frame, frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2), frame.GetArgument(3));
         });
         // The wait for the display is outside the lock, so that other threads' calls go on.
-        m_Recompiler.bindFunction(symbols::D3DDevice_Swap, [this](CallFrame& frame)
+        m_Recompiler.BindFunction(symbols::D3DDevice_Swap, [this](CallFrame& frame)
         {
             m_Device.waitToSwap();
             std::scoped_lock lock(m_Mutex);
-            frame.returns(m_Device.swap(frame.argument(0)));
+            frame.SetResult(m_Device.swap(frame.GetArgument(0)));
         }, CallingConvention::Stdcall, 1);
         m_Bound.push_back(symbols::D3DDevice_Swap);
     }
 
     Direct3D::~Direct3D()
     {
-        m_Recompiler.requestStop();
-        static_cast<void>(m_Recompiler.waitForStop());
-        for (const bjit::Address address : m_Bound)
+        m_Recompiler.RequestStop();
+        static_cast<void>(m_Recompiler.WaitForStop());
+        for (const bjit::guest::Address address : m_Bound)
         {
-            static_cast<void>(m_Recompiler.unbindFunction(address));
+            static_cast<void>(m_Recompiler.UnbindFunction(address));
         }
     }
 }

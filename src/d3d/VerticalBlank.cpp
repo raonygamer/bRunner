@@ -36,7 +36,7 @@ namespace runner::d3d
 
     void VerticalBlank::signal()
     {
-        auto& device = *bjit::toPointer<layout::Device>(layout::Device::Instance);
+        auto& device = *bjit::guest::ToPointer<layout::Device>(layout::Device::Instance);
         std::atomic_ref(device.VerticalBlankCount).fetch_add(1, std::memory_order_relaxed);
         m_Kernel.setEventObject(layout::Device::Instance + offsetof(layout::Device, VerticalBlankEvent));
         bool reportCallback = false;

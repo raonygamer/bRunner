@@ -11,7 +11,7 @@
 #include <runner/shader/nv2a/DisplayShaders.hpp>
 #include <utility>
 
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -32,7 +32,7 @@ namespace runner
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 
-    PresentationControl::PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped) :
+    PresentationControl::PresentationControl(bjit::guest::Machine& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped) :
         m_Recompiler(recompiler),
         m_Window(window),
         m_Renderer(renderer),
@@ -80,7 +80,7 @@ namespace runner
     void PresentationControl::requestExit() noexcept
     {
         release();
-        m_Recompiler.requestStop();
+        m_Recompiler.RequestStop();
     }
 
     void PresentationControl::requestRestart() noexcept

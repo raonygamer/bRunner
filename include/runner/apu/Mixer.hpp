@@ -126,7 +126,7 @@ namespace runner::apu
         void mixVoice(VoiceID id, Voice& voice, float* out, float* send, std::uint32_t frames);
         bool streamFrame(VoiceID id, Voice& voice, float samples[2]);
         bool bufferFrame(Voice& voice, const Region& region, float samples[2]);
-        float sample(Voice& voice, bjit::Address data, std::uint32_t frame, std::uint32_t channel);
+        float sample(Voice& voice, bjit::guest::Address data, std::uint32_t frame, std::uint32_t channel);
         const std::int16_t* decodedBlock(Voice& voice, std::int64_t block);
 
         std::mutex m_Mutex;

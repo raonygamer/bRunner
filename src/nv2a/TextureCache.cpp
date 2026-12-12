@@ -12,7 +12,7 @@ namespace runner::nv2a
     namespace
     {
         // Contiguous memory is mapped at 0x80000000 plus its physical address.
-        constexpr bjit::Address PhysicalWindow = 0x80000000;
+        constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
         // Cube faces start at multiples of 128 bytes.
         constexpr std::size_t CubeFaceAlignment = 128;
         // Frames a texture stays without being drawn with.
@@ -104,10 +104,10 @@ namespace runner::nv2a
     std::uint64_t TextureCache::hashContents(const TextureStageState& stage, const Shape& shape) const
     {
         // The texels, and the palette.
-        std::uint64_t hash = nv2a::hashContents(bjit::toPointer<const std::byte>(stage.Address), shape.TotalBytes);
+        std::uint64_t hash = nv2a::hashContents(bjit::guest::ToPointer<const std::byte>(stage.Address), shape.TotalBytes);
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* palette = bjit::toPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
+            const auto* palette = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
             const std::uint32_t entries = 256u >> (stage.Palette >> 2 & 3);
             for (std::uint32_t entry = 0; entry < entries; entry++)
             {
@@ -129,12 +129,12 @@ namespace runner::nv2a
 
     void TextureCache::upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture)
     {
-        const auto* base = bjit::toPointer<const std::byte>(stage.Address);
+        const auto* base = bjit::guest::ToPointer<const std::byte>(stage.Address);
         const bool passThrough = shape.Info.Layout == TextureLayout::Compressed && m_Renderer.capabilities().BlockCompression;
         m_Palette.clear();
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* palette = bjit::toPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
+            const auto* palette = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
             m_Palette.assign(palette, palette + (256u >> (stage.Palette >> 2 & 3)));
         }
         for (std::uint32_t face = 0; face < shape.Faces; face++)

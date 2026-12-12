@@ -8,9 +8,9 @@
 #include <optional>
 #include <thread>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace runner
@@ -42,7 +42,7 @@ namespace runner
     public:
         // Uncapped, as the command line asks for measuring, frames go without waiting for
         // the display or a limit, whatever the runtime sets.
-        PresentationControl(bjit::Recompiler& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped);
+        PresentationControl(bjit::guest::Machine& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped);
         ~PresentationControl();
         PresentationControl(const PresentationControl&) = delete;
         PresentationControl& operator=(const PresentationControl&) = delete;
@@ -88,7 +88,7 @@ namespace runner
         // the display shows HDR.
         void applyHDROutput() noexcept;
 
-        bjit::Recompiler& m_Recompiler;
+        bjit::guest::Machine& m_Recompiler;
         platform::Window* m_Window;
         render::Renderer& m_Renderer;
         nv2a::GPU& m_GPU;

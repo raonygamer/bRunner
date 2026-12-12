@@ -74,7 +74,7 @@ namespace runner::nv2a
         // Starts tracking the title's writes to the memory the layer copies, once the kernel
         // has reserved it, so that copies are made again only when it changes. Without, the
         // layer checks textures by their contents and streams vertices.
-        void watchWrites(bjit::Recompiler& recompiler)
+        void watchWrites(bjit::guest::Machine& recompiler)
         {
             m_Watch.attach(recompiler);
         }
@@ -94,7 +94,7 @@ namespace runner::nv2a
         // The surface the next present shows, which passes into it are marked as drawing,
         // and its size: the title's own display resolution, which the render height scales
         // the title's surfaces against.
-        void setBackBuffer(bjit::Address address, render::Extent size) noexcept
+        void setBackBuffer(bjit::guest::Address address, render::Extent size) noexcept
         {
             m_BackBuffer = address;
             m_BackBufferSize = size;
@@ -195,7 +195,7 @@ namespace runner::nv2a
 
         struct TargetKey
         {
-            bjit::Address Address;
+            bjit::guest::Address Address;
             std::uint32_t Width;
             std::uint32_t Height;
             std::uint32_t Format;
@@ -248,7 +248,7 @@ namespace runner::nv2a
         // A color target holding what the title drew into the memory at address, for a
         // texture over it: drawn as colors, or as a Z24S8 surface, whose depth is then
         // converted into colors; depth tells which.
-        const TargetKey* surfaceAt(bjit::Address address, bool& depth);
+        const TargetKey* surfaceAt(bjit::guest::Address address, bool& depth);
         // Draws source, a color or Z24S8 target of size, into destination as the other,
         // outside any pass. False where the renderer cannot.
         bool convertSurface(render::TargetHandle source, render::TargetHandle destination, render::Extent size, bool toDepth);
@@ -303,7 +303,7 @@ namespace runner::nv2a
         VertexCache m_Vertices;
         ColorSurface m_Color;
         ZetaSurface m_Zeta;
-        bjit::Address m_BackBuffer = 0;
+        bjit::guest::Address m_BackBuffer = 0;
         render::Extent m_BackBufferSize;
         std::unordered_map<TargetKey, TargetEntry, TargetKeyHash> m_Targets;
         std::uint64_t m_WriteOrder = 0;
@@ -349,7 +349,7 @@ namespace runner::nv2a
         // written it at m_InterfaceZetaCopied, as m_WriteOrder counts.
         render::TargetHandle m_InterfaceZeta;
         render::Extent m_InterfaceZetaSize;
-        bjit::Address m_InterfaceZetaFor = 0;
+        bjit::guest::Address m_InterfaceZetaFor = 0;
         std::uint64_t m_InterfaceZetaCopied = 0;
         render::ShaderHandle m_DepthCopyShader;
         bool m_InterfaceDepthFailed = false;
@@ -394,7 +394,7 @@ namespace runner::nv2a
         std::atomic<std::uint32_t> m_NextMaterial{ 1 };
         // The attached materials by their texture's address, and every writer by number,
         // which shaders made for a detached material may still name; on the GPU's thread.
-        std::unordered_map<bjit::Address, ActiveMaterial> m_Materials;
+        std::unordered_map<bjit::guest::Address, ActiveMaterial> m_Materials;
         std::unordered_map<std::uint32_t, shader::nv2a::MaterialWriter> m_MaterialWriters;
         // Target pixels per surface pixel, on the GPU's thread.
         float m_Scale = 1.0f;

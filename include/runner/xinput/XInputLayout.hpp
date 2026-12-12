@@ -2,7 +2,7 @@
 
 #include <runner/game/Revision.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cstddef>
@@ -11,7 +11,7 @@
 // XInput structures the title shares with its library, as XDK 5849 lays them out.
 namespace runner::xinput::layout
 {
-    using bjit::Address;
+    using bjit::guest::Address;
 
     // XPP_DEVICE_TYPE: the ports with a device of one type, bit n for port n. The library
     // keeps one for each type it knows; XGetDeviceChanges reads and updates them

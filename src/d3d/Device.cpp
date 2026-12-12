@@ -22,7 +22,7 @@ namespace runner::d3d
         constexpr std::uint32_t OutOfMemory = 0x8007000E;
 
         // Contiguous memory is mapped at 0x80000000 plus its physical address.
-        constexpr bjit::Address PhysicalWindow = 0x80000000;
+        constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
         // Rows of render targets start at multiples of 64 bytes.
         constexpr std::uint32_t PitchAlignment = 64;
         // Linear 2D, one level, in DMA context A; the format goes in bits 8 to 15.
@@ -72,25 +72,25 @@ namespace runner::d3d
         // Calls a library function that takes its arguments in registers, and gives the
         // caller back its registers as they were. Returns EAX, or nothing when the title did
         // not return from the call.
-        std::optional<std::uint32_t> callWithRegisters(bjit::CallFrame& frame, bjit::Address function, std::initializer_list<std::pair<bjit::Register, std::uint32_t>> registers, std::initializer_list<std::uint32_t> arguments = {})
+        std::optional<std::uint32_t> callWithRegisters(bjit::guest::CallFrame& frame, bjit::guest::Address function, std::initializer_list<std::pair<bjit::guest::Register, std::uint32_t>> registers, std::initializer_list<std::uint32_t> arguments = {})
         {
             std::array<std::uint32_t, 8> saved;
             for (std::size_t i = 0; i < saved.size(); i++)
             {
-                saved[i] = frame.registerValue(static_cast<bjit::Register>(i));
+                saved[i] = frame.GetRegister(static_cast<bjit::guest::Register>(i));
             }
             for (const auto& [reg, value] : registers)
             {
-                frame.registerValue(reg) = value;
+                frame.GetRegister(reg) = value;
             }
-            const bjit::GuestCallResult result = frame.call(function, std::span(arguments.begin(), arguments.size()));
-            if (result.Status != bjit::GuestCallStatus::Returned)
+            const bjit::guest::CallResult result = frame.Call(function, std::span(arguments.begin(), arguments.size()));
+            if (result.Status != bjit::guest::CallStatus::Returned)
             {
                 return std::nullopt;
             }
             for (std::size_t i = 0; i < saved.size(); i++)
             {
-                frame.registerValue(static_cast<bjit::Register>(i)) = saved[i];
+                frame.GetRegister(static_cast<bjit::guest::Register>(i)) = saved[i];
             }
             return result.EAX;
         }
@@ -131,7 +131,7 @@ namespace runner::d3d
 
     Device::~Device()
     {
-        for (const bjit::Address surface : m_Surfaces)
+        for (const bjit::guest::Address surface : m_Surfaces)
         {
             destroySurface(surface);
         }
@@ -141,17 +141,17 @@ namespace runner::d3d
         }
     }
 
-    std::uint32_t Device::create(bjit::Address presentParameters, std::uint32_t behaviorFlags, bjit::Address returnedDevice)
+    std::uint32_t Device::create(bjit::guest::Address presentParameters, std::uint32_t behaviorFlags, bjit::guest::Address returnedDevice)
     {
         if (returnedDevice)
         {
-            bjit::store<std::uint32_t>(returnedDevice, 0);
+            bjit::guest::Store<std::uint32_t>(returnedDevice, 0);
         }
         if (m_Created || !presentParameters)
         {
             return InvalidCall;
         }
-        const auto parameters = bjit::load<layout::PresentParameters>(presentParameters);
+        const auto parameters = bjit::guest::Load<layout::PresentParameters>(presentParameters);
         const auto backFormat = static_cast<Format>(parameters.BackBufferFormat);
         const auto depthFormat = static_cast<Format>(parameters.AutoDepthStencilFormat);
         const std::uint32_t width = parameters.BackBufferWidth ? parameters.BackBufferWidth : 640;
@@ -164,23 +164,23 @@ namespace runner::d3d
 
         std::memset(&state(), 0, sizeof(layout::Device));
         layout::Device& device = state();
-        bjit::store<bjit::Address>(layout::Device::InstancePointer, layout::Device::Instance);
+        bjit::guest::Store<bjit::guest::Address>(layout::Device::InstancePointer, layout::Device::Instance);
         device.Flags = behaviorFlags & PureDevice;
         device.VertexShader = layout::Device::FVFShader;
 
-        std::uint32_t pushBufferSize = bjit::load<std::uint32_t>(layout::Settings::PushBufferSize);
+        std::uint32_t pushBufferSize = bjit::guest::Load<std::uint32_t>(layout::Settings::PushBufferSize);
         if (!pushBufferSize)
         {
             pushBufferSize = layout::Settings::DefaultPushBufferSize;
-            bjit::store(layout::Settings::PushBufferSize, pushBufferSize);
+            bjit::guest::Store(layout::Settings::PushBufferSize, pushBufferSize);
         }
         m_GPUTime = m_Kernel.allocatePool(GPUTimeBlock);
         if (!m_GPUTime || !m_Push.allocate(pushBufferSize))
         {
             return OutOfMemory;
         }
-        std::memset(bjit::toPointer<void>(m_GPUTime), 0, GPUTimeBlock);
-        bjit::GuestWrites::note(m_GPUTime, GPUTimeBlock);
+        std::memset(bjit::guest::ToPointer<void>(m_GPUTime), 0, GPUTimeBlock);
+        bjit::guest::WriteMarks::Note(m_GPUTime, GPUTimeBlock);
         device.GPUTime = m_GPUTime;
         device.Push = m_Push.base();
         device.PushThreshold = m_Push.threshold();
@@ -188,9 +188,9 @@ namespace runner::d3d
         device.PushLimit = m_Push.limit();
 
         // A front buffer and the back buffers; the first back buffer is drawn into first.
-        const bjit::Address front = createSurface(width, height, backFormat);
-        const bjit::Address back = createSurface(width, height, backFormat);
-        const bjit::Address depth = parameters.EnableAutoDepthStencil ? createSurface(width, height, depthFormat) : 0;
+        const bjit::guest::Address front = createSurface(width, height, backFormat);
+        const bjit::guest::Address back = createSurface(width, height, backFormat);
+        const bjit::guest::Address depth = parameters.EnableAutoDepthStencil ? createSurface(width, height, depthFormat) : 0;
         if (!front || !back || (parameters.EnableAutoDepthStencil && !depth))
         {
             return OutOfMemory;
@@ -224,11 +224,11 @@ namespace runner::d3d
         }
         // The render target and the depth buffer each hold a device reference, which
         // D3DDevice_SetRenderTarget gives back when it sets others (0x26A4B6).
-        for (const bjit::Address bound : { back, depth })
+        for (const bjit::guest::Address bound : { back, depth })
         {
             if (bound)
             {
-                bjit::store(bound, bjit::load<std::uint32_t>(bound) + layout::Surface::DeviceReference);
+                bjit::guest::Store(bound, bjit::guest::Load<std::uint32_t>(bound) + layout::Surface::DeviceReference);
             }
         }
 
@@ -238,17 +238,17 @@ namespace runner::d3d
         initializeEvents();
         // D3DPRESENT_INTERVAL_DEFAULT is one vertical blank.
         // The swaps read it from the render state, which the title may change.
-        bjit::store(layout::RenderState::PresentationInterval, parameters.FullScreenPresentationInterval);
+        bjit::guest::Store(layout::RenderState::PresentationInterval, parameters.FullScreenPresentationInterval);
         m_Created = true;
         m_VerticalBlank.startClock(VerticalBlank::ConsolePeriod);
         if (returnedDevice)
         {
-            bjit::store<bjit::Address>(returnedDevice, layout::Device::Instance);
+            bjit::guest::Store<bjit::guest::Address>(returnedDevice, layout::Device::Instance);
         }
         return OK;
     }
 
-    bjit::Address Device::makeSpace(std::uint32_t bytes)
+    bjit::guest::Address Device::makeSpace(std::uint32_t bytes)
     {
         layout::Device& device = state();
         device.Push = m_Push.makeSpace(device.Push, bytes);
@@ -328,7 +328,7 @@ namespace runner::d3d
         m_GPU.waitFor(time);
     }
 
-    void Device::drawVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
+    void Device::drawVertices(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t start, std::uint32_t count)
     {
         if (!callWithRegisters(frame, symbols::CDevice_SetStateVB, {}, { layout::Device::Instance, 0 }))
         {
@@ -338,7 +338,7 @@ namespace runner::d3d
         m_GPU.drawArrays(static_cast<nv2a::Primitive>(primitive), start, count);
     }
 
-    void Device::drawIndexedVertices(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address indices)
+    void Device::drawIndexedVertices(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address indices)
     {
         if (!callWithRegisters(frame, symbols::CDevice_SetStateVB, {}, { layout::Device::Instance, state().IndexBase }))
         {
@@ -347,14 +347,14 @@ namespace runner::d3d
         m_Push.execute(state().Push);
         if (indices && count)
         {
-            m_GPU.drawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::toPointer<const std::uint16_t>(indices), count));
+            m_GPU.drawElements(static_cast<nv2a::Primitive>(primitive), std::span(bjit::guest::ToPointer<const std::uint16_t>(indices), count));
         }
         finishDraw(frame);
     }
 
-    void Device::drawVerticesUP(bjit::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::Address vertices, std::uint32_t stride)
+    void Device::drawVerticesUP(bjit::guest::CallFrame& frame, std::uint32_t primitive, std::uint32_t count, bjit::guest::Address vertices, std::uint32_t stride)
     {
-        if (!callWithRegisters(frame, symbols::CDevice_SetStateUP, { { bjit::Register::ESI, layout::Device::Instance } }))
+        if (!callWithRegisters(frame, symbols::CDevice_SetStateUP, { { bjit::guest::Register::ESI, layout::Device::Instance } }))
         {
             return;
         }
@@ -369,7 +369,7 @@ namespace runner::d3d
         if (vertices && count && words)
         {
             device.UPSpans[spans - 1].Skip = device.UPSkip + static_cast<std::int32_t>(stride);
-            const auto* source = bjit::toPointer<const std::byte>(vertices + device.UPOffset);
+            const auto* source = bjit::guest::ToPointer<const std::byte>(vertices + device.UPOffset);
             const std::size_t bytes = std::size_t{ count } * words * 4;
             if (spans == 1 && device.UPSpans[0].Skip == 0)
             {
@@ -397,7 +397,7 @@ namespace runner::d3d
         finishDraw(frame);
     }
 
-    void Device::finishDraw(bjit::CallFrame& frame)
+    void Device::finishDraw(bjit::guest::CallFrame& frame)
     {
         layout::Device& device = state();
         const std::uint32_t flags = device.Flags;
@@ -438,7 +438,7 @@ namespace runner::d3d
             m_Held.wait(true);
         }
         limitFrames();
-        const std::uint32_t blanks = m_Created && m_Paced ? verticalBlanksOf(bjit::load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;
+        const std::uint32_t blanks = m_Created && m_Paced ? verticalBlanksOf(bjit::guest::Load<std::uint32_t>(layout::RenderState::PresentationInterval)) : 0;
         if (blanks)
         {
             m_VerticalBlank.waitPast(m_ShownAt + blanks - 1);
@@ -470,7 +470,7 @@ namespace runner::d3d
             device.FlipCount = device.SwapCount;
             m_ShownAt = m_VerticalBlank.count();
             // The state the frame's end pushed must be pushed again (0x277456).
-            bjit::store(layout::Device::DirtyFlags, bjit::load<std::uint32_t>(layout::Device::DirtyFlags) | layout::Device::DirtyAfterSwap);
+            bjit::guest::Store(layout::Device::DirtyFlags, bjit::guest::Load<std::uint32_t>(layout::Device::DirtyFlags) | layout::Device::DirtyAfterSwap);
         }
         m_Swaps.fetch_add(1, std::memory_order_relaxed);
         return device.SwapCount;
@@ -481,11 +481,11 @@ namespace runner::d3d
         m_GPU.reach(m_GPUTime, state().Time);
     }
 
-    bjit::Address Device::createSurface(std::uint32_t width, std::uint32_t height, Format format)
+    bjit::guest::Address Device::createSurface(std::uint32_t width, std::uint32_t height, Format format)
     {
         const std::uint32_t pitch = (width * bytesPerPixel(format) + PitchAlignment - 1) / PitchAlignment * PitchAlignment;
-        const bjit::Address data = m_Kernel.allocateContiguous(pitch * height);
-        const bjit::Address header = m_Kernel.allocatePool(sizeof(layout::Surface));
+        const bjit::guest::Address data = m_Kernel.allocateContiguous(pitch * height);
+        const bjit::guest::Address header = m_Kernel.allocatePool(sizeof(layout::Surface));
         if (!data || !header)
         {
             if (data)
@@ -506,14 +506,14 @@ namespace runner::d3d
             .Size = (width - 1) | (height - 1) << 12 | (pitch / PitchAlignment - 1) << 24,
             .Parent = 0,
         };
-        bjit::store(header, surface);
+        bjit::guest::Store(header, surface);
         m_Surfaces.push_back(header);
         return header;
     }
 
-    void Device::destroySurface(bjit::Address header)
+    void Device::destroySurface(bjit::guest::Address header)
     {
-        const auto surface = bjit::load<layout::Surface>(header);
+        const auto surface = bjit::guest::Load<layout::Surface>(header);
         m_Kernel.freeContiguous(surface.Data + PhysicalWindow);
         m_Kernel.freePool(header);
     }
@@ -522,24 +522,24 @@ namespace runner::d3d
     {
         for (const std::size_t offset : { offsetof(layout::Device, VerticalBlankEvent), offsetof(layout::Device, MiniportEvent) })
         {
-            const bjit::Address event = layout::Device::Instance + static_cast<bjit::Address>(offset);
+            const bjit::guest::Address event = layout::Device::Instance + static_cast<bjit::guest::Address>(offset);
             // An empty wait list points at itself.
-            const bjit::Address list = event + offsetof(layout::KernelEvent, WaitListFlink);
-            bjit::store(event, layout::KernelEvent{
-                                   .Type = layout::KernelEvent::NotificationEvent,
-                                   .Absolute = 0,
-                                   .Size = sizeof(layout::KernelEvent) / 4,
-                                   .Inserted = 0,
-                                   .SignalState = 1,
-                                   .WaitListFlink = list,
-                                   .WaitListBlink = list,
-                               });
+            const bjit::guest::Address list = event + offsetof(layout::KernelEvent, WaitListFlink);
+            bjit::guest::Store(event, layout::KernelEvent{
+                                          .Type = layout::KernelEvent::NotificationEvent,
+                                          .Absolute = 0,
+                                          .Size = sizeof(layout::KernelEvent) / 4,
+                                          .Inserted = 0,
+                                          .SignalState = 1,
+                                          .WaitListFlink = list,
+                                          .WaitListBlink = list,
+                                      });
         }
     }
 
-    void Device::setRenderTarget(bjit::CallFrame& frame, bjit::Address target, bjit::Address depth)
+    void Device::setRenderTarget(bjit::guest::CallFrame& frame, bjit::guest::Address target, bjit::guest::Address depth)
     {
-        using bjit::Register;
+        using bjit::guest::Register;
         layout::Device& device = state();
         if (!target)
         {
@@ -558,7 +558,7 @@ namespace runner::d3d
         if (depth)
         {
             addInternalReference(depth);
-            const bjit::Address depthScale = layout::Device::Instance + offsetof(layout::Device, DepthScale);
+            const bjit::guest::Address depthScale = layout::Device::Instance + offsetof(layout::Device, DepthScale);
             if (!callWithRegisters(frame, symbols::D3D_StoreDepthScale, { { Register::ECX, depth }, { Register::EAX, depthScale } }))
             {
                 return;
@@ -582,57 +582,57 @@ namespace runner::d3d
         {
             return;
         }
-        if (!callWithRegisters(frame, symbols::D3DDevice_SetRenderState_Dxt1NoiseEnable, {}, { bjit::load<std::uint32_t>(layout::RenderState::Dxt1NoiseEnable) }))
+        if (!callWithRegisters(frame, symbols::D3DDevice_SetRenderState_Dxt1NoiseEnable, {}, { bjit::guest::Load<std::uint32_t>(layout::RenderState::Dxt1NoiseEnable) }))
         {
             return;
         }
         m_GPU.setSurfaces(colorSurface(target), zetaSurface(depth));
     }
 
-    void Device::addInternalReference(bjit::Address resource)
+    void Device::addInternalReference(bjit::guest::Address resource)
     {
-        const std::uint32_t common = bjit::load<std::uint32_t>(resource);
-        const auto parent = bjit::load<bjit::Address>(resource + offsetof(layout::Surface, Parent));
+        const std::uint32_t common = bjit::guest::Load<std::uint32_t>(resource);
+        const auto parent = bjit::guest::Load<bjit::guest::Address>(resource + offsetof(layout::Surface, Parent));
         if ((common & layout::Surface::DeviceReferenceMask) == 0 && (common & layout::Surface::TypeMask) == layout::Surface::TypeSurface && parent)
         {
-            bjit::store(parent, bjit::load<std::uint32_t>(parent) + layout::Surface::DeviceReference);
+            bjit::guest::Store(parent, bjit::guest::Load<std::uint32_t>(parent) + layout::Surface::DeviceReference);
         }
-        bjit::store(resource, common + layout::Surface::DeviceReference);
+        bjit::guest::Store(resource, common + layout::Surface::DeviceReference);
     }
 
-    void Device::releaseInternalReference(bjit::CallFrame& frame, bjit::Address resource)
+    void Device::releaseInternalReference(bjit::guest::CallFrame& frame, bjit::guest::Address resource)
     {
         if (!resource)
         {
             return;
         }
         // A surface of a texture marks the texture (0x26A477 to 0x26A483).
-        const auto parent = bjit::load<bjit::Address>(resource + offsetof(layout::Surface, Parent));
-        const bjit::Address owner = parent ? parent : resource;
-        bjit::store(owner + offsetof(layout::Surface, Lock), state().Time);
-        callWithRegisters(frame, symbols::D3D_InternalRelease, { { bjit::Register::ESI, resource } });
+        const auto parent = bjit::guest::Load<bjit::guest::Address>(resource + offsetof(layout::Surface, Parent));
+        const bjit::guest::Address owner = parent ? parent : resource;
+        bjit::guest::Store(owner + offsetof(layout::Surface, Lock), state().Time);
+        callWithRegisters(frame, symbols::D3D_InternalRelease, { { bjit::guest::Register::ESI, resource } });
     }
 
-    void Device::pushSurfaceState(bjit::Address target, bjit::Address depth)
+    void Device::pushSurfaceState(bjit::guest::Address target, bjit::guest::Address depth)
     {
         using namespace nv2a::kelvin;
         layout::Device& device = state();
         // 0x26A629 to 0x26A6BB.
         std::uint32_t control0 = Control0PerspectiveDepth | Control0StencilWrite;
-        if (bjit::load<std::uint32_t>(layout::RenderState::YuvEnable))
+        if (bjit::guest::Load<std::uint32_t>(layout::RenderState::YuvEnable))
         {
             control0 |= Control0ColorSpaceConvert;
         }
-        const std::uint32_t zEnable = bjit::load<std::uint32_t>(layout::RenderState::ZEnable);
+        const std::uint32_t zEnable = bjit::guest::Load<std::uint32_t>(layout::RenderState::ZEnable);
         if (zEnable == layout::RenderState::UseW)
         {
             control0 |= Control0WBuffer;
         }
-        if (depth && isFloatDepth(static_cast<Format>(bjit::load<layout::Surface>(depth).Format >> 8 & 0xFF)))
+        if (depth && isFloatDepth(static_cast<Format>(bjit::guest::Load<layout::Surface>(depth).Format >> 8 & 0xFF)))
         {
             control0 |= Control0FloatDepth;
         }
-        const bool stencil = bjit::load<std::uint32_t>(layout::RenderState::StencilEnable) != 0;
+        const bool stencil = bjit::guest::Load<std::uint32_t>(layout::RenderState::StencilEnable) != 0;
         push({ methodHeader(SetControl0), control0, methodHeader(SetDepthTestEnable), zEnable != 0 && depth, methodHeader(SetStencilTestEnable), stencil && depth });
         // 0x26A6C5 to 0x26A6EA.
         if ((device.Flags & layout::Device::FlipStallPending) && target == device.BackBuffer)
@@ -652,18 +652,18 @@ namespace runner::d3d
         }
         for (const std::uint32_t word : words)
         {
-            bjit::store(device.Push, word);
+            bjit::guest::Store(device.Push, word);
             device.Push += 4;
         }
     }
 
-    nv2a::ColorSurface Device::colorSurface(bjit::Address header) const
+    nv2a::ColorSurface Device::colorSurface(bjit::guest::Address header) const
     {
         if (!header)
         {
             return {};
         }
-        const auto surface = bjit::load<layout::Surface>(header);
+        const auto surface = bjit::guest::Load<layout::Surface>(header);
         const SurfaceShape shape = shapeOf(surface);
         return {
             .Memory = { surface.Data + PhysicalWindow, shape.Pitch, shape.Width, shape.Height },
@@ -671,13 +671,13 @@ namespace runner::d3d
         };
     }
 
-    nv2a::ZetaSurface Device::zetaSurface(bjit::Address header) const
+    nv2a::ZetaSurface Device::zetaSurface(bjit::guest::Address header) const
     {
         if (!header)
         {
             return {};
         }
-        const auto surface = bjit::load<layout::Surface>(header);
+        const auto surface = bjit::guest::Load<layout::Surface>(header);
         const SurfaceShape shape = shapeOf(surface);
         return {
             .Memory = { surface.Data + PhysicalWindow, shape.Pitch, shape.Width, shape.Height },

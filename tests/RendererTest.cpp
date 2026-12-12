@@ -45,7 +45,7 @@ namespace runner::tests
             }
         };
 
-        nv2a::ColorSurface color(bjit::Address address)
+        nv2a::ColorSurface color(bjit::guest::Address address)
         {
             return { { address, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8_Z8R8G8B8 };
         }

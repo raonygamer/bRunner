@@ -25,7 +25,7 @@
 #include <runner/xinput/XInput.hpp>
 
 #include <bjit/Magnum.hpp>
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 #include <bkrnl/Kernel.hpp>
 
 #include <cstdio>
@@ -41,43 +41,43 @@
 
 namespace
 {
-    constexpr const char* reasonName(bjit::StopReason reason)
+    constexpr const char* reasonName(bjit::guest::StopReason reason)
     {
         switch (reason)
         {
-        case bjit::StopReason::None:
+        case bjit::guest::StopReason::None:
             return "none";
-        case bjit::StopReason::Fault:
+        case bjit::guest::StopReason::Fault:
             return "fault";
-        case bjit::StopReason::UnsupportedInstruction:
+        case bjit::guest::StopReason::UnsupportedInstruction:
             return "unsupported instruction";
-        case bjit::StopReason::UndecodableInstruction:
+        case bjit::guest::StopReason::UndecodableInstruction:
             return "undecodable instruction";
-        case bjit::StopReason::KernelCall:
+        case bjit::guest::StopReason::KernelCall:
             return "kernel call";
-        case bjit::StopReason::InvalidTarget:
+        case bjit::guest::StopReason::InvalidTarget:
             return "jump outside loaded code";
-        case bjit::StopReason::ThreadExit:
+        case bjit::guest::StopReason::ThreadExit:
             return "thread exit";
-        case bjit::StopReason::Terminated:
+        case bjit::guest::StopReason::Terminated:
             return "terminated";
         }
         return "unknown";
     }
 
-    void printStop(const bjit::StopInfo& stop)
+    void printStop(const bjit::guest::StopInfo& stop)
     {
         std::string detail;
-        if (stop.Reason == bjit::StopReason::KernelCall)
+        if (stop.Reason == bjit::guest::StopReason::KernelCall)
         {
             const std::string_view name = bkrnl::exportName(stop.KernelOrdinal);
             detail = std::format(", ordinal {} ({})", stop.KernelOrdinal, name.empty() ? "unknown" : name);
         }
-        else if (stop.Reason == bjit::StopReason::Fault)
+        else if (stop.Reason == bjit::guest::StopReason::Fault)
         {
             detail = std::format(", fault at {:#010x}", stop.FaultAddress);
         }
-        const bjit::RegisterState& r = stop.Registers;
+        const bjit::guest::RegisterState& r = stop.Registers;
         runner::logLine("title: stopped: {}{}, thread {}, eip {:#010x} {}", reasonName(stop.Reason), detail, stop.Thread, r.EIP, stop.Instruction);
         runner::logLine("title: eax {:08x} ecx {:08x} edx {:08x} ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
         runner::logLine("title: esp {:08x} ebp {:08x} esi {:08x} edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
@@ -101,7 +101,7 @@ namespace
         }
         if (line->ShowVersion)
         {
-            std::println("bRunner {} (bJIT {}, bKRNL {})", RUNNER_VERSION, bjit::version(), bkrnl::version());
+            std::println("bRunner {} (bJIT {}, bKRNL {})", RUNNER_VERSION, bjit::GetVersion(), bkrnl::version());
             return EXIT_SUCCESS;
         }
         for (const std::filesystem::path& adopted : runner::platform::adoptBlackoutData())
@@ -124,8 +124,8 @@ namespace
         }
         if (options.TitleAddressing != "automatic")
         {
-            const auto mode = options.TitleAddressing == "based" ? bjit::GuestAddressing::Based : bjit::GuestAddressing::Identity;
-            if (auto set = bjit::setGuestAddressing(mode); !set)
+            const auto mode = options.TitleAddressing == "based" ? bjit::guest::Addressing::Based : bjit::guest::Addressing::Identity;
+            if (auto set = bjit::guest::SetAddressing(mode); !set)
             {
                 runner::logLine("bRunner: {}", set.error().Message);
                 return EXIT_FAILURE;
@@ -133,18 +133,13 @@ namespace
         }
         if (options.Magnum == "off")
         {
-            bjit::magnum::setMode(bjit::magnum::Mode::Off);
+            bjit::magnum::SetMode(bjit::magnum::Mode::Off);
             runner::logLine("magnum: off");
         }
         else if (options.Magnum == "translation")
         {
-            bjit::magnum::setMode(bjit::magnum::Mode::AtTranslation);
+            bjit::magnum::SetMode(bjit::magnum::Mode::AtTranslation);
             runner::logLine("magnum: inline");
-        }
-        else if (options.Magnum == "background")
-        {
-            bjit::magnum::setMode(bjit::magnum::Mode::InBackground);
-            runner::logLine("magnum: background, hot blocks");
         }
         const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
         // Before the libraries, whose logs it receives, and after which it goes.
@@ -152,7 +147,7 @@ namespace
         runner.Logs = &logs;
         try
         {
-            bjit::Recompiler recompiler;
+            bjit::guest::Machine recompiler;
             runner.Recompiler = &recompiler;
             logs.attach(&recompiler);
             if (auto loaded = disc->loadExecutable(recompiler); !loaded)
@@ -160,7 +155,7 @@ namespace
                 runner::logLine("bRunner: {}", loaded.error().Message);
                 return EXIT_FAILURE;
             }
-            const std::optional<runner::Revision> revision = runner::game::identify(*recompiler.image());
+            const std::optional<runner::Revision> revision = runner::game::identify(*recompiler.GetExecutable());
             if (!revision)
             {
                 runner::logLine("bRunner: {}: not a USA or European release of BLACK", options.Game.string());
@@ -169,9 +164,9 @@ namespace
             runner.Release = *revision;
             runner.RunnerVersion = RUNNER_VERSION;
             runner::logLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
-            if (bjit::guestAddressing() == bjit::GuestAddressing::Based)
+            if (bjit::guest::GetAddressing() == bjit::guest::Addressing::Based)
             {
-                runner::logLine("memory: title based at {:#x}", bjit::GuestSpace::base());
+                runner::logLine("memory: title based at {:#x}", bjit::guest::GetBase());
             }
             else
             {
@@ -179,14 +174,14 @@ namespace
             }
             if (options.PerfMap && !runner::platform::perfMapPath().empty())
             {
-                if (auto described = recompiler.setCodeMap(runner::platform::perfMapPath()); !described)
+                if (auto described = recompiler.SetCodeMap(runner::platform::perfMapPath()); !described)
                 {
                     runner::logLine("bRunner: {}", described.error().Message);
                 }
             }
             if (!options.TranslationDump.empty())
             {
-                if (auto dumping = recompiler.setTranslationDump(options.TranslationDump); !dumping)
+                if (auto dumping = recompiler.SetTranslationDump(options.TranslationDump); !dumping)
                 {
                     runner::logLine("bRunner: {}", dumping.error().Message);
                 }
@@ -287,26 +282,26 @@ namespace
             }
             // The title runs on threads of its own; the main thread serves the window until the
             // title stops or the user closes it.
-            std::optional<bjit::Result<bjit::StopInfo>> stop;
+            std::optional<bjit::Result<bjit::guest::StopInfo>> stop;
             if (window)
             {
                 std::thread waiter([&]
                 {
                     runner::platform::nameThisThread("Stop Waiter");
-                    stop = recompiler.waitForStop();
+                    stop = recompiler.WaitForStop();
                     window->stop();
                 });
                 if (window->run())
                 {
                     // A title held in the background would not reach its next stop.
                     presentation.release();
-                    recompiler.requestStop();
+                    recompiler.RequestStop();
                 }
                 waiter.join();
             }
             else
             {
-                stop = recompiler.waitForStop();
+                stop = recompiler.WaitForStop();
             }
             if (!*stop)
             {
@@ -314,10 +309,10 @@ namespace
                 return EXIT_FAILURE;
             }
             printStop(**stop);
-            if (bjit::magnum::mode() != bjit::magnum::Mode::Off)
+            if (bjit::magnum::GetMode() != bjit::magnum::Mode::Off)
             {
-                const bjit::magnum::Statistics magnum = bjit::magnum::statistics();
-                runner::logLine("magnum: stores stashed {}, loads rebuilt {}, hot blocks reoptimized {}", magnum.StashedStores, magnum.RebuiltLoads, magnum.ReoptimizedBlocks);
+                const bjit::magnum::Statistics magnum = bjit::magnum::GetStatistics();
+                runner::logLine("magnum: stores stashed {}, loads rebuilt {}", magnum.StashedStores, magnum.RebuiltLoads);
             }
         }
         catch (const std::exception& error)

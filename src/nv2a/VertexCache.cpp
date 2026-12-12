@@ -40,7 +40,7 @@ namespace runner::nv2a
         entry.Current = false;
     }
 
-    std::optional<render::VertexBufferRange> VertexCache::buffer(bjit::Address array, bjit::Address address, std::size_t size, std::uint64_t frame)
+    std::optional<render::VertexBufferRange> VertexCache::buffer(bjit::guest::Address array, bjit::guest::Address address, std::size_t size, std::uint64_t frame)
     {
         // Without tracking, checking an array would cost what streaming it does.
         if (!m_Watch.tracking() || !m_Buffers || address < array)
@@ -96,7 +96,7 @@ namespace runner::nv2a
                 }
                 entry.BufferSize = entry.Size;
             }
-            m_Renderer.updateBuffer(entry.Buffer, 0, std::span(bjit::toPointer<const std::byte>(array), entry.Size));
+            m_Renderer.updateBuffer(entry.Buffer, 0, std::span(bjit::guest::ToPointer<const std::byte>(array), entry.Size));
             entry.Current = true;
         }
         return render::VertexBufferRange{ entry.Buffer, address - array };

@@ -5,7 +5,7 @@
 #include <runner/nv2a/MemoryWatch.hpp>
 #include <runner/render/Renderer.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -31,7 +31,7 @@ namespace runner::nv2a
 
         // A buffer holding the array that starts at array, as far as [address, address +
         // size), with the offset of address in it; none where the draw streams the range.
-        std::optional<render::VertexBufferRange> buffer(bjit::Address array, bjit::Address address, std::size_t size, std::uint64_t frame);
+        std::optional<render::VertexBufferRange> buffer(bjit::guest::Address array, bjit::guest::Address address, std::size_t size, std::uint64_t frame);
 
         // Destroys copies unused for a while; called once a frame.
         void sweep(std::uint64_t frame);
@@ -59,7 +59,7 @@ namespace runner::nv2a
 
         render::Renderer& m_Renderer;
         MemoryWatch& m_Watch;
-        std::unordered_map<bjit::Address, Entry> m_Entries;
+        std::unordered_map<bjit::guest::Address, Entry> m_Entries;
         // Cleared when the renderer makes no buffers.
         bool m_Buffers = true;
     };

@@ -7,8 +7,8 @@
 
 namespace runner::xinput
 {
-    using bjit::Address;
-    using bjit::CallFrame;
+    using bjit::guest::Address;
+    using bjit::guest::CallFrame;
     using platform::GamepadButton;
 
     namespace
@@ -65,13 +65,13 @@ namespace runner::xinput
         }
     }
 
-    void XInput::bind(Address address, std::uint32_t argumentCount, bjit::HostFunction function)
+    void XInput::bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
     {
-        m_Recompiler.bindFunction(address, std::move(function), bjit::CallingConvention::Stdcall, argumentCount);
+        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount);
         m_Bound.push_back(address);
     }
 
-    XInput::XInput(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, platform::Gamepads* gamepads) :
+    XInput::XInput(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, platform::Gamepads* gamepads) :
         m_Recompiler(recompiler),
         m_Kernel(kernel),
         m_Gamepads(gamepads)
@@ -80,11 +80,11 @@ namespace runner::xinput
         {
             std::scoped_lock lock(m_Mutex);
             m_Initialized = true;
-            bjit::store(layout::DeviceType::Gamepad, layout::DeviceType{});
+            bjit::guest::Store(layout::DeviceType::Gamepad, layout::DeviceType{});
         });
         bind(symbols::XGetDeviceChanges, 3, [this](CallFrame& frame)
         {
-            const Address type = frame.argument(0);
+            const Address type = frame.GetArgument(0);
             std::uint32_t insertions = 0;
             std::uint32_t removals = 0;
             if (type == layout::DeviceType::Gamepad)
@@ -93,26 +93,26 @@ namespace runner::xinput
                 if (m_Initialized)
                 {
                     const std::uint32_t current = refreshGamepads();
-                    auto table = bjit::load<layout::DeviceType>(type);
+                    auto table = bjit::guest::Load<layout::DeviceType>(type);
                     insertions = current & ~table.PreviousConnected;
                     removals = table.PreviousConnected & ~current;
                     table.PreviousConnected = current;
                     table.ChangeConnected = 0;
-                    bjit::store(type, table);
+                    bjit::guest::Store(type, table);
                 }
             }
-            bjit::store(frame.argument(1), insertions);
-            bjit::store(frame.argument(2), removals);
-            frame.returns((insertions | removals) != 0);
+            bjit::guest::Store(frame.GetArgument(1), insertions);
+            bjit::guest::Store(frame.GetArgument(2), removals);
+            frame.SetResult((insertions | removals) != 0);
         });
         bind(symbols::XInputOpen, 4, [this](CallFrame& frame)
         {
-            const Address type = frame.argument(0);
-            const std::uint32_t port = frame.argument(1);
+            const Address type = frame.GetArgument(0);
+            const std::uint32_t port = frame.GetArgument(1);
             std::scoped_lock lock(m_Mutex);
             if (type != layout::DeviceType::Gamepad || port >= platform::Gamepads::PortCount || (refreshGamepads() & 1u << port) == 0)
             {
-                frame.returns(0);
+                frame.SetResult(0);
                 return;
             }
             const Address handle = m_Kernel.allocatePool(4);
@@ -120,11 +120,11 @@ namespace runner::xinput
             {
                 m_Devices.emplace(handle, Device{ .Port = port });
             }
-            frame.returns(handle);
+            frame.SetResult(handle);
         });
         bind(symbols::XInputClose, 1, [this](CallFrame& frame)
         {
-            const Address handle = frame.argument(0);
+            const Address handle = frame.GetArgument(0);
             std::scoped_lock lock(m_Mutex);
             const auto it = m_Devices.find(handle);
             if (it == m_Devices.end())
@@ -140,21 +140,21 @@ namespace runner::xinput
         });
         bind(symbols::XInputGetState, 2, [this](CallFrame& frame)
         {
-            frame.returns(getState(frame.argument(0), frame.argument(1)));
+            frame.SetResult(getState(frame.GetArgument(0), frame.GetArgument(1)));
         });
         bind(symbols::XInputSetState, 2, [this](CallFrame& frame)
         {
-            frame.returns(setState(frame.argument(0), frame.argument(1)));
+            frame.SetResult(setState(frame.GetArgument(0), frame.GetArgument(1)));
         });
     }
 
     XInput::~XInput()
     {
-        m_Recompiler.requestStop();
-        static_cast<void>(m_Recompiler.waitForStop());
+        m_Recompiler.RequestStop();
+        static_cast<void>(m_Recompiler.WaitForStop());
         for (const Address address : m_Bound)
         {
-            static_cast<void>(m_Recompiler.unbindFunction(address));
+            static_cast<void>(m_Recompiler.UnbindFunction(address));
         }
         for (const auto& [handle, device] : m_Devices)
         {
@@ -185,7 +185,7 @@ namespace runner::xinput
         {
             current |= connected(port, (controllers & 1u << port) != 0) ? 1u << port : 0u;
         }
-        bjit::store(layout::DeviceType::Gamepad + offsetof(layout::DeviceType, CurrentConnected), current);
+        bjit::guest::Store(layout::DeviceType::Gamepad + offsetof(layout::DeviceType, CurrentConnected), current);
         return current;
     }
 
@@ -214,8 +214,8 @@ namespace runner::xinput
             device.Last = pad;
             device.PacketNumber++;
         }
-        bjit::store(state + layout::State::PacketNumber, device.PacketNumber);
-        bjit::store(state + layout::State::Pad, pad);
+        bjit::guest::Store(state + layout::State::PacketNumber, device.PacketNumber);
+        bjit::guest::Store(state + layout::State::Pad, pad);
         return layout::Success;
     }
 
@@ -227,12 +227,12 @@ namespace runner::xinput
             const auto it = m_Devices.find(handle);
             if (it == m_Devices.end() || (refreshGamepads() & 1u << it->second.Port) == 0)
             {
-                bjit::store(feedback + layout::Feedback::Status, layout::DeviceNotConnected);
+                bjit::guest::Store(feedback + layout::Feedback::Status, layout::DeviceNotConnected);
                 return layout::DeviceNotConnected;
             }
             // The left motor is the heavy, low frequency one.
-            auto left = bjit::load<std::uint16_t>(feedback + layout::Feedback::LeftMotorSpeed);
-            auto right = bjit::load<std::uint16_t>(feedback + layout::Feedback::RightMotorSpeed);
+            auto left = bjit::guest::Load<std::uint16_t>(feedback + layout::Feedback::LeftMotorSpeed);
+            auto right = bjit::guest::Load<std::uint16_t>(feedback + layout::Feedback::RightMotorSpeed);
             if (m_Filter)
             {
                 m_Filter->rumble(it->second.Port, left, right);
@@ -242,8 +242,8 @@ namespace runner::xinput
             {
                 m_Gamepads->setRumble(it->second.Port, left, right);
             }
-            bjit::store(feedback + layout::Feedback::Status, layout::Success);
-            event = bjit::load<Address>(feedback + layout::Feedback::Event);
+            bjit::guest::Store(feedback + layout::Feedback::Status, layout::Success);
+            event = bjit::guest::Load<Address>(feedback + layout::Feedback::Event);
         }
         if (event)
         {

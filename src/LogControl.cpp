@@ -2,7 +2,7 @@
 
 #include "Log.hpp"
 
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 #include <bkrnl/Kernel.hpp>
 
 #include <algorithm>
@@ -42,13 +42,13 @@ namespace runner
         s_Current.store(nullptr, std::memory_order_release);
     }
 
-    void LogControl::attach(bjit::Recompiler* recompiler)
+    void LogControl::attach(bjit::guest::Machine* recompiler)
     {
         std::scoped_lock lock(m_RequestMutex);
         m_Recompiler = recompiler;
         if (m_Recompiler)
         {
-            m_Recompiler->setLog(jitSink(), jitCategories());
+            m_Recompiler->SetLog(jitSink(), jitCategories());
         }
     }
 
@@ -184,7 +184,7 @@ namespace runner
         // bJIT drops its sink's work for the categories off: only where they change.
         if (m_Recompiler && jitChanged)
         {
-            m_Recompiler->setLog(jitSink(), jitCategories());
+            m_Recompiler->SetLog(jitSink(), jitCategories());
         }
         if (m_Kernel)
         {

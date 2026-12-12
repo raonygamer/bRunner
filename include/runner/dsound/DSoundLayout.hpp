@@ -2,7 +2,7 @@
 
 #include <runner/game/Revision.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +10,7 @@
 // DirectSound structures the title shares with its library, as XDK 5849 lays them out.
 namespace runner::dsound::layout
 {
-    using bjit::Address;
+    using bjit::guest::Address;
 
     // PCMWAVEFORMAT: WAVEFORMATEX without its trailing extra size, which the library does not
     // read for the formats it plays.

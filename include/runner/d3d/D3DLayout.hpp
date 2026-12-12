@@ -2,7 +2,7 @@
 
 #include <runner/game/Revision.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cstddef>
@@ -11,7 +11,7 @@
 // Direct3D structures the title shares with its library, as XDK 5849 lays them out.
 namespace runner::d3d::layout
 {
-    using bjit::Address;
+    using bjit::guest::Address;
 
     // A kernel dispatcher object's header, all a KEVENT is: a notification event (type 0)
     // or a synchronization event (type 1), its size in dwords, its signal state, and the

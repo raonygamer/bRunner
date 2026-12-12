@@ -89,7 +89,7 @@ namespace runner
             };
         }
 
-        constexpr std::array<std::string_view, 3> MagnumModes{ "off", "translation", "background" };
+        constexpr std::array<std::string_view, 2> MagnumModes{ "off", "translation" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
         const std::array<Option, 18>& options()
@@ -120,7 +120,7 @@ namespace runner
                 line.Options.Log = value;
                 return std::nullopt;
             } },
-                { "magnum", "<off, translation or background>", "bJIT's optimizer: off, rewriting blocks as they are translated, or the hot ones on a thread of its own. Default: translation.", choiceOf(&RunnerOptions::Magnum, MagnumModes) },
+                { "magnum", "<off or translation>", "bJIT's optimizer: off, or rewriting blocks as they are translated. Default: translation.", choiceOf(&RunnerOptions::Magnum, MagnumModes) },
                 { "title-addressing", "<automatic, based or identity>", "Where the game's memory goes: at its own addresses where they are free, in a 4 GB block of its own, or at its own addresses only.", choiceOf(&RunnerOptions::TitleAddressing, Addressings) },
                 { "version", "", "Prints bRunner's, bJIT's and bKRNL's versions.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {

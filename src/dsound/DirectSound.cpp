@@ -9,8 +9,8 @@
 
 namespace runner::dsound
 {
-    using bjit::Address;
-    using bjit::CallFrame;
+    using bjit::guest::Address;
+    using bjit::guest::CallFrame;
 
     namespace
     {
@@ -25,13 +25,13 @@ namespace runner::dsound
         constexpr std::uint32_t MaxMixBins = 8;
     }
 
-    void DirectSound::bind(Address address, std::uint32_t argumentCount, bjit::HostFunction function)
+    void DirectSound::bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
     {
-        m_Recompiler.bindFunction(address, std::move(function), bjit::CallingConvention::Stdcall, argumentCount);
+        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount);
         m_Bound.push_back(address);
     }
 
-    DirectSound::DirectSound(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, apu::Mixer& mixer) :
+    DirectSound::DirectSound(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, apu::Mixer& mixer) :
         m_Recompiler(recompiler),
         m_Kernel(kernel),
         m_Mixer(mixer)
@@ -47,11 +47,11 @@ namespace runner::dsound
 
     DirectSound::~DirectSound()
     {
-        m_Recompiler.requestStop();
-        static_cast<void>(m_Recompiler.waitForStop());
+        m_Recompiler.RequestStop();
+        static_cast<void>(m_Recompiler.WaitForStop());
         for (const Address address : m_Bound)
         {
-            static_cast<void>(m_Recompiler.unbindFunction(address));
+            static_cast<void>(m_Recompiler.UnbindFunction(address));
         }
         const auto lock = m_Mixer.lock();
         m_Mixer.setPacketListener(nullptr);
@@ -85,7 +85,7 @@ namespace runner::dsound
         {
             return;
         }
-        const auto wave = bjit::load<layout::WaveFormat>(format);
+        const auto wave = bjit::guest::Load<layout::WaveFormat>(format);
         apu::SampleFormat& to = voice.Format;
         to.Channels = std::max<std::uint16_t>(wave.Channels, 1);
         to.Rate = wave.SamplesPerSecond;
@@ -113,7 +113,7 @@ namespace runner::dsound
         {
             return;
         }
-        const auto filter = bjit::load<layout::FilterDescription>(description);
+        const auto filter = bjit::guest::Load<layout::FilterDescription>(description);
         if (!voice.Filter.set(filter.Mode & 3, filter.Coefficients, voice.Is3D, voice.Format.Channels))
         {
             static bool s_Reported = false;
@@ -132,11 +132,11 @@ namespace runner::dsound
         {
             return;
         }
-        const auto bins = bjit::load<layout::MixBins>(mixBins);
+        const auto bins = bjit::guest::Load<layout::MixBins>(mixBins);
         const std::uint32_t count = std::min(bins.Count, MaxMixBins);
         for (std::uint32_t i = 0; i < count; i++)
         {
-            const auto pair = bjit::load<layout::MixBinVolumePair>(bins.Pairs + i * sizeof(layout::MixBinVolumePair));
+            const auto pair = bjit::guest::Load<layout::MixBinVolumePair>(bins.Pairs + i * sizeof(layout::MixBinVolumePair));
             const std::uint32_t bin = pair.MixBin & (apu::MixBinCount - 1);
             voice.Bins[i] = static_cast<std::uint8_t>(bin);
             voice.BinVolumes[bin] = pair.Volume;
@@ -151,11 +151,11 @@ namespace runner::dsound
         {
             return;
         }
-        const auto bins = bjit::load<layout::MixBins>(mixBins);
+        const auto bins = bjit::guest::Load<layout::MixBins>(mixBins);
         const std::uint32_t count = std::min(bins.Count, apu::MixBinCount);
         for (std::uint32_t i = 0; i < count; i++)
         {
-            const auto pair = bjit::load<layout::MixBinVolumePair>(bins.Pairs + i * sizeof(layout::MixBinVolumePair));
+            const auto pair = bjit::guest::Load<layout::MixBinVolumePair>(bins.Pairs + i * sizeof(layout::MixBinVolumePair));
             voice.BinVolumes[pair.MixBin & (apu::MixBinCount - 1)] = pair.Volume;
         }
     }
@@ -167,7 +167,7 @@ namespace runner::dsound
     {
         const auto read = [&](std::uint32_t offset) -> std::uint32_t
         {
-            return offset <= size && size - offset >= 4 ? bjit::load<std::uint32_t>(image + offset) : 0;
+            return offset <= size && size - offset >= 4 ? bjit::guest::Load<std::uint32_t>(image + offset) : 0;
         };
         const std::uint32_t at = layout::EffectsImage::Description + (read(layout::EffectsImage::SkipCount0) + read(layout::EffectsImage::SkipCount1)) * 4;
         const std::uint32_t count = std::min(read(at), MaxEffects);
@@ -179,9 +179,9 @@ namespace runner::dsound
             return 0;
         }
         m_EffectsMemory.push_back(description);
-        std::memset(bjit::toPointer<void>(description), 0, descriptionSize);
-        bjit::GuestWrites::note(description, descriptionSize);
-        bjit::store(description, layout::EffectImageDescription{ count, read(at + offsetof(layout::EffectImageDescription, TotalScratchSize)) });
+        std::memset(bjit::guest::ToPointer<void>(description), 0, descriptionSize);
+        bjit::guest::WriteMarks::Note(description, descriptionSize);
+        bjit::guest::Store(description, layout::EffectImageDescription{ count, read(at + offsetof(layout::EffectImageDescription, TotalScratchSize)) });
         for (std::uint32_t effect = 0; effect < count; effect++)
         {
             const std::uint32_t source = at + sizeof(layout::EffectImageDescription) + effect * sizeof(layout::EffectMap);
@@ -194,12 +194,12 @@ namespace runner::dsound
                 if (data)
                 {
                     m_EffectsMemory.push_back(data);
-                    std::memset(bjit::toPointer<void>(data), 0, allocated);
-                    bjit::GuestWrites::note(data, allocated);
+                    std::memset(bjit::guest::ToPointer<void>(data), 0, allocated);
+                    bjit::guest::WriteMarks::Note(data, allocated);
                 }
                 map.Segments[segment] = { data, segmentSize };
             }
-            bjit::store(description + sizeof(layout::EffectImageDescription) + effect * sizeof(layout::EffectMap), map);
+            bjit::guest::Store(description + sizeof(layout::EffectImageDescription) + effect * sizeof(layout::EffectMap), map);
         }
         return description;
     }
@@ -209,8 +209,8 @@ namespace runner::dsound
         for (const Completion& completion : callbacks)
         {
             const std::uint32_t arguments[] = { completion.Context, completion.PacketContext, completion.Status };
-            const bjit::GuestCallResult result = frame.call(completion.Callback, arguments);
-            if (result.Status != bjit::GuestCallStatus::Returned)
+            const bjit::guest::CallResult result = frame.Call(completion.Callback, arguments);
+            if (result.Status != bjit::guest::CallStatus::Returned)
             {
                 return;
             }
@@ -227,24 +227,24 @@ namespace runner::dsound
                 m_Device = m_Kernel.allocatePool(DeviceSize);
                 if (!m_Device)
                 {
-                    frame.returns(OutOfMemory);
+                    frame.SetResult(OutOfMemory);
                     return;
                 }
-                std::memset(bjit::toPointer<void>(m_Device), 0, DeviceSize);
-                bjit::GuestWrites::note(m_Device, DeviceSize);
+                std::memset(bjit::guest::ToPointer<void>(m_Device), 0, DeviceSize);
+                bjit::guest::WriteMarks::Note(m_Device, DeviceSize);
                 logLine("dsound: device created");
             }
-            if (const Address out = frame.argument(1))
+            if (const Address out = frame.GetArgument(1))
             {
-                bjit::store(out, m_Device);
+                bjit::guest::Store(out, m_Device);
             }
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         // The device lives as long as bRunner: the title makes it once, its XMV player
         // makes and releases it around each video.
         bind(symbols::IDirectSound_Release, 1, [](CallFrame& frame)
         {
-            frame.returns(0);
+            frame.SetResult(0);
         });
         bind(symbols::DirectSoundUseLightHRTF, 0, [](CallFrame&)
         {
@@ -270,27 +270,27 @@ namespace runner::dsound
             {
                 config = SpeakersMono;
             }
-            bjit::store(frame.argument(1), config);
-            frame.returns(OK);
+            bjit::guest::Store(frame.GetArgument(1), config);
+            frame.SetResult(OK);
         });
         bind(symbols::IDirectSound_EnableHeadphones, 2, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
-            m_Mixer.setHeadphones(frame.argument(1) != 0);
-            frame.returns(OK);
+            m_Mixer.setHeadphones(frame.GetArgument(1) != 0);
+            frame.SetResult(OK);
         });
         bind(symbols::IDirectSound_SetMixBinHeadroom, 3, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
-            m_Mixer.setBinHeadroom(frame.argument(1), frame.argument(2));
-            frame.returns(OK);
+            m_Mixer.setBinHeadroom(frame.GetArgument(1), frame.GetArgument(2));
+            frame.SetResult(OK);
         });
         bind(symbols::IDirectSound_SetI3DL2Listener, 3, [this](CallFrame& frame)
         {
-            const Address address = frame.argument(1);
+            const Address address = frame.GetArgument(1);
             if (address)
             {
-                const auto listener = bjit::load<layout::I3DL2Listener>(address);
+                const auto listener = bjit::guest::Load<layout::I3DL2Listener>(address);
                 apu::Reverb::Listener values{};
                 for (std::uint32_t i = 0; i < layout::I3DL2Listener::ValueCount; i++)
                 {
@@ -301,63 +301,63 @@ namespace runner::dsound
                 const auto lock = m_Mixer.lock();
                 m_Mixer.setReverb(values);
             }
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         bind(symbols::IDirectSound_SetPosition, 5, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
             for (std::uint32_t i = 0; i < 3; i++)
             {
-                m_Mixer.listener().Position[i] = std::bit_cast<float>(frame.argument(1 + i));
+                m_Mixer.listener().Position[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
             }
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         bind(symbols::IDirectSound_SetOrientation, 8, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
             for (std::uint32_t i = 0; i < 3; i++)
             {
-                m_Mixer.listener().Front[i] = std::bit_cast<float>(frame.argument(1 + i));
-                m_Mixer.listener().Top[i] = std::bit_cast<float>(frame.argument(4 + i));
+                m_Mixer.listener().Front[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
+                m_Mixer.listener().Top[i] = std::bit_cast<float>(frame.GetArgument(4 + i));
             }
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         // Starts together every voice played or unpaused for a synchronized start.
         bind(symbols::IDirectSound_SynchPlayback, 1, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
             m_Mixer.startSynchronized();
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         bind(symbols::IDirectSound_DownloadEffectsImage, 5, [this](CallFrame& frame)
         {
             const auto lock = m_Mixer.lock();
-            const Address description = describeEffectsImage(frame.argument(1), frame.argument(2));
-            if (const Address out = frame.argument(4))
+            const Address description = describeEffectsImage(frame.GetArgument(1), frame.GetArgument(2));
+            if (const Address out = frame.GetArgument(4))
             {
-                bjit::store(out, description);
+                bjit::guest::Store(out, description);
             }
-            frame.returns(description ? OK : OutOfMemory);
+            frame.SetResult(description ? OK : OutOfMemory);
         });
         // Effect memory keeps nothing the title writes, so it reads as zero.
         bind(symbols::IDirectSound_GetEffectData, 5, [](CallFrame& frame)
         {
-            if (const Address data = frame.argument(3))
+            if (const Address data = frame.GetArgument(3))
             {
-                std::memset(bjit::toPointer<void>(data), 0, frame.argument(4));
-                bjit::GuestWrites::note(data, frame.argument(4));
+                std::memset(bjit::guest::ToPointer<void>(data), 0, frame.GetArgument(4));
+                bjit::guest::WriteMarks::Note(data, frame.GetArgument(4));
             }
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         // Silent meters.
         bind(symbols::IDirectSound_GetOutputLevels, 3, [](CallFrame& frame)
         {
-            if (const Address levels = frame.argument(1))
+            if (const Address levels = frame.GetArgument(1))
             {
-                std::memset(bjit::toPointer<void>(levels), 0, layout::OutputLevelsSize);
-                bjit::GuestWrites::note(levels, layout::OutputLevelsSize);
+                std::memset(bjit::guest::ToPointer<void>(levels), 0, layout::OutputLevelsSize);
+                bjit::guest::WriteMarks::Note(levels, layout::OutputLevelsSize);
             }
-            frame.returns(OK);
+            frame.SetResult(OK);
         });
         // Settings the mixer does not reproduce: Doppler, distance and rolloff factors,
         // velocity and effect parameters. Each applies at once, so committing does nothing.
@@ -373,7 +373,7 @@ namespace runner::dsound
         {
             bind(address, arguments, [](CallFrame& frame)
             {
-                frame.returns(OK);
+                frame.SetResult(OK);
             });
         }
     }

@@ -2,14 +2,14 @@
 
 #include <runner/game/Revision.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 // BLACK's Direct3D 8 library (XDK 5849, USA default.xbe), compiled with link-time code
 // generation: some functions take arguments in registers. Each function is named as the
 // XDK names it, with its calling convention and the code that shows what it is.
 namespace runner::d3d::symbols
 {
-    using bjit::Address;
+    using bjit::guest::Address;
 
     // HRESULT stdcall (Adapter, DeviceType, hFocusWindow, BehaviorFlags,
     // pPresentationParameters, ppReturnedDeviceInterface). Stores the static device in

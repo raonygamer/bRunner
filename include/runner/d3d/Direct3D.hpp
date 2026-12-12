@@ -5,8 +5,8 @@
 #include <runner/d3d/Device.hpp>
 #include <runner/nv2a/GPUThread.hpp>
 
-#include <bjit/HostCall.hpp>
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/HostCall.hpp>
+#include <bjit/guest/Machine.hpp>
 #include <bkrnl/Kernel.hpp>
 
 #include <mutex>
@@ -24,7 +24,7 @@ namespace runner::d3d
     {
     public:
         // Unpaced, the title's frames do not wait for the display; see Device.
-        Direct3D(bjit::Recompiler& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
+        Direct3D(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
         // Stops the title first, so that no title thread is inside a replacement.
         ~Direct3D();
         Direct3D(const Direct3D&) = delete;
@@ -95,12 +95,12 @@ namespace runner::d3d
 
     private:
         template <typename Function>
-        void bind(bjit::Address address, bjit::CallingConvention convention, std::uint32_t argumentCount, Function function);
+        void bind(bjit::guest::Address address, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, Function function);
 
-        bjit::Recompiler& m_Recompiler;
+        bjit::guest::Machine& m_Recompiler;
         Device m_Device;
         // Recursive, for replacements that call title code which calls another.
         std::recursive_mutex m_Mutex;
-        std::vector<bjit::Address> m_Bound;
+        std::vector<bjit::guest::Address> m_Bound;
     };
 }

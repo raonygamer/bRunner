@@ -57,23 +57,23 @@ namespace runner::game
         return disc;
     }
 
-    bjit::Result<void> GameDisc::loadExecutable(bjit::Recompiler& recompiler) const
+    bjit::Result<void> GameDisc::loadExecutable(bjit::guest::Machine& recompiler) const
     {
         if (!m_Image)
         {
-            return recompiler.loadXBE(m_Executable);
+            return recompiler.LoadXBE(m_Executable);
         }
         auto file = m_Image->readFile("default.xbe");
         if (!file)
         {
             return std::unexpected(std::move(file.error()));
         }
-        auto executable = bjit::XBEImage::parse(std::move(*file));
+        auto executable = bjit::xbe::File::Parse(std::move(*file));
         if (!executable)
         {
             return std::unexpected(std::move(executable.error()));
         }
-        return recompiler.loadXBE(std::move(*executable));
+        return recompiler.LoadXBE(std::move(*executable));
     }
 
     bool GameDisc::contains(std::string_view path) const

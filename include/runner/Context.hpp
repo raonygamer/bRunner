@@ -1,15 +1,15 @@
 #pragma once
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace bkrnl
@@ -78,11 +78,11 @@ namespace runner
     // some of the game's vtables in .rdata (0x284290 to 0x285700) and changes the code of a
     // few functions (0x118390 to 0x118460, 0x11A2C0, 0x11BAF0 and the language's setup at
     // 0x1F8100); nothing named is there.
-    constexpr bjit::Address releaseAddress(Revision release, bjit::Address address) noexcept
+    constexpr bjit::guest::Address releaseAddress(Revision release, bjit::guest::Address address) noexcept
     {
-        constexpr bjit::Address codeMoves = 0x00118460;
-        constexpr bjit::Address codeEnd = 0x00217FAC;
-        constexpr bjit::Address sectionsEnd = 0x00587A28;
+        constexpr bjit::guest::Address codeMoves = 0x00118460;
+        constexpr bjit::guest::Address codeEnd = 0x00217FAC;
+        constexpr bjit::guest::Address sectionsEnd = 0x00587A28;
         if (release == Revision::USA)
         {
             return address;
@@ -127,7 +127,7 @@ namespace runner
         std::uint32_t GPUThreads = 2;
         // The diagnostics' categories, as a comma-separated list.
         std::string Log;
-        // bJIT's optimizer: off, "translation" or "background".
+        // bJIT's optimizer: off or "translation".
         std::string Magnum;
         // Where the title's memory goes: "automatic", "based" or "identity".
         std::string TitleAddressing;
@@ -149,7 +149,7 @@ namespace runner
         // bRunner's version, as "0.1.0", for as long as the process runs.
         std::string_view RunnerVersion;
 
-        bjit::Recompiler* Recompiler = nullptr;
+        bjit::guest::Machine* Recompiler = nullptr;
         bkrnl::Kernel* Kernel = nullptr;
         platform::Window* Window = nullptr;
         render::Renderer* Renderer = nullptr;
@@ -182,7 +182,7 @@ namespace runner
         runner::LogFeed* Logs = nullptr;
 
         // Where the release being run has what the USA release has at address.
-        bjit::Address address(bjit::Address address) const noexcept
+        bjit::guest::Address address(bjit::guest::Address address) const noexcept
         {
             return releaseAddress(Release, address);
         }

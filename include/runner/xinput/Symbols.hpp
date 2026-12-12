@@ -2,7 +2,7 @@
 
 #include <runner/game/Revision.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 // BLACK's XInput library (XDK 5849, USA default.xbe), in its XPP section from 0x27CF20 to
 // 0x282FD8 with the USB stack it drives. Each function is named as the XDK names it; all
@@ -12,7 +12,7 @@
 // through a jump at 0x27DD24.
 namespace runner::xinput::symbols
 {
-    using bjit::Address;
+    using bjit::guest::Address;
 
     // void (dwPreallocTypeCount, PreallocTypes); ret 8 at 0x27D0CE. Starts the USB host
     // controller and enumerates what is plugged in; BLACK calls it with none (0xC2486).

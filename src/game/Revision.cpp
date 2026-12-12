@@ -2,7 +2,7 @@
 
 #include "Runner.hpp"
 
-#include <bjit/xbe/XBEImage.hpp>
+#include <bjit/xbe/File.hpp>
 
 #include <cstring>
 
@@ -16,9 +16,9 @@ namespace runner::game
         constexpr std::uint32_t EuropeTime = 0x43C2A843;
     }
 
-    std::optional<Revision> identify(const bjit::XBEImage& image)
+    std::optional<Revision> identify(const bjit::xbe::File& image)
     {
-        const auto header = image.headerData();
+        const auto header = image.GetHeaderData();
         if (header.size() < TimeDate + sizeof(std::uint32_t))
         {
             return std::nullopt;
@@ -36,7 +36,7 @@ namespace runner::game
         }
     }
 
-    Address::operator bjit::Address() const noexcept
+    Address::operator bjit::guest::Address() const noexcept
     {
         return runner().address(Value);
     }

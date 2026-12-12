@@ -22,7 +22,7 @@ namespace runner::nv2a
         using shader::nv2a::Vec4;
         using shader::nv2a::VertexShaderKey;
 
-        constexpr bjit::Address PhysicalWindow = 0x80000000;
+        constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
         // The physical memory DMA contexts reach.
         constexpr std::uint32_t PhysicalSize = 128u << 20;
         // Bytes an immediate-mode vertex takes: every attribute's inline value.
@@ -50,7 +50,7 @@ namespace runner::nv2a
             std::uint32_t Bytes = 0;
             std::uint32_t ReadBytes = 0;
             std::uint32_t Stride = 0;
-            bjit::Address Address = 0;
+            bjit::guest::Address Address = 0;
         };
 
         // Fills layout in place: returned, it would be copied out of the stores that just
@@ -155,13 +155,13 @@ namespace runner::nv2a
         }
 
         // Title memory in the physical window, where all of it is.
-        const std::byte* physical(bjit::Address address, std::size_t bytes)
+        const std::byte* physical(bjit::guest::Address address, std::size_t bytes)
         {
             if (address < PhysicalWindow || address - PhysicalWindow + bytes > PhysicalSize)
             {
                 return nullptr;
             }
-            return bjit::toPointer<const std::byte>(address);
+            return bjit::guest::ToPointer<const std::byte>(address);
         }
 
         render::BlendFactor blendFactor(std::uint32_t value)
@@ -760,8 +760,8 @@ namespace runner::nv2a
             {
                 std::uint32_t Attribute;
                 AttributeLayout Layout;
-                bjit::Address Start;
-                bjit::Address Base = 0;
+                bjit::guest::Address Start;
+                bjit::guest::Address Base = 0;
                 std::optional<std::uint8_t> Binding;
             };
 
@@ -791,14 +791,14 @@ namespace runner::nv2a
             });
             for (std::uint32_t group = 0; group < enabled.size();)
             {
-                const bjit::Address base = enabled[group].Start;
+                const bjit::guest::Address base = enabled[group].Start;
                 const std::uint32_t stride = enabled[group].Layout.Stride;
                 std::uint32_t end = group;
                 std::size_t bytes = 0;
                 for (; end < enabled.size(); end++)
                 {
                     const ArrayAttribute& member = enabled[end];
-                    const bjit::Address offset = member.Start - base;
+                    const bjit::guest::Address offset = member.Start - base;
                     if (end != group && (member.Layout.Stride != stride || offset >= stride))
                     {
                         break;
@@ -811,7 +811,7 @@ namespace runner::nv2a
                     call.Pipeline.Bindings[binding] = { stride };
                     call.Vertices[binding] = { data, bytes };
                     // The array from its first vertex, where a copy of it can stand in.
-                    const bjit::Address array = base - first * stride;
+                    const bjit::guest::Address array = base - first * stride;
                     if (array <= base && physical(array, base - array + bytes))
                     {
                         if (const auto cached = m_Vertices.buffer(array, base, bytes, m_Renderer.frameIndex()))

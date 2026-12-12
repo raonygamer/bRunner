@@ -7,8 +7,8 @@
 
 namespace runner::dsound
 {
-    using bjit::Address;
-    using bjit::CallFrame;
+    using bjit::guest::Address;
+    using bjit::guest::CallFrame;
 
     namespace
     {
@@ -38,7 +38,7 @@ namespace runner::dsound
     {
         bind(symbols::IDirectSound_CreateSoundBuffer, 4, [this](CallFrame& frame)
         {
-            const auto description = bjit::load<layout::BufferDescription>(frame.argument(1));
+            const auto description = bjit::guest::Load<layout::BufferDescription>(frame.GetArgument(1));
             const auto lock = m_Mixer.lock();
             const Address object = m_Kernel.allocatePool(BufferObjectSize);
             Address data = 0;
@@ -52,15 +52,15 @@ namespace runner::dsound
                 {
                     m_Kernel.freePool(object);
                 }
-                frame.returns(OutOfMemory);
+                frame.SetResult(OutOfMemory);
                 return;
             }
-            std::memset(bjit::toPointer<void>(object), 0, BufferObjectSize);
-            bjit::GuestWrites::note(object, BufferObjectSize);
+            std::memset(bjit::guest::ToPointer<void>(object), 0, BufferObjectSize);
+            bjit::guest::WriteMarks::Note(object, BufferObjectSize);
             if (data)
             {
-                std::memset(bjit::toPointer<void>(data), 0, description.BufferBytes);
-                bjit::GuestWrites::note(data, description.BufferBytes);
+                std::memset(bjit::guest::ToPointer<void>(data), 0, description.BufferBytes);
+                bjit::guest::WriteMarks::Note(data, description.BufferBytes);
             }
             m_Buffers[object] = Buffer{ .References = 1, .OwnedData = data };
             apu::Voice& voice = m_Mixer.addVoice(object);
@@ -70,8 +70,8 @@ namespace runner::dsound
             voice.Headroom = headroomFor(description.Flags);
             voice.Data = data;
             voice.Bytes = voice.PlayLength = voice.LoopLength = description.BufferBytes;
-            bjit::store(frame.argument(2), object);
-            frame.returns(OK);
+            bjit::guest::Store(frame.GetArgument(2), object);
+            frame.SetResult(OK);
         });
 
         // The buffer methods: each finds the buffer's voice under the lock, or fails.
@@ -80,15 +80,15 @@ namespace runner::dsound
             bind(address, arguments, [this, function](CallFrame& frame)
             {
                 const auto lock = m_Mixer.lock();
-                const Address object = frame.argument(0);
+                const Address object = frame.GetArgument(0);
                 const auto buffer = m_Buffers.find(object);
                 apu::Voice* const voice = m_Mixer.findVoice(object);
                 if (buffer == m_Buffers.end() || !voice)
                 {
-                    frame.returns(Fail);
+                    frame.SetResult(Fail);
                     return;
                 }
-                frame.returns(function(frame, buffer->second, *voice));
+                frame.SetResult(function(frame, buffer->second, *voice));
             });
         };
 
@@ -98,7 +98,7 @@ namespace runner::dsound
             {
                 return buffer.References;
             }
-            const Address object = frame.argument(0);
+            const Address object = frame.GetArgument(0);
             m_Mixer.removeVoice(object);
             if (buffer.OwnedData)
             {
@@ -110,8 +110,8 @@ namespace runner::dsound
         });
         method(symbols::IDirectSoundBuffer_SetBufferData, 3, [this](CallFrame& frame, Buffer& buffer, apu::Voice& voice) -> std::uint32_t
         {
-            const Address data = frame.argument(1);
-            const std::uint32_t bytes = frame.argument(2);
+            const Address data = frame.GetArgument(1);
+            const std::uint32_t bytes = frame.GetArgument(2);
             if (data == voice.Data && bytes == voice.Bytes)
             {
                 return OK;
@@ -131,8 +131,8 @@ namespace runner::dsound
                     voice.Bytes = voice.PlayLength = voice.LoopLength = 0;
                     return OutOfMemory;
                 }
-                std::memset(bjit::toPointer<void>(voice.Data), 0, bytes);
-                bjit::GuestWrites::note(voice.Data, bytes);
+                std::memset(bjit::guest::ToPointer<void>(voice.Data), 0, bytes);
+                bjit::guest::WriteMarks::Note(voice.Data, bytes);
             }
             voice.Filter.reset();
             voice.forgetDecoded();
@@ -143,14 +143,14 @@ namespace runner::dsound
         });
         method(symbols::IDirectSoundBuffer_SetFormat, 2, [this](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            readFormat(voice, frame.argument(1));
+            readFormat(voice, frame.GetArgument(1));
             // The library sets the pitch back to the new format's own rate.
             voice.Frequency = 0;
             return OK;
         });
         method(symbols::IDirectSoundBuffer_Play, 4, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            const std::uint32_t flags = frame.argument(3);
+            const std::uint32_t flags = frame.GetArgument(3);
             if (!voice.Playing || flags & PlayFromStart)
             {
                 voice.Filter.reset();
@@ -178,8 +178,8 @@ namespace runner::dsound
         // In bytes; a length of 0 plays to the end. The loop becomes the whole region.
         method(symbols::IDirectSoundBuffer_SetPlayRegion, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            const std::uint32_t start = frame.argument(1);
-            const std::uint32_t length = frame.argument(2);
+            const std::uint32_t start = frame.GetArgument(1);
+            const std::uint32_t length = frame.GetArgument(2);
             if (start > voice.Bytes || length > voice.Bytes - start)
             {
                 return InvalidCall;
@@ -193,8 +193,8 @@ namespace runner::dsound
         });
         method(symbols::IDirectSoundBuffer_SetLoopRegion, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            const std::uint32_t start = frame.argument(1);
-            const std::uint32_t length = frame.argument(2);
+            const std::uint32_t start = frame.GetArgument(1);
+            const std::uint32_t length = frame.GetArgument(2);
             if (start > voice.PlayLength || length > voice.PlayLength - start)
             {
                 return InvalidCall;
@@ -210,60 +210,60 @@ namespace runner::dsound
             {
                 status |= StatusPlaying | (voice.Looping ? StatusLooping : 0);
             }
-            bjit::store(frame.argument(1), status);
+            bjit::guest::Store(frame.GetArgument(1), status);
             return OK;
         });
         method(symbols::IDirectSoundBuffer_GetCurrentPosition, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
             const std::uint32_t play = voice.bytesOf(static_cast<std::uint32_t>(voice.Position));
-            if (const Address out = frame.argument(1))
+            if (const Address out = frame.GetArgument(1))
             {
-                bjit::store(out, play);
+                bjit::guest::Store(out, play);
             }
-            if (const Address out = frame.argument(2))
+            if (const Address out = frame.GetArgument(2))
             {
-                bjit::store(out, voice.PlayLength ? (play + voice.bytesOf(WriteLeadFrames)) % voice.PlayLength : 0u);
+                bjit::guest::Store(out, voice.PlayLength ? (play + voice.bytesOf(WriteLeadFrames)) % voice.PlayLength : 0u);
             }
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetCurrentPosition, 2, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            voice.Position = voice.framesOf(frame.argument(1));
+            voice.Position = voice.framesOf(frame.GetArgument(1));
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetVolume, 2, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            voice.Volume = apu::gainOf(static_cast<std::int32_t>(frame.argument(1)));
+            voice.Volume = apu::gainOf(static_cast<std::int32_t>(frame.GetArgument(1)));
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetHeadroom, 2, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            voice.Headroom = apu::gainOf(-static_cast<std::int32_t>(frame.argument(1)));
+            voice.Headroom = apu::gainOf(-static_cast<std::int32_t>(frame.GetArgument(1)));
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetFrequency, 2, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            voice.Frequency = frame.argument(1);
+            voice.Frequency = frame.GetArgument(1);
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetFilter, 2, [this](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            setFilter(voice, frame.argument(1));
+            setFilter(voice, frame.GetArgument(1));
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetMixBins, 2, [this](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            setMixBins(voice, frame.argument(1));
+            setMixBins(voice, frame.GetArgument(1));
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetMixBinVolumes, 2, [this](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            setMixBinVolumes(voice, frame.argument(1));
+            setMixBinVolumes(voice, frame.GetArgument(1));
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetAllParameters, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            const auto parameters = bjit::load<layout::Buffer3D>(frame.argument(1));
+            const auto parameters = bjit::guest::Load<layout::Buffer3D>(frame.GetArgument(1));
             std::copy_n(parameters.Position, 3, voice.Position3D);
             voice.MinDistance = parameters.MinDistance;
             voice.MaxDistance = parameters.MaxDistance;
@@ -272,12 +272,12 @@ namespace runner::dsound
         });
         method(symbols::IDirectSoundBuffer_SetRolloffCurve, 4, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            const Address points = frame.argument(1);
-            const std::uint32_t count = points ? std::min(frame.argument(2), MaxRolloffPoints) : 0;
+            const Address points = frame.GetArgument(1);
+            const std::uint32_t count = points ? std::min(frame.GetArgument(2), MaxRolloffPoints) : 0;
             voice.RolloffCurve.resize(count);
             for (std::uint32_t i = 0; i < count; i++)
             {
-                voice.RolloffCurve[i] = bjit::load<float>(points + i * 4);
+                voice.RolloffCurve[i] = bjit::guest::Load<float>(points + i * 4);
             }
             return OK;
         });

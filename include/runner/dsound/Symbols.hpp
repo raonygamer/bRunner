@@ -2,7 +2,7 @@
 
 #include <runner/game/Revision.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 // BLACK's DirectSound library (XDK 5849, USA default.xbe), in its DSOUND section from
 // 0x217FC0 to 0x224EB4. Each function is named as the XDK names it; all are stdcall, and
@@ -13,7 +13,7 @@
 // 0x21985F, _SetMixBins 0x21A20F) only jump or forward to the methods below.
 namespace runner::dsound::symbols
 {
-    using bjit::Address;
+    using bjit::guest::Address;
 
     // HRESULT (pguidDeviceId, ppDirectSound, pUnkOuter); ret 0xC at 0x21B53A. Stores the
     // interface, the object plus 8, through its second argument at 0x21B524.

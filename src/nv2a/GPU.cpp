@@ -273,7 +273,7 @@ namespace runner::nv2a
         return handle;
     }
 
-    const GPU::TargetKey* GPU::surfaceAt(bjit::Address address, bool& depth)
+    const GPU::TargetKey* GPU::surfaceAt(bjit::guest::Address address, bool& depth)
     {
         depth = false;
         const TargetKey* color = nullptr;
@@ -898,7 +898,7 @@ namespace runner::nv2a
             if (change.Attach)
             {
                 TextureMaterial& material = *change.Attach;
-                const bjit::Address address = MemoryWatch::PhysicalWindow + (material.Texture & 0x7FFFFFFF);
+                const bjit::guest::Address address = MemoryWatch::PhysicalWindow + (material.Texture & 0x7FFFFFFF);
                 if (const auto it = m_Materials.find(address); it != m_Materials.end())
                 {
                     drop(it);

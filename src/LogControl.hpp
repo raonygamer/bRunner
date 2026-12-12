@@ -14,9 +14,9 @@
 #include <map>
 #include <mutex>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace bkrnl
@@ -43,7 +43,7 @@ namespace runner
 
         // Logs bJIT's categories through recompiler, and bKRNL's through kernel once it is
         // there; null once either goes.
-        void attach(bjit::Recompiler* recompiler);
+        void attach(bjit::guest::Machine* recompiler);
         void attach(bkrnl::Kernel* kernel);
 
         bjit::LogSink jitSink();
@@ -83,7 +83,7 @@ namespace runner
         std::mutex m_RequestMutex;
         std::map<std::uint32_t, Wanted> m_Requests;
         std::uint32_t m_NextRequest = 1;
-        bjit::Recompiler* m_Recompiler = nullptr;
+        bjit::guest::Machine* m_Recompiler = nullptr;
         bkrnl::Kernel* m_Kernel = nullptr;
     };
 }

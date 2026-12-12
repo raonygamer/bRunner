@@ -3,7 +3,7 @@
 #include <runner/Disc.hpp>
 
 #include <bjit/Error.hpp>
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 #include <bkrnl/DiscImage.hpp>
 
 #include <filesystem>
@@ -22,7 +22,7 @@ namespace runner::game
         static bjit::Result<GameDisc> open(const std::filesystem::path& game);
 
         // Loads default.xbe into recompiler.
-        bjit::Result<void> loadExecutable(bjit::Recompiler& recompiler) const;
+        bjit::Result<void> loadExecutable(bjit::guest::Machine& recompiler) const;
 
         bool contains(std::string_view path) const override;
 
