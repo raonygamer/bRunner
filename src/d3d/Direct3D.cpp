@@ -3,8 +3,6 @@
 #include <runner/d3d/Symbols.hpp>
 #include <runner/game/Bindings.hpp>
 
-#include "Log.hpp"
-
 #include <algorithm>
 
 namespace runner::d3d
@@ -13,48 +11,12 @@ namespace runner::d3d
     using bjit::guest::CallingConvention;
     using bjit::guest::Register;
 
-    // One call into the replacement, outermost or nested. Debug builds report a second thread
-    // coming in while another is inside.
-    class Direct3D::Entry
-    {
-    public:
-        explicit Entry([[maybe_unused]] Direct3D& direct3D) :
-            m_Direct3D(direct3D)
-        {
-#ifndef NDEBUG
-            const std::thread::id self = std::this_thread::get_id();
-            const std::thread::id inside = direct3D.m_Caller.exchange(self, std::memory_order_acquire);
-            if (inside != std::thread::id{} && inside != self)
-            {
-                logLine("d3d: two threads inside Direct3D at once");
-            }
-            direct3D.m_Depth++;
-#endif
-        }
-
-        ~Entry()
-        {
-#ifndef NDEBUG
-            if (--m_Direct3D.m_Depth == 0)
-            {
-                m_Direct3D.m_Caller.store(std::thread::id{}, std::memory_order_release);
-            }
-#endif
-        }
-
-        Entry(const Entry&) = delete;
-        Entry& operator=(const Entry&) = delete;
-
-    private:
-        [[maybe_unused]] Direct3D& m_Direct3D;
-    };
-
     template <typename Function>
     void Direct3D::bind(bjit::guest::Address address, CallingConvention convention, std::uint32_t argumentCount, Function function)
     {
         m_Recompiler.BindFunction(address, [this, function = std::move(function)](CallFrame& frame)
         {
-            const Entry entry(*this);
+            std::scoped_lock lock(m_Mutex);
             function(frame);
         }, convention, argumentCount, game::LibraryTraits);
         m_Bound.push_back(address);
@@ -101,10 +63,11 @@ namespace runner::d3d
         {
             m_Device.drawVerticesUP(frame, frame.GetArgument(0), frame.GetArgument(1), frame.GetArgument(2), frame.GetArgument(3));
         });
+        // The wait for the display is outside the lock, so that other threads' calls go on.
         m_Recompiler.BindFunction(symbols::D3DDevice_Swap, [this](CallFrame& frame)
         {
-            const Entry entry(*this);
             m_Device.waitToSwap();
+            std::scoped_lock lock(m_Mutex);
             frame.SetResult(m_Device.swap(frame.GetArgument(0)));
         }, CallingConvention::Stdcall, 1, game::LibraryTraits);
         m_Bound.push_back(symbols::D3DDevice_Swap);
@@ -112,37 +75,37 @@ namespace runner::d3d
 
     void Direct3D::setInterface(bool drawing)
     {
-        const Entry entry(*this);
+        const std::lock_guard lock(m_Mutex);
         m_Device.setInterface(drawing);
     }
 
     void Direct3D::repeatFrame()
     {
-        const Entry entry(*this);
+        const std::lock_guard lock(m_Mutex);
         m_Device.repeatFrame();
     }
 
     std::uint32_t Direct3D::createNativeImage(render::Extent size)
     {
-        const Entry entry(*this);
+        const std::lock_guard lock(m_Mutex);
         return m_Device.createNativeImage(size);
     }
 
     void Direct3D::updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
-        const Entry entry(*this);
+        const std::lock_guard lock(m_Mutex);
         m_Device.updateNativeImage(image, texels, rowPitch);
     }
 
     void Direct3D::destroyNativeImage(std::uint32_t image)
     {
-        const Entry entry(*this);
+        const std::lock_guard lock(m_Mutex);
         m_Device.destroyNativeImage(image);
     }
 
     void Direct3D::drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
     {
-        const Entry entry(*this);
+        const std::lock_guard lock(m_Mutex);
         m_Device.drawNative(image, vertices, clip);
     }
 

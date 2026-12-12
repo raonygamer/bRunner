@@ -9,8 +9,7 @@
 #include <bjit/guest/Machine.hpp>
 #include <bkrnl/Kernel.hpp>
 
-#include <atomic>
-#include <thread>
+#include <mutex>
 #include <vector>
 
 namespace runner::d3d
@@ -20,10 +19,7 @@ namespace runner::d3d
     // over the NV2A layer; the rest of the library stays the title's own code, and the
     // methods it writes reach the NV2A layer through the push buffer.
     //
-    // Takes no lock. The Xbox's Direct3D is not thread-safe either: titles call it one call
-    // at a time, which BLACK does from its drawing thread, and bRunner's and the runtime's
-    // calls are on that thread, in order with its drawing. Debug builds report two threads
-    // inside it at once.
+    // The title's threads call it; it serializes them, as one device serves them all.
     class RUNNER_API Direct3D
     {
     public:
@@ -79,11 +75,8 @@ namespace runner::d3d
 
         bjit::guest::Machine& m_Recompiler;
         Device m_Device;
-        // Debug builds check that one thread at a time is inside, with these; the members are
-        // in every build, so that the class is the same to modules built either way.
-        class Entry;
-        std::atomic<std::thread::id> m_Caller;
-        std::uint32_t m_Depth = 0;
+        // Recursive, for replacements that call title code which calls another.
+        std::recursive_mutex m_Mutex;
         std::vector<bjit::guest::Address> m_Bound;
     };
 }
