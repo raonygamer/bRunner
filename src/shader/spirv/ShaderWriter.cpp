@@ -130,12 +130,12 @@ namespace runner::shader
         return variable;
     }
 
-    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name)
+    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name)
     {
-        return uniformBlock(binding, vec4ArrayLengths, {}, name);
+        return uniformBlock(set, binding, vec4ArrayLengths, {}, name);
     }
 
-    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name)
+    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name)
     {
         std::vector<ID> members;
         for (std::size_t i = 0; i < vec4ArrayLengths.size(); i++)
@@ -160,7 +160,7 @@ namespace runner::shader
             offset += vec4ArrayLengths[i] * Vec4Bytes;
         }
         const ID variable = m_Builder.globalVariable(pointerType(spv::StorageClass::Uniform, structure), spv::StorageClass::Uniform);
-        m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { 0 });
+        m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { set });
         m_Builder.decorate(variable, spv::Decoration::Binding, { binding });
         m_Builder.name(variable, name);
         if (!kinds.empty())
@@ -190,12 +190,12 @@ namespace runner::shader
         return member(block, memberIndex, constantInt(static_cast<std::int32_t>(index)));
     }
 
-    ShaderWriter::ID ShaderWriter::sampler(std::uint32_t binding, spv::Dim dimension)
+    ShaderWriter::ID ShaderWriter::sampler(std::uint32_t set, std::uint32_t binding, spv::Dim dimension)
     {
         const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
         const ID sampled = m_Builder.typeSampledImage(image);
         const ID variable = m_Builder.globalVariable(pointerType(spv::StorageClass::UniformConstant, sampled), spv::StorageClass::UniformConstant);
-        m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { 0 });
+        m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { set });
         m_Builder.decorate(variable, spv::Decoration::Binding, { binding });
         return variable;
     }

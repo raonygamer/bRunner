@@ -1,5 +1,7 @@
 #include <runner/shader/nv2a/SurfaceShaders.hpp>
 
+#include <runner/shader/nv2a/ShaderInterface.hpp>
+
 #include <runner/shader/spirv/ShaderWriter.hpp>
 
 namespace runner::shader::nv2a
@@ -11,7 +13,7 @@ namespace runner::shader::nv2a
 
         ShaderValue sourceTexel(ShaderWriter& w)
         {
-            const ShaderWriter::ID source = w.sampler(SurfaceSourceBinding, spv::Dim::Dim2D);
+            const ShaderWriter::ID source = w.sampler(TextureSet, SurfaceSourceBinding, spv::Dim::Dim2D);
             const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
             return w.sample(source, spv::Dim::Dim2D, coordinates);
         }

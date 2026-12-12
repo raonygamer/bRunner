@@ -59,13 +59,9 @@ namespace runner::render
         static_assert(VK_COMPARE_OP_NEVER == static_cast<int>(CompareOperation::Never) && VK_COMPARE_OP_ALWAYS == static_cast<int>(CompareOperation::Always) && VK_COMPARE_OP_GREATER_OR_EQUAL == static_cast<int>(CompareOperation::GreaterEqual));
     }
 
-    VkDescriptorSet VulkanRenderer::descriptorSet(const DescriptorKey& key)
+    VkDescriptorSet VulkanRenderer::allocateSet(VkDescriptorSetLayout layout)
     {
         FrameSlot& slot = *m_Frame;
-        if (const auto it = slot.DescriptorSets.find(key); it != slot.DescriptorSets.end())
-        {
-            return it->second;
-        }
         const VulkanLoader& vk = *m_Vulkan;
         VkDescriptorSet set = VK_NULL_HANDLE;
         while (!set)
@@ -78,7 +74,7 @@ namespace runner::render
                 } };
                 const VkDescriptorPoolCreateInfo info{
                     .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-                    .maxSets = 1024,
+                    .maxSets = 2 * 1024,
                     .poolSizeCount = static_cast<std::uint32_t>(sizes.size()),
                     .pPoolSizes = sizes.data(),
                 };
@@ -94,7 +90,7 @@ namespace runner::render
                 .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
                 .descriptorPool = slot.DescriptorPools[slot.DescriptorPoolIndex],
                 .descriptorSetCount = 1,
-                .pSetLayouts = &m_SetLayout,
+                .pSetLayouts = &layout,
             };
             if (vk.vkAllocateDescriptorSets(m_Device, &allocate, &set) != VK_SUCCESS)
             {
@@ -103,11 +99,75 @@ namespace runner::render
                 slot.DescriptorPoolIndex++;
             }
         }
+        return set;
+    }
 
+    VkDescriptorSet VulkanRenderer::descriptorSet(const DescriptorKey& key)
+    {
+        FrameSlot& slot = *m_Frame;
+        if (const auto it = slot.DescriptorSets.find(key); it != slot.DescriptorSets.end())
+        {
+            return it->second;
+        }
+        const VkDescriptorSet set = allocateSet(m_SetLayout);
+        if (!set)
+        {
+            return VK_NULL_HANDLE;
+        }
         DescriptorWrites writes;
         describe(key, set, writes);
-        vk.vkUpdateDescriptorSets(m_Device, static_cast<std::uint32_t>(writes.Writes.size()), writes.Writes.data(), 0, nullptr);
+        m_Vulkan->vkUpdateDescriptorSets(m_Device, 1, &writes.Write, 0, nullptr);
         slot.DescriptorSets.emplace(key, set);
+        return set;
+    }
+
+    VkDescriptorSet VulkanRenderer::uniformSet(const UniformKey& key)
+    {
+        // Draws in a row mostly stream into the same buffers with the same sizes.
+        if (m_LastUniformSet && key == m_LastUniformKey)
+        {
+            return m_LastUniformSet;
+        }
+        FrameSlot& slot = *m_Frame;
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        if (const auto it = slot.UniformSets.find(key); it != slot.UniformSets.end())
+        {
+            set = it->second;
+        }
+        else
+        {
+            set = allocateSet(m_UniformSetLayout);
+            if (!set)
+            {
+                return VK_NULL_HANDLE;
+            }
+            const std::array<VkDescriptorBufferInfo, 2> buffers{ {
+                { key.VertexUniforms, 0, key.VertexRange },
+                { key.FragmentUniforms, 0, key.FragmentRange },
+            } };
+            const std::array<VkWriteDescriptorSet, 2> writes{ {
+                {
+                    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                    .dstSet = set,
+                    .dstBinding = binding::VertexUniforms,
+                    .descriptorCount = 1,
+                    .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
+                    .pBufferInfo = &buffers[0],
+                },
+                {
+                    .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                    .dstSet = set,
+                    .dstBinding = binding::FragmentUniforms,
+                    .descriptorCount = 1,
+                    .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
+                    .pBufferInfo = &buffers[1],
+                },
+            } };
+            m_Vulkan->vkUpdateDescriptorSets(m_Device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
+            slot.UniformSets.emplace(key, set);
+        }
+        m_LastUniformKey = key;
+        m_LastUniformSet = set;
         return set;
     }
 
@@ -119,49 +179,25 @@ namespace runner::render
         }
         DescriptorWrites writes;
         describe(key, VK_NULL_HANDLE, writes);
-        m_Vulkan->vkCmdPushDescriptorSetKHR(m_Frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, static_cast<std::uint32_t>(writes.Writes.size()), writes.Writes.data());
+        m_Vulkan->vkCmdPushDescriptorSetKHR(m_Frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, binding::TextureSet, 1, &writes.Write);
         m_Pushed = key;
     }
 
     void VulkanRenderer::describe(const DescriptorKey& key, VkDescriptorSet set, DescriptorWrites& writes) const
     {
-        // Pushed uniforms are at their offsets; a set's take theirs when it is bound.
-        const VkDescriptorType uniforms = m_PushDescriptors ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-        writes.Buffers = { {
-            { key.VertexUniforms, key.Offsets[0], key.VertexRange },
-            { key.FragmentUniforms, key.Offsets[1], key.FragmentRange },
-        } };
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)
         {
             writes.Images[i] = { key.Samplers[i], key.Views[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         }
-        writes.Writes = { {
-            {
-                .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                .dstSet = set,
-                .dstBinding = binding::VertexUniforms,
-                .descriptorCount = 1,
-                .descriptorType = uniforms,
-                .pBufferInfo = &writes.Buffers[0],
-            },
-            {
-                .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                .dstSet = set,
-                .dstBinding = binding::FragmentUniforms,
-                .descriptorCount = 1,
-                .descriptorType = uniforms,
-                .pBufferInfo = &writes.Buffers[1],
-            },
-            {
-                // Consecutive bindings of one type are written as one array.
-                .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                .dstSet = set,
-                .dstBinding = binding::FirstTexture,
-                .descriptorCount = binding::TextureSlots,
-                .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                .pImageInfo = writes.Images.data(),
-            },
-        } };
+        // The texture bindings are consecutive, written as one array.
+        writes.Write = {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = set,
+            .dstBinding = binding::FirstTexture,
+            .descriptorCount = binding::TextureSlots,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = writes.Images.data(),
+        };
     }
 
     void VulkanRenderer::draw(const PassInfo& pass, const DrawCall& call)
@@ -308,11 +344,16 @@ namespace runner::render
             {
                 return false;
             }
-            std::memset(allocation.Pointer, 0, size);
+            // Each byte once: the data, then zeros for the rest of the block's size. The
+            // memory is written straight to the device, so writing it twice costs twice.
             std::memcpy(allocation.Pointer, data.Bytes.data(), data.Bytes.size());
             if (!extra.empty())
             {
                 std::memcpy(allocation.Pointer + data.Bytes.size(), extra.data(), extra.size());
+            }
+            if (const VkDeviceSize written = data.Bytes.size() + extra.size(); written < size)
+            {
+                std::memset(allocation.Pointer + written, 0, size - written);
             }
             last = { version, allocation.Buffer, allocation.Offset, size };
             return true;
@@ -323,17 +364,16 @@ namespace runner::render
         {
             return;
         }
-        key.VertexUniforms = m_VertexUniforms.Buffer;
-        key.VertexRange = m_VertexUniforms.Size;
-        key.FragmentUniforms = m_FragmentUniforms.Buffer;
-        key.FragmentRange = m_FragmentUniforms.Size;
+        const UniformKey uniformKey{
+            .VertexUniforms = m_VertexUniforms.Buffer,
+            .FragmentUniforms = m_FragmentUniforms.Buffer,
+            .VertexRange = m_VertexUniforms.Size,
+            .FragmentRange = m_FragmentUniforms.Size,
+        };
         const std::array<std::uint32_t, 2> uniformOffsets{ static_cast<std::uint32_t>(m_VertexUniforms.Offset), static_cast<std::uint32_t>(m_FragmentUniforms.Offset) };
-        VkDescriptorSet set = VK_NULL_HANDLE;
-        if (m_PushDescriptors)
-        {
-            key.Offsets = uniformOffsets;
-        }
-        else if (set = descriptorSet(key); !set)
+        const VkDescriptorSet uniforms = uniformSet(uniformKey);
+        VkDescriptorSet textures = VK_NULL_HANDLE;
+        if (!uniforms || (!m_PushDescriptors && !(textures = descriptorSet(key))))
         {
             return;
         }
@@ -348,9 +388,17 @@ namespace runner::render
         {
             pushDescriptors(key);
         }
-        else
+        else if (textures != m_BoundTextureSet)
         {
-            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, 0, 1, &set, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
+            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, binding::TextureSet, 1, &textures, 0, nullptr);
+            m_BoundTextureSet = textures;
+        }
+        // Again where the uniforms' offsets moved: draws that reuse their uniforms keep them.
+        if (uniforms != m_BoundUniformSet || uniformOffsets != m_BoundUniformOffsets)
+        {
+            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, binding::UniformSet, 1, &uniforms, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
+            m_BoundUniformSet = uniforms;
+            m_BoundUniformOffsets = uniformOffsets;
         }
         if (description.BindingCount)
         {

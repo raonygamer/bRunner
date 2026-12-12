@@ -15,6 +15,10 @@ namespace runner::shader::nv2a
     constexpr std::uint32_t TextureStages = 4;
     constexpr std::uint32_t CombinerStages = 8;
 
+    // Uniform blocks are in one descriptor set and textures in another, as the renderer binds
+    // them apart: render::binding.
+    constexpr std::uint32_t TextureSet = 0;
+    constexpr std::uint32_t UniformSet = 1;
     constexpr std::uint32_t VertexConstantsBinding = 0;
     constexpr std::uint32_t FragmentConstantsBinding = 1;
     // Texture stage i binds at FirstTextureBinding + i.

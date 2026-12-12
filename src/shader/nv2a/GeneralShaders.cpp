@@ -127,7 +127,7 @@ namespace runner::shader::nv2a
             {
                 constexpr std::array<std::uint32_t, 6> lengths = { ConstantRegisters, AttributeCount, 1, 1, 1, VertexProgramSlots };
                 constexpr std::array<ScalarKind, 6> kinds = { Float, Float, Float, Float, UInt, UInt };
-                m_Block = m_Writer.uniformBlock(VertexConstantsBinding, lengths, kinds, "GeneralVertexConstants");
+                m_Block = m_Writer.uniformBlock(UniformSet, VertexConstantsBinding, lengths, kinds, "GeneralVertexConstants");
                 const ShaderValue flags = m_Writer.member(m_Block, 4, 0u);
                 const ShaderValue bits = m_Writer.component(flags, 0);
                 m_ArrayInputs = m_Writer.component(flags, 1);
@@ -604,7 +604,7 @@ namespace runner::shader::nv2a
             {
                 constexpr std::array<std::uint32_t, 13> lengths = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, TextureStages, TextureStages, CombinerStages, 1, 1 };
                 constexpr std::array<ScalarKind, 13> kinds = { Float, Float, Float, Float, Float, Float, Float, Float, Float, Float, UInt, UInt, UInt };
-                m_Block = m_Writer.uniformBlock(FragmentConstantsBinding, lengths, kinds, "GeneralFragmentConstants");
+                m_Block = m_Writer.uniformBlock(UniformSet, FragmentConstantsBinding, lengths, kinds, "GeneralFragmentConstants");
                 const ShaderValue control = m_Writer.member(m_Block, 11, 0u);
                 m_CombinerControl = m_Writer.component(control, 0);
                 m_FinalInputs0 = m_Writer.component(control, 1);
@@ -617,7 +617,7 @@ namespace runner::shader::nv2a
                 m_Flags = m_Writer.component(stages, 3);
                 for (std::uint32_t stage = 0; stage < TextureStages; stage++)
                 {
-                    m_Samplers[stage] = m_Writer.sampler(FirstTextureBinding + stage, dimension(stage));
+                    m_Samplers[stage] = m_Writer.sampler(TextureSet, FirstTextureBinding + stage, dimension(stage));
                     m_Dot[stage] = m_Writer.variable(Float, 1, m_Writer.constant(0.0f));
                 }
                 m_Registers = m_Writer.arrayVariable(Registers, zero4());

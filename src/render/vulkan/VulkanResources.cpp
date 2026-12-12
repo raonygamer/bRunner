@@ -92,15 +92,20 @@ namespace runner::render
 
     std::size_t VulkanRenderer::DescriptorKeyHash::operator()(const DescriptorKey& key) const noexcept
     {
-        std::size_t hash = combine(0, handleBits(key.VertexUniforms));
-        hash = combine(hash, handleBits(key.FragmentUniforms));
-        hash = combine(hash, key.VertexRange << 32 | key.FragmentRange);
+        std::size_t hash = 0;
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)
         {
             hash = combine(hash, handleBits(key.Views[i]));
             hash = combine(hash, handleBits(key.Samplers[i]));
         }
         return hash;
+    }
+
+    std::size_t VulkanRenderer::UniformKeyHash::operator()(const UniformKey& key) const noexcept
+    {
+        std::size_t hash = combine(0, handleBits(key.VertexUniforms));
+        hash = combine(hash, handleBits(key.FragmentUniforms));
+        return combine(hash, key.VertexRange << 32 | key.FragmentRange);
     }
 
     std::size_t VulkanRenderer::SamplerHash::operator()(const SamplerDescription& description) const noexcept
@@ -117,46 +122,55 @@ namespace runner::render
     bool VulkanRenderer::createDrawResources(std::string& failure)
     {
         const VulkanLoader& vk = *m_Vulkan;
-        // Pushed uniforms are bound at their offsets; uniforms in sets take theirs as
-        // dynamic offsets when the set is bound.
-        const VkDescriptorType uniforms = m_PushDescriptors ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-        std::array<VkDescriptorSetLayoutBinding, binding::FirstTexture + binding::TextureSlots> bindings{};
-        bindings[binding::VertexUniforms] = {
-            .binding = binding::VertexUniforms,
-            .descriptorType = uniforms,
-            .descriptorCount = 1,
-            .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
-        };
-        bindings[binding::FragmentUniforms] = {
-            .binding = binding::FragmentUniforms,
-            .descriptorType = uniforms,
-            .descriptorCount = 1,
-            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
-        };
+        // Textures are in one set, pushed where the device can; uniforms in another, whose
+        // buffers draws share, each binding it with its uniforms' offsets as dynamic offsets.
+        std::array<VkDescriptorSetLayoutBinding, binding::TextureSlots> textures{};
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)
         {
-            bindings[binding::FirstTexture + i] = {
+            textures[i] = {
                 .binding = binding::FirstTexture + i,
                 .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 .descriptorCount = 1,
                 .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
             };
         }
-        const VkDescriptorSetLayoutCreateInfo setLayout{
+        const VkDescriptorSetLayoutCreateInfo textureLayout{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
             .flags = m_PushDescriptors ? VkDescriptorSetLayoutCreateFlags{ VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR } : 0,
-            .bindingCount = static_cast<std::uint32_t>(bindings.size()),
-            .pBindings = bindings.data(),
+            .bindingCount = static_cast<std::uint32_t>(textures.size()),
+            .pBindings = textures.data(),
         };
-        if (vk.vkCreateDescriptorSetLayout(m_Device, &setLayout, nullptr, &m_SetLayout) != VK_SUCCESS)
+        const std::array<VkDescriptorSetLayoutBinding, 2> uniforms{ {
+            {
+                .binding = binding::VertexUniforms,
+                .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
+                .descriptorCount = 1,
+                .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+            },
+            {
+                .binding = binding::FragmentUniforms,
+                .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
+                .descriptorCount = 1,
+                .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+            },
+        } };
+        const VkDescriptorSetLayoutCreateInfo uniformLayout{
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .bindingCount = static_cast<std::uint32_t>(uniforms.size()),
+            .pBindings = uniforms.data(),
+        };
+        if (vk.vkCreateDescriptorSetLayout(m_Device, &textureLayout, nullptr, &m_SetLayout) != VK_SUCCESS ||
+            vk.vkCreateDescriptorSetLayout(m_Device, &uniformLayout, nullptr, &m_UniformSetLayout) != VK_SUCCESS)
         {
-            failure = "creating the descriptor set layout failed";
+            failure = "creating the descriptor set layouts failed";
             return false;
         }
+        static_assert(binding::TextureSet == 0 && binding::UniformSet == 1, "the pipeline layout lists the sets in this order");
+        const std::array<VkDescriptorSetLayout, 2> setLayouts{ m_SetLayout, m_UniformSetLayout };
         const VkPipelineLayoutCreateInfo pipelineLayout{
             .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-            .setLayoutCount = 1,
-            .pSetLayouts = &m_SetLayout,
+            .setLayoutCount = static_cast<std::uint32_t>(setLayouts.size()),
+            .pSetLayouts = setLayouts.data(),
         };
         if (vk.vkCreatePipelineLayout(m_Device, &pipelineLayout, nullptr, &m_PipelineLayout) != VK_SUCCESS)
         {

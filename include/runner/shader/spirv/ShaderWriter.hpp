@@ -65,18 +65,18 @@ namespace runner::shader
         // An output to FragDepth declares that the fragment shader replaces depth.
         ID builtInOutput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components);
 
-        // A uniform block of vec4 arrays, in std140 layout, at descriptor set 0 and
+        // A uniform block of vec4 arrays, in std140 layout, at a descriptor set and
         // binding. Returns the block variable; members are reached with member().
-        ID uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name);
+        ID uniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name);
         // The same, with each member's arrays of four floats or of four unsigned integers,
         // as kinds says.
-        ID uniformBlock(std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name);
+        ID uniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name);
         // Element index of member array of a block from uniformBlock.
         ShaderValue member(ID block, std::uint32_t member, ShaderValue index);
         ShaderValue member(ID block, std::uint32_t member, std::uint32_t index);
 
-        // A combined image and sampler at descriptor set 0 and binding.
-        ID sampler(std::uint32_t binding, spv::Dim dimension);
+        // A combined image and sampler at a descriptor set and binding.
+        ID sampler(std::uint32_t set, std::uint32_t binding, spv::Dim dimension);
         // Samples with implicit level of detail; coordinates as the dimension needs.
         ShaderValue sample(ID sampler, spv::Dim dimension, ShaderValue coordinates);
         // Samples 2D or 3D with coordinates divided by their last component first.

@@ -212,7 +212,7 @@ namespace runner::shader::nv2a
 
             std::vector<std::uint32_t> translate()
             {
-                m_Constants = m_Writer.uniformBlock(VertexConstantsBinding, VertexConstants::Members, "VertexConstants");
+                m_Constants = m_Writer.uniformBlock(UniformSet, VertexConstantsBinding, VertexConstants::Members, "VertexConstants");
                 declareInputs();
                 declareRegisters();
                 if (m_Key.Program)

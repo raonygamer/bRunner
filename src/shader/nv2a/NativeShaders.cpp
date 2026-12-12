@@ -11,7 +11,7 @@ namespace runner::shader::nv2a
     {
         ShaderWriter w(spv::ExecutionModel::Vertex);
         constexpr std::array<std::uint32_t, 1> rows = { 1 };
-        const ShaderWriter::ID transform = w.uniformBlock(VertexConstantsBinding, rows, "NativeTransform");
+        const ShaderWriter::ID transform = w.uniformBlock(UniformSet, VertexConstantsBinding, rows, "NativeTransform");
         const ShaderValue mapping = w.member(transform, 0, 0);
         const ShaderValue position = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 1), ScalarKind::Float, 2);
@@ -27,7 +27,7 @@ namespace runner::shader::nv2a
     std::vector<std::uint32_t> writeNativeFragmentShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
-        const ShaderWriter::ID image = w.sampler(NativeImageBinding, spv::Dim::Dim2D);
+        const ShaderWriter::ID image = w.sampler(TextureSet, NativeImageBinding, spv::Dim::Dim2D);
         const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue colour = w.load(w.input(ScalarKind::Float, 4, 1), ScalarKind::Float, 4);
         w.store(w.output(ScalarKind::Float, 4, 0), w.multiply(w.sample(image, spv::Dim::Dim2D, coordinates), colour));

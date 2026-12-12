@@ -124,33 +124,45 @@ namespace runner::render
             std::byte* Pointer = nullptr;
         };
 
-        // What a descriptor set holds; draws that hold the same share one set a frame. Pushed,
-        // with the uniforms' offsets.
+        // What a draw's texture set, binding::TextureSet, holds; draws that hold the same
+        // share one set a frame, or one push.
         struct DescriptorKey
         {
-            VkBuffer VertexUniforms = VK_NULL_HANDLE;
-            VkBuffer FragmentUniforms = VK_NULL_HANDLE;
-            VkDeviceSize VertexRange = 0;
-            VkDeviceSize FragmentRange = 0;
             std::array<VkImageView, binding::TextureSlots> Views{};
             std::array<VkSampler, binding::TextureSlots> Samplers{};
-            std::array<std::uint32_t, 2> Offsets{};
 
             friend bool operator==(const DescriptorKey&, const DescriptorKey&) = default;
         };
 
-        // The writes of a key's descriptors, which point into their own arrays: not to be
+        // The writes of a key's descriptors, which point into their own array: not to be
         // copied once described.
         struct DescriptorWrites
         {
-            std::array<VkDescriptorBufferInfo, 2> Buffers{};
             std::array<VkDescriptorImageInfo, binding::TextureSlots> Images{};
-            std::array<VkWriteDescriptorSet, 3> Writes{};
+            VkWriteDescriptorSet Write{};
         };
 
         struct DescriptorKeyHash
         {
             std::size_t operator()(const DescriptorKey& key) const noexcept;
+        };
+
+        // What a draw's uniform set, binding::UniformSet, holds: the streaming buffers its
+        // uniforms are in and their sizes. Each draw binds it with the uniforms' offsets,
+        // which change from draw to draw, as dynamic offsets, so that draws share it.
+        struct UniformKey
+        {
+            VkBuffer VertexUniforms = VK_NULL_HANDLE;
+            VkBuffer FragmentUniforms = VK_NULL_HANDLE;
+            VkDeviceSize VertexRange = 0;
+            VkDeviceSize FragmentRange = 0;
+
+            friend bool operator==(const UniformKey&, const UniformKey&) = default;
+        };
+
+        struct UniformKeyHash
+        {
+            std::size_t operator()(const UniformKey& key) const noexcept;
         };
 
         struct SamplerHash
@@ -184,6 +196,7 @@ namespace runner::render
             std::vector<VkDescriptorPool> DescriptorPools;
             std::size_t DescriptorPoolIndex = 0;
             std::unordered_map<DescriptorKey, VkDescriptorSet, DescriptorKeyHash> DescriptorSets;
+            std::unordered_map<UniformKey, VkDescriptorSet, UniformKeyHash> UniformSets;
         };
 
         struct SwapchainImage
@@ -247,6 +260,10 @@ namespace runner::render
         // The writes of key's descriptors into set, or pushed with none.
         void describe(const DescriptorKey& key, VkDescriptorSet set, DescriptorWrites& writes) const;
         VkDescriptorSet descriptorSet(const DescriptorKey& key);
+        // A set of layout from the frame's pools; null where none can be made.
+        VkDescriptorSet allocateSet(VkDescriptorSetLayout layout);
+        // The frame's uniform set for key, made on first use.
+        VkDescriptorSet uniformSet(const UniformKey& key);
         // Pushes key's descriptors, unless the last push in the frame's commands was the same.
         void pushDescriptors(const DescriptorKey& key);
         // Where the frame's uploads to a resource are recorded: ahead of the frame, or in
@@ -283,12 +300,21 @@ namespace runner::render
         std::uint32_t m_NextInternal = 0x80000000;
         // Empty textures of each type, for slots a draw leaves empty.
         std::array<TextureHandle, 3> m_EmptyTextures{};
-        // Draws push their descriptors into the commands, with no set to allocate, where the
-        // device has VK_KHR_push_descriptor; elsewhere they allocate sets from pools reset
-        // each frame. RUNNER_PUSH_DESCRIPTORS=0 allocates sets.
+        // Draws push their texture descriptors into the commands, with no set to allocate,
+        // where the device has VK_KHR_push_descriptor; elsewhere they allocate sets from pools
+        // reset each frame. RUNNER_PUSH_DESCRIPTORS=0 allocates sets. Uniform sets are
+        // allocated either way.
         bool m_PushDescriptors = false;
         std::optional<DescriptorKey> m_Pushed;
+        // The texture set and the uniform set bound in the frame's commands, and the key of
+        // the latter, for draws that bind the same to skip the binding or the lookup.
+        VkDescriptorSet m_BoundTextureSet = VK_NULL_HANDLE;
+        UniformKey m_LastUniformKey;
+        VkDescriptorSet m_LastUniformSet = VK_NULL_HANDLE;
+        VkDescriptorSet m_BoundUniformSet = VK_NULL_HANDLE;
+        std::array<std::uint32_t, 2> m_BoundUniformOffsets{};
         VkDescriptorSetLayout m_SetLayout = VK_NULL_HANDLE;
+        VkDescriptorSetLayout m_UniformSetLayout = VK_NULL_HANDLE;
         VkPipelineLayout m_PipelineLayout = VK_NULL_HANDLE;
         std::unique_ptr<VulkanPipelines> m_Pipelines;
         // Every draw with fallback shaders draws with them, to check them against the

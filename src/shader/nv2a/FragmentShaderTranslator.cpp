@@ -101,13 +101,13 @@ namespace runner::shader::nv2a
             std::vector<std::uint32_t> translate()
             {
                 ShaderWriter& w = m_Writer;
-                m_Constants = w.uniformBlock(FragmentConstantsBinding, FragmentConstants::Members, "FragmentConstants");
+                m_Constants = w.uniformBlock(UniformSet, FragmentConstantsBinding, FragmentConstants::Members, "FragmentConstants");
                 declareInputs();
                 for (std::uint32_t stage = 0; stage < TextureStages; stage++)
                 {
                     if (m_Key.Textures[stage] != TextureKind::None)
                     {
-                        m_Samplers[stage] = w.sampler(FirstTextureBinding + stage, dimension(m_Key.Textures[stage]));
+                        m_Samplers[stage] = w.sampler(TextureSet, FirstTextureBinding + stage, dimension(m_Key.Textures[stage]));
                     }
                 }
                 const ShaderValue zero = w.constant({ 0.0f, 0.0f, 0.0f, 0.0f });

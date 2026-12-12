@@ -27,8 +27,8 @@ namespace runner::shader::nv2a
     std::vector<std::uint32_t> writeGammaFragmentShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
-        const ShaderWriter::ID source = w.sampler(DisplaySourceBinding, spv::Dim::Dim2D);
-        const ShaderWriter::ID ramp = w.sampler(DisplayRampBinding, spv::Dim::Dim2D);
+        const ShaderWriter::ID source = w.sampler(TextureSet, DisplaySourceBinding, spv::Dim::Dim2D);
+        const ShaderWriter::ID ramp = w.sampler(TextureSet, DisplayRampBinding, spv::Dim::Dim2D);
         const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue color = w.sample(source, spv::Dim::Dim2D, coordinates);
         // Entry i of the ramp is the centre of texel i.
@@ -48,7 +48,7 @@ namespace runner::shader::nv2a
     std::vector<std::uint32_t> writeCopyFragmentShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
-        const ShaderWriter::ID source = w.sampler(DisplaySourceBinding, spv::Dim::Dim2D);
+        const ShaderWriter::ID source = w.sampler(TextureSet, DisplaySourceBinding, spv::Dim::Dim2D);
         const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         w.store(w.output(ScalarKind::Float, 4, 0), w.sample(source, spv::Dim::Dim2D, coordinates));
         return w.finish();
@@ -57,9 +57,9 @@ namespace runner::shader::nv2a
     std::vector<std::uint32_t> writeHDR10FragmentShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
-        const ShaderWriter::ID source = w.sampler(DisplaySourceBinding, spv::Dim::Dim2D);
+        const ShaderWriter::ID source = w.sampler(TextureSet, DisplaySourceBinding, spv::Dim::Dim2D);
         constexpr std::array<std::uint32_t, 1> rows = { 1 };
-        const ShaderWriter::ID output = w.uniformBlock(FragmentConstantsBinding, rows, "HDROutput");
+        const ShaderWriter::ID output = w.uniformBlock(UniformSet, FragmentConstantsBinding, rows, "HDROutput");
         const ShaderValue settings = w.member(output, 0, 0);
         const ShaderValue paper = w.component(settings, 0);
         const ShaderValue peak = w.component(settings, 1);
@@ -92,9 +92,9 @@ namespace runner::shader::nv2a
     std::vector<std::uint32_t> writeColourMatrixFragmentShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
-        const ShaderWriter::ID source = w.sampler(DisplaySourceBinding, spv::Dim::Dim2D);
+        const ShaderWriter::ID source = w.sampler(TextureSet, DisplaySourceBinding, spv::Dim::Dim2D);
         constexpr std::array<std::uint32_t, 1> rows = { 3 };
-        const ShaderWriter::ID matrix = w.uniformBlock(FragmentConstantsBinding, rows, "ColourMatrix");
+        const ShaderWriter::ID matrix = w.uniformBlock(UniformSet, FragmentConstantsBinding, rows, "ColourMatrix");
         const ShaderValue coordinates = w.load(w.input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue color = w.sample(source, spv::Dim::Dim2D, coordinates);
         const ShaderValue rgb = w.swizzle(color, { 0, 1, 2 });

@@ -223,9 +223,12 @@ namespace runner::render
             {
                 vk.vkDestroyPipelineLayout(m_Device, m_PipelineLayout, nullptr);
             }
-            if (m_SetLayout)
+            for (const VkDescriptorSetLayout layout : { m_SetLayout, m_UniformSetLayout })
             {
-                vk.vkDestroyDescriptorSetLayout(m_Device, m_SetLayout, nullptr);
+                if (layout)
+                {
+                    vk.vkDestroyDescriptorSetLayout(m_Device, layout, nullptr);
+                }
             }
             for (FrameSlot& slot : m_Slots)
             {
@@ -1001,8 +1004,13 @@ namespace runner::render
         }
         slot.DescriptorPoolIndex = 0;
         slot.DescriptorSets.clear();
+        slot.UniformSets.clear();
         m_BoundPipeline = VK_NULL_HANDLE;
         m_Pushed.reset();
+        m_BoundTextureSet = VK_NULL_HANDLE;
+        m_LastUniformKey = {};
+        m_LastUniformSet = VK_NULL_HANDLE;
+        m_BoundUniformSet = VK_NULL_HANDLE;
         m_VertexUniforms = {};
         m_FragmentUniforms = {};
         const VkCommandBufferBeginInfo begin{

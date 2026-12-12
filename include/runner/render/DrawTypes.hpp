@@ -18,6 +18,10 @@ namespace runner::render
     // fragment stage.
     namespace binding
     {
+        // The descriptor sets: textures in one, uniforms in the other, as backends bind them
+        // apart, the uniforms once a draw and the textures only when they change.
+        constexpr std::uint32_t TextureSet = 0;
+        constexpr std::uint32_t UniformSet = 1;
         constexpr std::uint32_t VertexUniforms = 0;
         constexpr std::uint32_t FragmentUniforms = 1;
         constexpr std::uint32_t FirstTexture = 2;
