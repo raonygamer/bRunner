@@ -141,13 +141,17 @@ namespace runner
     {
         // Raised whenever a field is added or changes meaning; a module refuses a context
         // whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 20;
+        static constexpr std::uint32_t CurrentVersion = 21;
 
         std::uint32_t Version = CurrentVersion;
         RunnerOptions Options;
         Revision Release = Revision::USA;
         // bRunner's version, as "0.1.0", for as long as the process runs.
         std::string_view RunnerVersion;
+        // Whether bRunner is a debug build. Every build installs the runtime into the same
+        // mods folder, so a release bRunner can load the runtime a debug build left there,
+        // which runs, only slower: the runtime warns where the two differ.
+        bool DebugBuild = false;
 
         bjit::guest::Machine* Recompiler = nullptr;
         bkrnl::Kernel* Kernel = nullptr;

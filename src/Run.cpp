@@ -163,6 +163,11 @@ namespace
             }
             runner.Release = *revision;
             runner.RunnerVersion = RUNNER_VERSION;
+#ifdef NDEBUG
+            runner.DebugBuild = false;
+#else
+            runner.DebugBuild = true;
+#endif
             runner::logLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
             if (bjit::guest::GetAddressing() == bjit::guest::Addressing::Based)
             {
