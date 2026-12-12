@@ -15,6 +15,13 @@ set(CMAKE_BUILD_RPATH "$ORIGIN")
 include(CheckPIESupported)
 check_pie_supported()
 
+# Frame pointers in every part built here, bJIT and bKRNL included, so that profilers walk the
+# call stacks cheaply instead of copying the stack at each sample; they cost about 1%.
+option(BRUNNER_FRAME_POINTERS "Keep frame pointers, for profilers' call stacks" ON)
+if(BRUNNER_FRAME_POINTERS AND NOT MSVC)
+    add_compile_options(-fno-omit-frame-pointer -mno-omit-leaf-frame-pointer)
+endif()
+
 foreach(submodule bJIT bKRNL)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/CMakeLists.txt")
         message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
