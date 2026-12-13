@@ -13,32 +13,47 @@ namespace runner::nv2a
 {
     namespace
     {
-        // The XDK binds the 3D class to subchannel 0.
+        /// Subchannel accepted for Kelvin methods.
+        ///
+        /// @note The XDK binds the 3D class to subchannel zero.
         constexpr std::uint32_t KelvinSubchannel = 0;
 
-        // Every color format renders into 8-bit channels for now; R5G6B5 and the 1555
-        // formats gain precision, B8 and G8B8 waste space.
+        /// Selects the renderer format for any color surface.
+        ///
+        /// Rendering to eight-bit channels gives R5G6B5 and 1555 surfaces extra precision and uses extra space
+        /// for B8 and G8B8.
+        ///
+        /// @return BGRA8 for every title color format.
         render::Format RenderFormat(ColorFormat)
         {
             return render::Format::BGRA8;
         }
 
+        /// Selects the host depth attachment format.
+        ///
+        /// @param format Zeta format selected by the title.
+        /// @return Depth16 for Z16 or Depth24Stencil8 otherwise.
         render::Format RenderFormat(ZetaFormat format)
         {
             return format == ZetaFormat::Z16 ? render::Format::Depth16 : render::Format::Depth24Stencil8;
         }
 
+        /// Checks whether a surface has storage and a nonempty extent.
+        ///
+        /// @param memory Title memory descriptor to inspect.
+        /// @return True for a nonzero address, width and height.
         bool HasMemory(const SurfaceMemory& memory)
         {
             return memory.Address != 0 && memory.Width != 0 && memory.Height != 0;
         }
 
-        // Zeta targets' keys mark their format above color ones', so that the two views of
-        // the same memory are told apart.
+        /// Tag separating zeta formats from color views of the same memory in the target cache.
         constexpr std::uint32_t ZetaKey = 0x100;
+        /// Tagged Z24S8 view used when matching color and depth aliases.
         constexpr std::uint32_t Z24S8Key = ZetaKey | static_cast<std::uint32_t>(ZetaFormat::Z24S8);
-        // The least scale a render height gives, and how far one must move to be taken.
+        /// Minimum surface scale when a render height is requested.
         constexpr float LeastScale = 0.1f;
+        /// Maximum scale difference that can reuse existing render targets.
         constexpr float ScaleTolerance = 1e-4f;
     }
 

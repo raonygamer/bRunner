@@ -19,6 +19,7 @@ namespace runner::nv2a
         virtual void Method(std::uint32_t subchannel, std::uint32_t method, std::uint32_t value) = 0;
 
     protected:
+        /// Leaves destruction to the concrete sink that owns the decoded state.
         ~MethodSink() = default;
     };
 

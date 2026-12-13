@@ -8,53 +8,68 @@
 #include <cstring>
 #include <optional>
 
-// The GPU's draws: gathering a primitive's vertices from the methods, and translating the
-// Kelvin state into the renderer's draw call.
+/// @file
+/// Gathers primitive vertices from methods and translates Kelvin state into renderer draw calls.
 namespace runner::nv2a
 {
     namespace
     {
+        /// Vertex shader conversion required after a renderer attribute fetch.
         using shader::nv2a::AttributeDecode;
+        /// Vertex fog falloff encoded in the shader key.
         using shader::nv2a::FogFunction;
+        /// Source of the fog coordinate for fixed-function geometry.
         using shader::nv2a::FogSource;
+        /// Draw state selecting specialized fragment code.
         using shader::nv2a::FragmentShaderKey;
+        /// Sampler dimension and coordinate interpretation selected for each texture stage.
         using shader::nv2a::TextureKind;
+        /// Four floats in shader constant order.
         using shader::nv2a::Vec4;
+        /// Program and input state selecting specialized vertex code.
         using shader::nv2a::VertexShaderKey;
 
+        /// Base of the contiguous title memory window addressed by DMA offsets.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
-        // The physical memory DMA contexts reach.
+        /// Size of the DMA-accessible physical window in bytes.
         constexpr std::uint32_t PhysicalSize = 128u << 20;
-        // Bytes an immediate-mode vertex takes: every attribute's inline value.
+        /// Bytes of an immediate vertex containing every current inline attribute.
         constexpr std::uint32_t ImmediateStride = kelvin::Attributes * sizeof(Kelvin::Vector);
 
-        // NV097_SET_VERTEX_DATA_ARRAY_FORMAT's types.
+        /// Component encodings in NV097_SET_VERTEX_DATA_ARRAY_FORMAT.
         enum ArrayType : std::uint32_t
         {
-            UnsignedByteD3D = 0,
-            Short = 1,
-            Float = 2,
-            UnsignedByteOGL = 4,
-            ShortUnnormalized = 5,
-            Compressed = 6
+            UnsignedByteD3D = 0,   ///< Normalized packed bytes fetched in BGRA order.
+            Short = 1,             ///< Normalized signed 16-bit components.
+            Float = 2,             ///< Individual 32-bit floating-point components.
+            UnsignedByteOGL = 4,   ///< Normalized unsigned bytes in attribute order.
+            ShortUnnormalized = 5, ///< Signed 16-bit values used without normalization.
+            Compressed = 6         ///< Packed normal in one word decoded by the vertex shader.
         };
 
-        // How one attribute's array is read.
+        /// Renderer fetch and shader decoding rules for one title vertex array.
         struct AttributeLayout
         {
-            bool Enabled = false;
-            render::VertexFormat Format;
+            bool Enabled = false;        ///< True for a nonzero component count and a recognized encoding.
+            render::VertexFormat Format; ///< Renderer component type and width, possibly widened for the host.
+            /// Shader conversion needed to recover the title's components.
             AttributeDecode Decode = AttributeDecode::Plain;
-            // Bytes the attribute takes in a vertex, and bytes the fetch reads, which is
-            // more where three components are read as four.
+            /// Bytes occupied by this attribute in a packed vertex.
             std::uint32_t Bytes = 0;
+            /// Bytes fetched, including any fourth component added for a three-component array.
             std::uint32_t ReadBytes = 0;
-            std::uint32_t Stride = 0;
-            bjit::guest::Address Address = 0;
+            std::uint32_t Stride = 0;         ///< Byte distance between successive array elements.
+            bjit::guest::Address Address = 0; ///< Address of the first element in the physical mapping.
         };
 
-        // Fills layout in place: returned, it would be copied out of the stores that just
-        // made it, wider than they wrote, which the processor cannot forward.
+        /// Decodes a Kelvin vertex array descriptor into the renderer fetch layout.
+        ///
+        /// Filling the destination in place avoids a wider return-value load that the processor cannot forward
+        /// from the individual stores.
+        ///
+        /// @param kelvin Current vertex format and address methods.
+        /// @param attribute Attribute slot in the Kelvin state.
+        /// @param layout Destination reset to a disabled array for zero components or an unsupported type.
         void ReadAttributeLayout(const Kelvin& kelvin, std::uint32_t attribute, AttributeLayout& layout)
         {
             const std::uint32_t format = kelvin.Value(kelvin::SetVertexDataArrayFormat + attribute * 4);
@@ -118,8 +133,12 @@ namespace runner::nv2a
             }
         }
 
-        // The general shaders' pipeline for a draw: the draw's own, but for the shaders, and
-        // for vertex inputs, which the general vertex shader reads all of, as floats.
+        /// Derives the fallback pipeline from the draw's state and supplies all inline or fetched inputs as
+        /// floats.
+        ///
+        /// @param call Draw receiving the general pipeline and borrowed shader data.
+        /// @param vertex General vertex shader and parameter bytes.
+        /// @param fragment General fragment shader and parameter bytes.
         void FillFallback(render::DrawCall& call, const ShaderCache::Shaders& vertex, const ShaderCache::Shaders& fragment)
         {
             render::PipelineDescription& fallback = call.Fallback;
@@ -154,7 +173,11 @@ namespace runner::nv2a
             call.FallbackFragmentData = fragment.GeneralData;
         }
 
-        // Title memory in the physical window, where all of it is.
+        /// Maps a complete physical memory range for a vertex read.
+        ///
+        /// @param address First title byte to read.
+        /// @param bytes Requested byte count.
+        /// @return Borrowed pointer into title memory, or null if the range extends outside the window.
         const std::byte* Physical(bjit::guest::Address address, std::size_t bytes)
         {
             if (address < PhysicalWindow || address - PhysicalWindow + bytes > PhysicalSize)
@@ -164,6 +187,10 @@ namespace runner::nv2a
             return bjit::guest::ToPointer<const std::byte>(address);
         }
 
+        /// Decodes a source or destination blend multiplier.
+        ///
+        /// @param value Kelvin blend factor code.
+        /// @return Renderer factor, defaulting to One for unknown values.
         render::BlendFactor BlendFactor(std::uint32_t value)
         {
             using enum render::BlendFactor;
@@ -204,6 +231,10 @@ namespace runner::nv2a
             }
         }
 
+        /// Translates the operation that combines source and destination colors.
+        ///
+        /// @param value Kelvin blend equation code.
+        /// @return Renderer operation, defaulting to addition.
         render::BlendOperation BlendOperation(std::uint32_t value)
         {
             switch (value)
@@ -222,12 +253,19 @@ namespace runner::nv2a
             }
         }
 
-        // GL's comparisons, 0x200 (never) to 0x207 (always), in the abstraction's order.
+        /// Maps a GL comparison code by its low three bits.
+        ///
+        /// @param value Code from 0x200 through 0x207.
+        /// @return Corresponding renderer comparison from Never through Always.
         render::CompareOperation CompareOperation(std::uint32_t value)
         {
             return static_cast<render::CompareOperation>(value & 7);
         }
 
+        /// Decodes the operation performed on a stencil outcome.
+        ///
+        /// @param value Kelvin stencil operation code.
+        /// @return Renderer operation, keeping the current value for an unknown code.
         render::StencilOperation StencilOperation(std::uint32_t value)
         {
             using enum render::StencilOperation;
@@ -252,7 +290,10 @@ namespace runner::nv2a
             }
         }
 
-        // A8R8G8B8 to red, green, blue and alpha from 0 to 1.
+        /// Unpacks a title A8R8G8B8 color into shader components.
+        ///
+        /// @param value Packed title color.
+        /// @return Red, green, blue and alpha normalized to the unit interval.
         Vec4 ColorOf(std::uint32_t value)
         {
             return {
@@ -263,6 +304,10 @@ namespace runner::nv2a
             };
         }
 
+        /// Translates one texture coordinate's wrap mode.
+        ///
+        /// @param value Four-bit Kelvin address mode.
+        /// @return Renderer address mode, defaulting to repeat.
         render::AddressMode AddressMode(std::uint32_t value)
         {
             switch (value)
@@ -279,6 +324,12 @@ namespace runner::nv2a
             }
         }
 
+        /// Combines stage filtering, addressing, signed level bias and border color into a sampler.
+        ///
+        /// @param kelvin Current texture method state.
+        /// @param stage Texture stage index.
+        /// @param levels Number of available levels including the base image.
+        /// @return Renderer sampler using mip filtering only when the texture and filter permit it.
         render::SamplerDescription SamplerOf(const Kelvin& kelvin, std::uint32_t stage, std::uint32_t levels)
         {
             const std::uint32_t base = stage * kelvin::TextureStride;

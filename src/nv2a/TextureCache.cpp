@@ -11,13 +11,18 @@ namespace runner::nv2a
 {
     namespace
     {
-        // Contiguous memory is mapped at 0x80000000 plus its physical address.
+        /// Physical mapping base added to the contiguous palette offset.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
-        // Cube faces start at multiples of 128 bytes.
+        /// Byte alignment of the start of each cube face.
         constexpr std::size_t CubeFaceAlignment = 128;
-        // Frames a texture stays without being drawn with.
+        /// Frames without a draw before an entry is evicted.
         constexpr std::uint64_t Lifetime = 600;
 
+        /// Mixes one more value into a texture key or palette fingerprint.
+        ///
+        /// @param hash Hash accumulated so far.
+        /// @param value Next field or palette color.
+        /// @return Updated hash.
         std::uint64_t Mix(std::uint64_t hash, std::uint64_t value) noexcept
         {
             hash ^= value + 0x9E3779B97F4A7C15ull + (hash << 6) + (hash >> 2);

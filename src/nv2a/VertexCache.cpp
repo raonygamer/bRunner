@@ -7,11 +7,11 @@ namespace runner::nv2a
 {
     namespace
     {
-        // Frames in a row an array changes in before it is streamed without checks, and for
-        // how many frames.
+        /// Number of consecutive changed frames that trigger forced streaming.
         constexpr std::uint32_t VolatileChanges = 3;
+        /// Duration in frames of the interval without write checks.
         constexpr std::uint64_t StreamedFrames = 120;
-        // Frames a copy stays without being drawn with.
+        /// Inactive frames before a vertex array entry is released.
         constexpr std::uint64_t Lifetime = 600;
     }
 

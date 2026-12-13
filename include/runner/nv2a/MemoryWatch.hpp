@@ -11,23 +11,19 @@
 
 namespace runner::nv2a
 {
-    // Which pages of the console's physical memory the title wrote, as bJIT tracks them, so
-    // that the layer's copies of title data are made again only when it changes. Each page
-    // keeps the generation it was last seen written in, so that any number of copies of
-    // overlapping memory can ask, each when it needs to.
-    //
-    // Pages are coarser than the title's data: the first and last pages of a range are
-    // often shared with data the title rewrites every frame. Writes to those pages are
-    // checked against the contents of the range's share of them; writes to its own pages
-    // are changes.
-    //
-    // Not thread-safe: the layer's calls are serialized.
+    /// Tracks bJIT writes to physical memory so overlapping cached resources can check for changes independently.
+    ///
+    /// Each page records its latest observed write generation. The first and last pages often contain unrelated
+    /// data updated every frame, so only the resource bytes on those pages are compared. Interior writes count as
+    /// changes regardless of content.
+    ///
+    /// @note Serialize all access on the GPU thread. Each resource keeps its own range state.
     class RUNNER_API MemoryWatch
     {
     public:
-        // Where contiguous memory is mapped, at its physical address above this, and the
-        // most of it a console has.
+        /// Base address added to contiguous physical offsets to locate title memory.
         static constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
+        /// Maximum size in bytes of the console's physical memory window.
         static constexpr std::uint32_t PhysicalSize = 128u << 20;
 
         /// Observations of one fixed address range, owned by its cached resource.
@@ -54,24 +50,44 @@ namespace runner::nv2a
             Edge Last;  ///< End of a range spanning multiple pages.
         };
 
-        // Starts tracking the physical window's writes. False where the host cannot.
+        /// Requests write tracking for the physical window.
+        ///
+        /// @param guestMachine Title machine that outlives this watch.
+        /// @return True if the host enabled tracking, false if callers must check contents directly.
         bool Attach(bjit::guest::Machine& guestMachine);
 
+        /// Reports whether a machine is supplying page write observations.
+        ///
+        /// @return True after a successful attachment.
         bool IsTracking() const noexcept
         {
             return machine != nullptr;
         }
 
-        // Whether [address, address + size) may have changed since state was last compared
-        // with it, which it now holds. Always, without tracking or outside the window.
+        /// Checks for changes since the previous observation of a byte range and updates its baseline.
+        ///
+        /// @param address First byte in the title's physical mapping.
+        /// @param size Number of bytes to observe.
+        /// @param state Per-resource history, reset when the range changes or the query fails.
+        /// @return True on first observation, a possible change, an empty or out-of-window range, or unavailable
+        ///         write tracking.
         bool IsChanged(bjit::guest::Address address, std::size_t size, RangeState& state);
 
     private:
-        static constexpr std::uint32_t PageSize = 0x1000;
+        static constexpr std::uint32_t PageSize = 0x1000; ///< Bytes represented by one page generation.
 
-        // Takes the writes to the range's pages since last taken. False where it cannot.
+        /// Collects pending bJIT writes to pages intersecting the range under a common generation.
+        ///
+        /// @param address First mapped title byte.
+        /// @param size Requested byte count.
+        /// @return True for a successful query even without writes, false for an empty or invalid range,
+        ///         unavailable tracking or a failed query.
         bool Take(bjit::guest::Address address, std::size_t size);
-        // The latest generation of pages first to last, both included.
+        /// Finds the most recent observed write to a closed range of pages.
+        ///
+        /// @param first First page index in the physical window.
+        /// @param last Last page index, inclusive.
+        /// @return Greatest generation, or zero for an empty range.
         std::uint64_t Latest(std::size_t first, std::size_t last) const noexcept;
         /// Checks only the resource's share of a written page.
         /// @param page Physical page index.
@@ -81,10 +97,12 @@ namespace runner::nv2a
         /// @return True on first observation or a content change.
         bool IsPageChanged(std::size_t page, bjit::guest::Address address, std::size_t size, RangeState::Edge& edge) const;
 
+        /// Borrowed machine providing write observations, null without tracking.
         bjit::guest::Machine* machine = nullptr;
-        // Each page's generation, from the window's start.
+        /// Most recent observed write generation of each page from the window base.
         std::vector<std::uint64_t> pages;
-        std::uint64_t clock = 0;
+        std::uint64_t clock = 0; ///< Generation advanced once per nonempty collection of writes.
+        /// Reusable destination for the machine's written address ranges.
         std::vector<bjit::guest::AddressRange> written;
     };
 }

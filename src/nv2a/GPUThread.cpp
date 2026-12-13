@@ -11,19 +11,26 @@ namespace runner::nv2a
 {
     namespace
     {
-        // A batch goes to the layer's thread at each present and each time set, or sooner
-        // once it holds this much.
+        /// Command count that submits a batch before the next present or time update.
         constexpr std::size_t BatchCommands = 512;
+        /// Copied byte threshold for submitting a partially recorded batch.
         constexpr std::size_t BatchBytes = 2 << 20;
-        // Frames recorded but not yet done that recording may run ahead by.
+        /// Maximum number of outstanding presents allowed when the recorder continues.
         constexpr std::uint32_t FramesAhead = 1;
 
-        // Whether time a has passed time b, on a clock that wraps.
+        /// Tests whether a wrapping title clock has reached a requested value.
+        ///
+        /// @param a Observed timestamp.
+        /// @param b Requested timestamp.
+        /// @return True at or after the target when the times differ by less than half the clock period.
         constexpr bool Passed(std::uint32_t a, std::uint32_t b) noexcept
         {
             return static_cast<std::int32_t>(a - b) >= 0;
         }
 
+        /// Combines command handlers into a single visitor for the queued command variant.
+        ///
+        /// @tparam Ts Callable types supplying the individual overloads.
         template <typename... Ts>
         struct Overloads : Ts...
         {

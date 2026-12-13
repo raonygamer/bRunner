@@ -11,17 +11,33 @@ namespace runner::nv2a
 {
     namespace
     {
+        /// Packs four channels into the renderer's BGRA byte order.
+        ///
+        /// @param a Alpha byte.
+        /// @param r Red byte.
+        /// @param g Green byte.
+        /// @param b Blue byte.
+        /// @return Color word with alpha in the high byte.
         constexpr std::uint32_t ARGB(std::uint32_t a, std::uint32_t r, std::uint32_t g, std::uint32_t b) noexcept
         {
             return a << 24 | r << 16 | g << 8 | b;
         }
 
-        // Widens an n-bit channel to 8 bits.
+        /// Expands a short channel by replicating its high bits.
+        ///
+        /// @param value Unsigned channel isolated from the source texel.
+        /// @param bits Source bit width from four to eight.
+        /// @return Eight-bit channel value.
         constexpr std::uint32_t Expand(std::uint32_t value, std::uint32_t bits) noexcept
         {
             return bits == 8 ? value : (value << (8 - bits)) | (value >> (2 * bits - 8));
         }
 
+        /// Reads a packed value without an alignment requirement.
+        ///
+        /// @param source Pointer to the requested source bytes.
+        /// @param bytes Number of bytes to copy, at most four.
+        /// @return Zero-extended value in host byte order.
         std::uint32_t Read(const std::byte* source, std::uint32_t bytes) noexcept
         {
             std::uint32_t value = 0;
@@ -29,11 +45,21 @@ namespace runner::nv2a
             return value;
         }
 
+        /// Saturates a signed color component to the byte range.
+        ///
+        /// @param value Channel value after conversion.
+        /// @return Nearest value in the range zero to 255.
         std::uint8_t ClampByte(int value) noexcept
         {
             return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
         }
 
+        /// Converts a studio-range BT.601 sample as used by the console overlay.
+        ///
+        /// @param y Luma code.
+        /// @param u Blue difference code centered at 128.
+        /// @param v Red difference code centered at 128.
+        /// @return Opaque color with clamped RGB channels.
         std::uint32_t YUV(int y, int u, int v) noexcept
         {
             // BT.601 with studio range, as the console's overlay shows it.
@@ -46,6 +72,12 @@ namespace runner::nv2a
             return ARGB(0xFF, ClampByte(r), ClampByte(g), ClampByte(b));
         }
 
+        /// Converts a single packed texel to BGRA8.
+        ///
+        /// @param encoding Channel packing of one source sample.
+        /// @param value Packed source word.
+        /// @param palette Colors used by indexed input.
+        /// @return Color word, zero for a missing palette entry or an encoding requiring a separate decoder.
         std::uint32_t Texel(TexelEncoding encoding, std::uint32_t value, std::span<const std::uint32_t> palette) noexcept
         {
             switch (encoding)
@@ -87,7 +119,11 @@ namespace runner::nv2a
             }
         }
 
-        // Spreads value's bits over the set bits of mask.
+        /// Deposits successive low bits into a Morton coordinate mask.
+        ///
+        /// @param value Column, row or slice coordinate.
+        /// @param mask Bit positions allocated to that coordinate.
+        /// @return Spread contribution to the linear texel index.
         std::uint32_t Spread(std::uint32_t value, std::uint32_t mask) noexcept
         {
             std::uint32_t result = 0;
@@ -103,7 +139,13 @@ namespace runner::nv2a
             return result;
         }
 
-        // The four colors of a DXT block's color half.
+        /// Builds the four-entry color table for a DXT block.
+        ///
+        /// @param color0 First RGB565 endpoint.
+        /// @param color1 Second RGB565 endpoint.
+        /// @param punchThrough True to allow the transparent fourth entry of DXT1 when the first endpoint is no
+        ///        larger.
+        /// @param colors Receives both endpoints and the interpolated or transparent entries.
         void BlockColors(std::uint32_t color0, std::uint32_t color1, bool punchThrough, std::uint32_t (&colors)[4]) noexcept
         {
             const auto unpack = [](std::uint32_t c, int (&rgb)[3])
@@ -130,6 +172,13 @@ namespace runner::nv2a
             }
         }
 
+        /// Decodes a complete 2D DXT level, clipping edge blocks to the actual texel dimensions.
+        ///
+        /// @param encoding DXT1, DXT3 or DXT5 block encoding.
+        /// @param source Complete block rows with no pitch padding.
+        /// @param width Destination width in texels.
+        /// @param height Destination height in texels.
+        /// @param out Storage for one BGRA8 word per destination texel.
         void DecodeBlocks(TexelEncoding encoding, const std::byte* source, std::uint32_t width, std::uint32_t height, std::uint32_t* out)
         {
             const std::uint32_t blockBytes = encoding == TexelEncoding::DXT1 ? 8 : 16;

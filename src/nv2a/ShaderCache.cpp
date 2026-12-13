@@ -12,30 +12,40 @@ namespace runner::nv2a
 {
     namespace
     {
+        /// Fragment translation state serialized as one fixed-size value.
         using shader::nv2a::FragmentShaderKey;
+        /// Element of the variable-length program in a serialized vertex key.
         using shader::nv2a::VertexInstruction;
+        /// Vertex translation state with an owned instruction sequence.
         using shader::nv2a::VertexShaderKey;
 
-        // The file starts with these, so that keys of another layout are not read; a change
-        // to a key's fields that keeps its size must change the version.
-        constexpr std::uint32_t Magic = 0x4B534E42; // BNSK
+        /// BNSK signature at the start of the shader key file.
+        constexpr std::uint32_t Magic = 0x4B534E42;
+        /// Key layout revision. Increment this even for a field change that preserves the key size.
         constexpr std::uint32_t Version = 2;
+        /// Four-word prefix that identifies the key layout.
         using Header = std::array<std::uint32_t, 4>;
+        /// Expected signature, revision and sizes of both shader key types.
         constexpr Header CacheHeader{ Magic, Version, sizeof(VertexShaderKey), sizeof(FragmentShaderKey) };
 
-        // Each key is its kind, its size and its fields.
+        /// Tag preceding the payload length and fields of a shader key.
         enum class Kind : std::uint8_t
         {
-            Vertex,
-            Fragment
+            Vertex,  ///< Fixed vertex state followed by a counted instruction array.
+            Fragment ///< Fixed-size fragment key in native layout.
         };
 
         static_assert(std::is_trivially_copyable_v<FragmentShaderKey>);
         static_assert(std::is_trivially_copyable_v<VertexInstruction>);
 
+        /// Collects key fields in their native binary representation.
         class Writer
         {
         public:
+            /// Appends a fixed-size field byte for byte.
+            ///
+            /// @tparam Value Trivially copyable field type.
+            /// @param value Value to copy into the payload.
             template <typename Value>
             void Put(const Value& value)
             {
@@ -44,6 +54,9 @@ namespace runner::nv2a
                 bytes.insert(bytes.end(), raw, raw + sizeof(Value));
             }
 
+            /// Stores a 32-bit instruction count followed by contiguous instruction words.
+            ///
+            /// @param instructions Vertex program in execution order.
             void Put(std::span<const VertexInstruction> instructions)
             {
                 Put(static_cast<std::uint32_t>(instructions.size()));
@@ -51,7 +64,10 @@ namespace runner::nv2a
                 bytes.insert(bytes.end(), raw, raw + instructions.size_bytes());
             }
 
-            // The entry: kind, size, then what was put.
+            /// Prefixes the collected payload with its key kind and byte length.
+            ///
+            /// @param kind Shader stage identifying the payload layout.
+            /// @return Owned record ready for appending.
             std::vector<char> Entry(Kind kind) const
             {
                 Writer framed;
@@ -62,17 +78,26 @@ namespace runner::nv2a
             }
 
         private:
-            std::vector<char> bytes;
+            std::vector<char> bytes; ///< Bytes accumulated for this record.
         };
 
+        /// Bounded cursor over a file header, record or shader key payload.
         class Reader
         {
         public:
+            /// Borrows an encoded range without taking ownership.
+            ///
+            /// @param source Bytes that outlive the cursor.
             explicit Reader(std::span<const char> source) :
                 bytes(source)
             {
             }
 
+            /// Reads a fixed-size value and advances past it.
+            ///
+            /// @tparam Value Trivially copyable field type.
+            /// @param value Destination overwritten on success.
+            /// @return False without advancing if there are insufficient bytes.
             template <typename Value>
             bool Read(Value& value)
             {
@@ -86,6 +111,10 @@ namespace runner::nv2a
                 return true;
             }
 
+            /// Reads a counted array of vertex instructions.
+            ///
+            /// @param instructions Destination replaced once the complete program is available.
+            /// @return False on incomplete input. A readable count is consumed even if the program is truncated.
             bool Read(std::vector<VertexInstruction>& instructions)
             {
                 std::uint32_t count = 0;
@@ -99,15 +128,22 @@ namespace runner::nv2a
                 return true;
             }
 
+            /// Checks that a record has no unrecognized trailing data.
+            ///
+            /// @return True after consuming the entire input span.
             bool IsDone() const noexcept
             {
                 return bytes.empty();
             }
 
         private:
-            std::span<const char> bytes;
+            std::span<const char> bytes; ///< Borrowed suffix still available for reading.
         };
 
+        /// Serializes a vertex key field by field with its instruction array.
+        ///
+        /// @param key Vertex translation state to persist.
+        /// @return Record containing the stage tag, byte length and vertex payload.
         std::vector<char> EntryOf(const VertexShaderKey& key)
         {
             Writer writer;
@@ -122,11 +158,20 @@ namespace runner::nv2a
             return writer.Entry(Kind::Vertex);
         }
 
+        /// Decodes the exact payload of a vertex record.
+        ///
+        /// @param reader Cursor over the vertex payload.
+        /// @param key Destination which may be partially filled on failure.
+        /// @return True if all fields were present with no trailing bytes.
         bool Read(Reader& reader, VertexShaderKey& key)
         {
             return reader.Read(key.Program) && reader.Read(key.FlatShading) && reader.Read(key.Fog) && reader.Read(key.FogFrom) && reader.Read(key.TextureMatrices) && reader.Read(key.ArrayInputs) && reader.Read(key.Decode) && reader.Read(key.Instructions) && reader.IsDone();
         }
 
+        /// Wraps the fixed-size fragment state in a key record.
+        ///
+        /// @param key Fragment translation state to persist.
+        /// @return Record containing the stage tag, byte length and fragment payload.
         std::vector<char> EntryOf(const FragmentShaderKey& key)
         {
             Writer writer;
@@ -134,6 +179,11 @@ namespace runner::nv2a
             return writer.Entry(Kind::Fragment);
         }
 
+        /// Decodes the exact payload of a fragment record.
+        ///
+        /// @param reader Cursor over the fragment payload.
+        /// @param key Destination that may be filled even if trailing bytes are rejected.
+        /// @return True if the payload matches the fragment key size.
         bool Read(Reader& reader, FragmentShaderKey& key)
         {
             return reader.Read(key) && reader.IsDone();

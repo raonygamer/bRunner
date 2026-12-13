@@ -2,29 +2,26 @@
 
 #include <cstdint>
 
-// What bRunner draws itself, for the runtime, in order with the title's drawing: triangles
-// that sample an image of bRunner's own, as the title's 2D drawing samples its textures.
+/// @file
+/// Runtime triangles that sample images owned by bRunner, interleaved with the title's 2D drawing.
 namespace runner::nv2a
 {
-    // A vertex of a native draw: where it is on the surface the title draws into, in the
-    // surface's pixels; where on the image it reads, from 0 to 1 across and down it; and
-    // the colour the image is multiplied by, its bytes red, green, blue and alpha in memory
-    // order, as 0xAABBGGRR reads.
+    /// Vertex of a runtime triangle drawn in order with the title's own 2D primitives.
     struct NativeVertex
     {
-        float X = 0.f;
-        float Y = 0.f;
-        float U = 0.f;
-        float V = 0.f;
-        std::uint32_t Colour = 0xFFFFFFFF;
+        float X = 0.f;                     ///< Horizontal position in title surface pixels.
+        float Y = 0.f;                     ///< Vertical position in title surface pixels.
+        float U = 0.f;                     ///< Horizontal image coordinate from zero to one.
+        float V = 0.f;                     ///< Vertical image coordinate from zero to one.
+        std::uint32_t Colour = 0xFFFFFFFF; ///< Multiplicative tint in RGBA byte order, read as 0xAABBGGRR.
     };
 
-    // Where a native draw is cut, in the surface's pixels: its left, top, right and bottom.
+    /// Clipping rectangle for a native draw in title surface pixels.
     struct NativeClip
     {
-        float Left = 0.f;
-        float Top = 0.f;
-        float Right = 0.f;
-        float Bottom = 0.f;
+        float Left = 0.f;   ///< Left edge, included in the draw.
+        float Top = 0.f;    ///< Top edge, included in the draw.
+        float Right = 0.f;  ///< Right edge, excluded from the draw.
+        float Bottom = 0.f; ///< Bottom edge, excluded from the draw.
     };
 }

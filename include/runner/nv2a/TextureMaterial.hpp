@@ -11,26 +11,28 @@
 
 namespace runner::nv2a
 {
-    // What draws sampling one of the title's textures read in its place: the color Writer
-    // makes from a data texture, which takes the texture's stage, sampler state and
-    // coordinates, so that a module can draw what the texture stands for at any
-    // resolution, as glyph outlines in place of a font's bitmap.
+    /// Replaces a title texture lookup with shader code that interprets a data texture.
+    ///
+    /// The replacement uses the original 2D stage and coordinates. For example, a material can render glyph
+    /// outlines at the draw resolution in place of a fixed-size font bitmap.
     struct TextureMaterial
     {
-        // The address of the title's texture's texels, as its header's data has it, which
-        // the draws that sample it give.
+        /// Texel address from the title's texture header used to match draws.
         bjit::guest::Address Texture = 0;
+        /// Shader writer retained by material number for later translation.
+        ///
+        /// @note The writer must remain callable during shader creation, even after a queued detachment.
         shader::nv2a::MaterialWriter Writer = nullptr;
-        // The data texture: Size's rows of 32-bit words, each read as a BGRA8 texel, blue
-        // the lowest byte, then each of its other levels', each half the last's size,
-        // rounded down to no less than 1. A material of more than one level is sampled
-        // linearly, within each level and between them, whatever the title's filters, so
-        // that its writer can choose the level.
+        /// Nonzero dimensions of the base data level in texels.
         render::Extent Size;
+        /// Level count from one to sixteen. Multiple levels force linear filtering within and between levels so
+        /// the writer can select the level.
         std::uint32_t Levels = 1;
+        /// Owned BGRA8 words with blue in the low byte, tightly packed by row and then by mip level. Each
+        /// successive level halves both dimensions, rounding down with a minimum of one.
         std::vector<std::uint32_t> Texels;
     };
 
-    // The parameters a material's writer reads, as a vec4.
+    /// Four values supplied to the material writer for a draw, initially all zero.
     using MaterialParameters = std::array<float, 4>;
 }

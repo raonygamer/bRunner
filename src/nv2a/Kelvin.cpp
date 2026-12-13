@@ -7,11 +7,21 @@ namespace runner::nv2a
 {
     namespace
     {
+        /// Tests membership in a contiguous bank of methods.
+        ///
+        /// @param method Method byte offset.
+        /// @param first First byte offset in the bank.
+        /// @param words Number of 32-bit method slots.
+        /// @return True within the half-open byte range.
         bool InRange(std::uint32_t method, std::uint32_t first, std::uint32_t words) noexcept
         {
             return method >= first && method < first + words * 4;
         }
 
+        /// Decodes one packed vertex component.
+        ///
+        /// @param bits Word with the desired component in bits zero through fifteen.
+        /// @return Signed low half-word converted to float without normalization.
         float SignedShort(std::uint32_t bits) noexcept
         {
             return static_cast<float>(static_cast<std::int16_t>(bits & 0xFFFF));
