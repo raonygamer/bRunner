@@ -6,6 +6,27 @@ With bFoundry and the separate renderer thread (`--gpu-threads=2`), press F6 to 
 
 The ordinary F7 scene runs on the title thread. Use an independent host thread for blocking waits. bRunner closes the session after the title stops, before runtime destructors call back into the guest.
 
+## Local client
+
+The [Python client](../tools/debug-client.py) talks to bFoundry on 127.0.0.1. The endpoint is disabled by default. Choose an unused port and generate a fresh token. For read-only access omit `--debug-write`. For ordinary play with counters and scene controls omit `--debugger`.
+
+```sh
+export BRUNNER_DEBUG_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+out/build/linux-release/bin/brunner.sh --debugger --gpu-threads=2 --debug-http=8765 --debug-write &
+```
+
+After the listener starts, in the same shell, inspect the guest threads. Substitute the ID of a guest thread executing title code for 3.
+
+```sh
+python3 tools/debug-client.py --port 8765 status
+python3 tools/debug-client.py --port 8765 threads
+python3 tools/debug-client.py --port 8765 --wait pause thread=3
+python3 tools/debug-client.py --port 8765 --wait step thread=3
+python3 tools/debug-client.py --port 8765 resume
+```
+
+The window and the client share the same debugger. Both can release a stop, even while the guest is parked inside the F7 scene. The [command reference](../packages/bFoundry/docs/debug-http.md) covers breakpoints, settings, telemetry, scene experiments, timeouts and failure handling.
+
 ## Example session
 
 1. Launch bRunner with `--debugger` and set a breakpoint at the start of a guest function. Restrict it to the title thread if several threads call that function.
@@ -13,13 +34,17 @@ The ordinary F7 scene runs on the title thread. Use an independent host thread f
 3. Step through a calculation. For a vector add, inspect both XMM operands, step once, and compare the resulting lanes. Follow the next store with a memory watch.
 4. To follow a longer sequence, set a rate in guest instructions per second. Return to full speed on leaving the function or on request.
 
+## Integration checks
+
+Use a separate test profile at the title screen with no other debugger clients. Run `python3 tests/DebugHTTP.py --port 8765` against a read-only listener to check authentication, request validation, catalog reads and write denials. For an instance launched with `--debugger --debug-write --debug-http=8765`, add `--exercise-thread 3`, substituting the current guest title thread ID. The test parks all threads, reads registers and code, checks that a frame request times out, adds and removes a scoped breakpoint, steps once and resumes. It requires a running session with no previously set breakpoints.
+
 ## Responsibilities
 
 | Component | Responsibility |
 | --- | --- |
 | bRunner | Parse the launch flag, enable debugging before translation starts, and keep window events and debugger controls responsive while the title is paused. |
 | bJIT | Preserve guest instruction boundaries, park and resume guest threads, implement stepping and breakpoints, and expose consistent snapshots of stopped threads. |
-| bFoundry | Provide the debugger tab, thread selector, disassembly, register views, memory watches and game-specific symbol names. |
+| bFoundry | Provide the F7 workspace, independent inspector, game-specific tools and opt-in HTTP listener. |
 | bKRNL | Retain ownership of Xbox thread suspension, kernel waits and wakeups. Debugger pauses must leave the game's suspension counts intact. |
 
 ## Execution control

@@ -187,6 +187,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 - `--translation-rules=off` disables bFoundry's title-specific optimizations for comparisons, including gamma ramp reuse. Magnum has its own switch.
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine. `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
 - `--debugger` enables [instruction debugging](https://github.com/raonygamer/bRunner/blob/main/docs/Debugger.md) for this run. It disables translation rules and Magnum.
+- `--debug-http=<port>` enables bFoundry’s [authenticated loopback client](docs/Debugger.md#local-client) for scripts. Set `BRUNNER_DEBUG_TOKEN` in the game and client environment. Add `--debug-write` to allow changes including stepping and resuming. Both options are off by default.
 - `--magnum=<off or translation>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all, or as blocks are first translated, the default, which reports at exit what it rewrote.
 **Diagnostics**
 

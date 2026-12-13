@@ -115,15 +115,27 @@ namespace runner
         /// Shares one option table between parsing and help generation.
         ///
         /// @return The process-lifetime table in display order.
-        const std::array<Option, 19>& GetOptions()
+        const std::array<Option, 21>& GetOptions()
         {
-            static const std::array<Option, 19> Options{ {
+            static const std::array<Option, 21> Options{ {
                 { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", PathOf(&RunnerOptions::Game) },
                 { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", PathOf(&RunnerOptions::HardDisk) },
                 { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", PathOf(&RunnerOptions::Mods) },
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", SwitchOf(&RunnerOptions::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", SwitchOf(&RunnerOptions::Uncapped) },
                 { "debugger", "", "Enables guest instruction stops and stepping. This disables Magnum and translation rules.", SwitchOf(&RunnerOptions::Debugger) },
+                { "debug-http", "<port>", "Serve local debug requests on 127.0.0.1. Requires BRUNNER_DEBUG_TOKEN (32 or more characters).", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
+            {
+                std::uint16_t port = 0;
+                const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), port);
+                if (error != std::errc{} || end != value.data() + value.size() || port == 0)
+                {
+                    return "needs a port from 1 to 65535";
+                }
+                line.Options.DebugHTTP = port;
+                return std::nullopt;
+            } },
+                { "debug-write", "", "Permit authenticated debug clients to change game state or control execution.", SwitchOf(&RunnerOptions::DebugWrite) },
                 { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux, perf-<pid>.map in the app's cache folder on Android.", SwitchOf(&RunnerOptions::PerfMap) },
                 { "dump-translation", "<folder>", "Writes each block bJIT translates to a folder of its own in the folder: the game's code and the host's code, linked to each other by line; and linkings.json, what links to what. Written on a thread of its own; blocks are dropped rather than wait for the disk.", PathOf(&RunnerOptions::TranslationDump) },
                 { "write-tracking", "", "Tracks the game's writes to its memory, so that textures and vertices are checked only when written. On by default.", SwitchOf(&RunnerOptions::WriteTracking) },
@@ -199,6 +211,10 @@ namespace runner
                 return std::unexpected(std::format("--{} {}", name, *error));
             }
             gameGiven |= name == "game";
+        }
+        if (line.Options.DebugWrite && !line.Options.DebugHTTP)
+        {
+            return std::unexpected("--debug-write requires --debug-http=<port>");
         }
         const std::filesystem::path beside = platform::GetExecutableDirectory();
         if (line.Options.Game.empty())
