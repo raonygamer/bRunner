@@ -50,7 +50,7 @@ namespace runner::apu
     constexpr std::uint32_t ADPCMBlockBytes = 36;
 
     // Levels in hundredths of a decibel, as the library takes them, to a gain.
-    inline float gainOf(std::int32_t hundredths) noexcept
+    inline float GainOf(std::int32_t hundredths) noexcept
     {
         return hundredths <= -10000 ? 0.0f : std::pow(10.0f, float(hundredths) / 2000.0f);
     }
@@ -144,7 +144,7 @@ namespace runner::apu
             std::int16_t Decoded[2][(ADPCMFrames + 1) * 8];
         } Mix;
 
-        std::uint32_t framesOf(std::uint32_t bytes) const noexcept
+        std::uint32_t FramesOf(std::uint32_t bytes) const noexcept
         {
             if (Format.Coding == Encoding::XboxADPCM)
             {
@@ -153,7 +153,7 @@ namespace runner::apu
             return bytes / std::max<std::uint32_t>(Format.BlockAlign, 1);
         }
 
-        std::uint32_t bytesOf(std::uint32_t frames) const noexcept
+        std::uint32_t BytesOf(std::uint32_t frames) const noexcept
         {
             if (Format.Coding == Encoding::XboxADPCM)
             {
@@ -163,14 +163,14 @@ namespace runner::apu
         }
 
         // The format or the data changed under the voice: forget what was decoded.
-        void forgetDecoded() noexcept
+        void ForgetDecoded() noexcept
         {
             Mix.Block = -1;
             Mix.SpareBlock = -1;
         }
 
         // A stream goes quiet; once started again it plays unpaused.
-        void deactivate() noexcept
+        void Deactivate() noexcept
         {
             if (Active)
             {

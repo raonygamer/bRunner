@@ -6,7 +6,7 @@
 
 namespace runner::platform
 {
-    std::vector<std::filesystem::path> adoptBlackoutData()
+    std::vector<std::filesystem::path> AdoptBlackoutData()
     {
         std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moves;
         // The hard disk's folder, and SDL's preferences folder, which holds the caches.
@@ -18,10 +18,10 @@ namespace runner::platform
         {
             moves.emplace_back(std::filesystem::path(appData) / "blackout", std::filesystem::path(appData) / "brunner");
         }
-        return moveFolders(moves);
+        return MoveFolders(moves);
     }
 
-    std::filesystem::path perfMapPath()
+    std::filesystem::path GetPerfMapPath()
     {
         return {};
     }

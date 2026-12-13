@@ -7,7 +7,7 @@
 
 namespace runner
 {
-    void SoundControl::setSpeakerMode(SpeakerMode mode)
+    void SoundControl::SetSpeakerMode(SpeakerMode mode)
     {
         std::uint32_t channels = 2;
         if (mode == SpeakerMode::Surround)
@@ -16,18 +16,22 @@ namespace runner
         }
         else if (mode == SpeakerMode::Automatic)
         {
-            channels = m_Output.deviceChannels();
+            channels = output.GetDeviceChannels();
         }
-        m_Output.setChannels(channels);
-        const bool surround = m_Output.channels() >= apu::SpeakerCount;
+        output.SetChannels(channels);
+        const bool surround = output.GetChannels() >= apu::SpeakerCount;
         const bool mono = mode == SpeakerMode::Mono;
         {
-            const auto lock = m_Mixer.lock();
-            m_Mixer.setSurround(surround);
-            m_Mixer.setMono(mono);
+            const auto lock = mixer.Lock();
+            mixer.SetSurround(surround);
+            mixer.SetMono(mono);
         }
         // Titles choose how they mix from it, most as they start, before the title runs.
-        m_Kernel.setSpeakers(surround ? bkrnl::SpeakerLayout::Surround : mono ? bkrnl::SpeakerLayout::Mono
-                                                                              : bkrnl::SpeakerLayout::Stereo);
+        auto layout = mono ? bkrnl::SpeakerLayout::Mono : bkrnl::SpeakerLayout::Stereo;
+        if (surround)
+        {
+            layout = bkrnl::SpeakerLayout::Surround;
+        }
+        kernel.SetSpeakers(layout);
     }
 }

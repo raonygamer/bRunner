@@ -23,7 +23,7 @@ namespace runner::apu
         constexpr std::uint32_t GroupBytes = 4;
     }
 
-    void decodeADPCMBlock(const std::uint8_t* block, std::uint32_t channels, std::int16_t* frames) noexcept
+    void DecodeADPCMBlock(const std::uint8_t* block, std::uint32_t channels, std::int16_t* frames) noexcept
     {
         const std::uint8_t* const data = block + channels * HeaderBytes;
         for (std::uint32_t channel = 0; channel < channels; channel++)

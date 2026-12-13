@@ -4,11 +4,11 @@ namespace runner
 {
     namespace
     {
-        runner::Context s_Runner;
+        runner::Context Runner;
     }
 
-    runner::Context& runner() noexcept
+    runner::Context& GetRunner() noexcept
     {
-        return s_Runner;
+        return Runner;
     }
 }

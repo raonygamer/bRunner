@@ -40,73 +40,73 @@ namespace runner
     class PresentationControl final : public Presentation
     {
     public:
-        // Uncapped, as the command line asks for measuring, frames go without waiting for
+        // Unlimited, as the command line asks for measuring, frames go without waiting for
         // the display or a limit, whatever the runtime sets.
-        PresentationControl(bjit::guest::Machine& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped);
+        PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU& emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited);
         ~PresentationControl();
         PresentationControl(const PresentationControl&) = delete;
         PresentationControl& operator=(const PresentationControl&) = delete;
 
-        void setPauseUnfocused(bool pausing) noexcept override;
-        void setColourMatrix(std::optional<std::array<float, 9>> matrix) override;
-        float framesPerSecond() const noexcept override;
-        void requestExit() noexcept override;
-        void requestRestart() noexcept override;
-        void setRenderResolution(std::uint32_t percent) noexcept override;
-        void setInterfaceDrawing(bool drawing) override;
-        void repeatFrame() override;
-        std::array<std::uint32_t, 2> interfaceSize() const noexcept override;
-        std::uint32_t createNativeImage(std::uint32_t width, std::uint32_t height) override;
-        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
-        void destroyNativeImage(std::uint32_t image) override;
-        void drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip) override;
-        std::array<std::uint32_t, 2> outputSize() const noexcept override;
-        std::vector<DisplayInfo> displays() const override;
-        void placeWindow(const WindowPlacement& placement) override;
-        void setVerticalSync(bool on) noexcept override;
-        void setFrameLimit(std::uint32_t framesPerSecond) noexcept override;
-        bool hdrAvailable() const noexcept override;
-        void setHDROutput(bool on, HDRGrading grading) noexcept override;
-        void setTargetResampling(nv2a::TargetResampling policy) noexcept override;
-        std::uint32_t attachTextureMaterial(nv2a::TextureMaterial material) override;
-        void detachTextureMaterial(std::uint32_t material) override;
-        void setTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters) override;
+        void SetPauseUnfocused(bool pausing) noexcept override;
+        void SetColourMatrix(std::optional<std::array<float, 9>> matrix) override;
+        float GetFramesPerSecond() const noexcept override;
+        void RequestExit() noexcept override;
+        void RequestRestart() noexcept override;
+        void SetRenderResolution(std::uint32_t percent) noexcept override;
+        void SetInterfaceDrawing(bool drawing) override;
+        void RepeatFrame() override;
+        std::array<std::uint32_t, 2> GetInterfaceSize() const noexcept override;
+        std::uint32_t CreateNativeImage(std::uint32_t width, std::uint32_t height) override;
+        void UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch) override;
+        void DestroyNativeImage(std::uint32_t image) override;
+        void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip) override;
+        std::array<std::uint32_t, 2> GetOutputSize() const noexcept override;
+        std::vector<DisplayInfo> GetDisplays() const override;
+        void PlaceWindow(const WindowPlacement& placement) override;
+        void SetVerticalSync(bool on) noexcept override;
+        void SetFrameLimit(std::uint32_t framesPerSecond) noexcept override;
+        bool IsHDRAvailable() const noexcept override;
+        void SetHDROutput(bool on, HDRGrading grading) noexcept override;
+        void SetTargetResampling(nv2a::TargetResampling policy) noexcept override;
+        std::uint32_t AttachTextureMaterial(nv2a::TextureMaterial material) override;
+        void DetachTextureMaterial(std::uint32_t material) override;
+        void SetTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters) override;
 
         // Lets the title run and the sound play, for good: before the title is stopped.
-        void release() noexcept;
+        void Release() noexcept;
 
     private:
-        void watch(std::stop_token stop);
+        void Watch(std::stop_token stop);
         // Hands the GPU the height to render at, from the window's and the percent.
-        void applyRenderResolution() noexcept;
+        void ApplyRenderResolution() noexcept;
         // The picture's size in the window, as presentation fits it at the display's aspect;
         // zero without one.
-        std::array<std::uint32_t, 2> fittedPicture() const noexcept;
+        std::array<std::uint32_t, 2> GetFittedPicture() const noexcept;
         // Hands the title's swaps their limit, the display's rate where it is asked for.
-        void applyFrameLimit() noexcept;
+        void ApplyFrameLimit() noexcept;
         // Hands the renderer the HDR output asked for, at the display's luminances, where
         // the display shows HDR.
-        void applyHDROutput() noexcept;
+        void ApplyHDROutput() noexcept;
 
-        bjit::guest::Machine& m_Recompiler;
-        platform::Window* m_Window;
-        render::Renderer& m_Renderer;
-        nv2a::GPU& m_GPU;
-        platform::AudioOutput& m_Audio;
-        d3d::Direct3D& m_Direct3D;
-        const bool m_Uncapped;
-        std::atomic<bool> m_PauseUnfocused{ false };
-        std::atomic<bool> m_Released{ false };
-        std::atomic<float> m_FramesPerSecond{ 0.f };
+        bjit::guest::Machine& machine;
+        platform::Window* window;
+        render::Renderer& renderer;
+        nv2a::GPU& gpu;
+        platform::AudioOutput& audio;
+        d3d::Direct3D& direct3D;
+        const bool uncapped;
+        std::atomic<bool> pauseUnfocused{ false };
+        std::atomic<bool> released{ false };
+        std::atomic<float> framesPerSecond{ 0.f };
         // Of the window's height; 0 for the surfaces' own size.
-        std::atomic<std::uint32_t> m_RenderPercent{ 0 };
-        std::atomic<std::uint32_t> m_FrameLimit{ 0 };
-        std::atomic<bool> m_HDROn{ false };
-        std::atomic<HDRGrading> m_HDRGrading{ HDRGrading::None };
+        std::atomic<std::uint32_t> renderPercent{ 0 };
+        std::atomic<std::uint32_t> frameLimit{ 0 };
+        std::atomic<bool> hdrOn{ false };
+        std::atomic<HDRGrading> hdrGrading{ HDRGrading::None };
         // What the renderer was last handed.
-        std::optional<render::HDROutput> m_HDROutput;
-        std::mutex m_HDRMutex;
+        std::optional<render::HDROutput> hdrOutput;
+        std::mutex hdrMutex;
         // Last, so that it stops before what it watches goes.
-        std::jthread m_Watcher;
+        std::jthread watcher;
     };
 }

@@ -243,7 +243,7 @@ foreach(target bRunnerObjects bRunnerCore bRunner)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     else()
-        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow)
     endif()
 endforeach()
 

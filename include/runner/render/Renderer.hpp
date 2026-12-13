@@ -55,158 +55,158 @@ namespace runner::render
     class RUNNER_API Renderer
     {
     public:
-        explicit Renderer(std::unique_ptr<Backend> backend, bool threaded = true);
+        explicit Renderer(std::unique_ptr<Backend> implementation, bool separateThread = true);
         ~Renderer();
         Renderer(const Renderer&) = delete;
         Renderer& operator=(const Renderer&) = delete;
 
-        const Capabilities& capabilities() const noexcept
+        const Capabilities& GetCapabilities() const noexcept
         {
-            return m_Backend->capabilities();
+            return backend->GetCapabilities();
         }
 
         // Targets live until destroyed; destroying one a recorded frame uses is deferred by
         // the backend until the frame has finished on the GPU. Handles are given at once;
         // one the backend cannot make draws nothing, as a destroyed one would.
-        TargetHandle createTarget(const TargetDescription& description);
-        void destroyTarget(TargetHandle target);
+        TargetHandle CreateTarget(const TargetDescription& description);
+        void DestroyTarget(TargetHandle target);
 
         // Shaders and textures live until destroyed, as targets do. A shader is made from a
         // SPIR-V module whose entry point is main.
-        ShaderHandle createShader(ShaderStage stage, std::span<const std::uint32_t> module);
-        void destroyShader(ShaderHandle shader);
+        ShaderHandle CreateShader(ShaderStage stage, std::span<const std::uint32_t> module);
+        void DestroyShader(ShaderHandle shader);
         // Readies a shader that draws give as a fallback, ahead of the first of them, where
         // the renderer reports Capabilities::FallbackShaders.
-        void prepareFallback(ShaderHandle shader);
-        TextureHandle createTexture(const TextureDescription& description);
+        void PrepareFallback(ShaderHandle shader);
+        TextureHandle CreateTexture(const TextureDescription& description);
         // Replaces one level of one face or slice range with texels laid out as the texture's
         // format is, rows rowPitch bytes apart. A volume's level takes all of its slices,
         // each rows × rowPitch bytes. Uploads may happen inside a pass.
-        void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch);
-        void destroyTexture(TextureHandle texture);
+        void UpdateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void DestroyTexture(TextureHandle texture);
         // Buffers of vertex data live until destroyed, as textures do. An update replaces
         // bytes from offset: draws recorded before it read the bytes it replaced, and draws
         // after it the new ones. Updates may happen inside a pass. A renderer without
         // Capabilities::Buffers makes none, and draws give their vertices instead.
-        BufferHandle createBuffer(std::size_t size);
-        void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes);
-        void destroyBuffer(BufferHandle buffer);
+        BufferHandle CreateBuffer(std::size_t size);
+        void UpdateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes);
+        void DestroyBuffer(BufferHandle buffer);
 
         // Observers see the work recorded after they are added, on the render thread. One
-        // removed sees nothing more once removeObserver returns.
-        void addObserver(PassObserver& observer);
-        void removeObserver(PassObserver& observer);
+        // removed sees nothing more once RemoveObserver returns.
+        void AddObserver(PassObserver& observer);
+        void RemoveObserver(PassObserver& observer);
 
         // Opens a pass into color and depth, either of which may be absent, ending the open
         // one. Begins a frame first if none is open.
-        void beginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer);
-        void endPass();
+        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer);
+        void EndPass();
 
-        bool inPass() const noexcept
+        bool IsInPass() const noexcept
         {
-            return m_Pass.has_value();
+            return pass.has_value();
         }
 
         // Clears inside the open pass.
-        void clear(const ClearValues& values);
+        void Clear(const ClearValues& values);
 
         // Draws inside the open pass. A draw's pipeline formats must be the pass's.
-        void draw(const DrawCall& call);
+        void Draw(const DrawCall& call);
 
         // Ends the frame, showing source, or keeping the image shown before where not shown.
-        void present(TargetHandle source, Extent size, bool shown = true);
+        void Present(TargetHandle source, Extent size, bool shown = true);
 
         // The width over the height frames are shown at from the next present on, whatever
         // their size: the console's display's. Zero shows them at their pixels' own.
-        void setDisplayAspect(float aspect) noexcept
+        void SetDisplayAspect(float aspect) noexcept
         {
-            m_DisplayAspect = aspect;
+            displayAspect = aspect;
         }
 
-        float displayAspect() const noexcept
+        float GetDisplayAspect() const noexcept
         {
-            return m_DisplayAspect;
+            return displayAspect;
         }
 
         // Whether frames are shown at the display's vertical blank, from the next present on:
         // otherwise at once where the backend can, tearing. From any thread.
-        void setVerticalSync(bool on) noexcept
+        void SetVerticalSync(bool on) noexcept
         {
-            m_VerticalSync.store(on, std::memory_order_relaxed);
+            verticalSync.store(on, std::memory_order_relaxed);
         }
 
         // A matrix of the red, green and blue rows, through which frames are drawn as they
         // are presented: the presenting thread draws each into a target of its own through
         // vertex and fragment, the filter's shaders, which read the frame at binding 2 and
         // the matrix's rows, as vec4, at the fragment uniforms. Set before the title runs.
-        void setColourFilter(ShaderHandle vertex, ShaderHandle fragment);
+        void SetColourFilter(ShaderHandle vertex, ShaderHandle fragment);
         static constexpr std::uint32_t FilterSourceBinding = binding::FirstTexture;
         // The matrix from the next present on, or none to show frames as they are. From any
         // thread.
-        void setColourMatrix(std::optional<std::array<float, 9>> matrix);
+        void SetColourMatrix(std::optional<std::array<float, 9>> matrix);
 
         // HDR10 output, where the backend has it (Capabilities::HDROutput): the presenting
         // thread draws each frame, once observers have seen it, into an RGB10A2 target of its
         // own through vertex and fragment, the encoder's shaders, which read the frame at
         // FilterSourceBinding and the output's HDROutputConstants at the fragment uniforms.
         // Set before the title runs.
-        void setHDREncoder(ShaderHandle vertex, ShaderHandle fragment);
+        void SetHDREncoder(ShaderHandle vertex, ShaderHandle fragment);
         // Frames shown as HDR10 from the next present on, with these luminances, or as they
         // are. From any thread.
-        void setHDROutput(std::optional<HDROutput> output);
+        void SetHDROutput(std::optional<HDROutput> output);
 
         // The frame being recorded, or the next one between frames: the frames presented.
-        std::uint64_t frameIndex() const noexcept
+        std::uint64_t GetFrameIndex() const noexcept
         {
-            return m_Frame.Index;
+            return frame.Index;
         }
 
         // Returns once the backend has carried out everything recorded so far.
-        void finish();
+        void Finish();
 
         // The backend, for what only it can answer. Its work runs on the render thread:
         // call into it only after finish, or from an observer.
-        Backend& backend() noexcept
+        Backend& GetBackend() noexcept
         {
-            return *m_Backend;
+            return *backend;
         }
 
     private:
-        struct CreateTarget
+        struct CreateTargetCommand
         {
             TargetHandle Target;
             TargetDescription Description;
         };
 
-        struct DestroyTarget
+        struct DestroyTargetCommand
         {
             TargetHandle Target;
         };
 
-        struct CreateShader
+        struct CreateShaderCommand
         {
             ShaderHandle Shader;
             ShaderStage Stage;
             std::span<const std::uint32_t> Module;
         };
 
-        struct DestroyShader
+        struct DestroyShaderCommand
         {
             ShaderHandle Shader;
         };
 
-        struct PrepareFallback
+        struct PrepareFallbackCommand
         {
             ShaderHandle Shader;
         };
 
-        struct CreateTexture
+        struct CreateTextureCommand
         {
             TextureHandle Texture;
             TextureDescription Description;
         };
 
-        struct UpdateTexture
+        struct UpdateTextureCommand
         {
             TextureHandle Texture;
             std::uint32_t Level;
@@ -215,65 +215,65 @@ namespace runner::render
             std::span<const std::byte> Texels;
         };
 
-        struct DestroyTexture
+        struct DestroyTextureCommand
         {
             TextureHandle Texture;
         };
 
-        struct CreateBuffer
+        struct CreateBufferCommand
         {
             BufferHandle Buffer;
             std::size_t Size;
         };
 
-        struct UpdateBuffer
+        struct UpdateBufferCommand
         {
             BufferHandle Buffer;
             std::size_t Offset;
             std::span<const std::byte> Bytes;
         };
 
-        struct DestroyBuffer
+        struct DestroyBufferCommand
         {
             BufferHandle Buffer;
         };
 
-        struct BeginPass
+        struct BeginPassCommand
         {
             PassInfo Pass;
         };
 
-        struct EndPass
+        struct EndPassCommand
         {
         };
 
-        struct Clear
+        struct ClearCommand
         {
             ClearValues Values;
         };
 
         // The batch's draw at this index.
-        struct Draw
+        struct DrawCommand
         {
             std::size_t Index;
         };
 
-        struct Present
+        struct PresentCommand
         {
             PresentInfo Info;
         };
 
-        struct AddObserver
+        struct AddObserverCommand
         {
             PassObserver* Observer;
         };
 
-        struct RemoveObserver
+        struct RemoveObserverCommand
         {
             PassObserver* Observer;
         };
 
-        using Command = std::variant<CreateTarget, DestroyTarget, CreateShader, DestroyShader, PrepareFallback, CreateTexture, UpdateTexture, DestroyTexture, CreateBuffer, UpdateBuffer, DestroyBuffer, BeginPass, EndPass, Clear, Draw, Present, AddObserver, RemoveObserver>;
+        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, ClearCommand, DrawCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand>;
 
         // Recorded work handed to the render thread at once. Kept, with its storage, for
         // the batches after it.
@@ -301,73 +301,73 @@ namespace runner::render
             std::array<float, 4> EncoderConstants = {};
         };
 
-        void record(Command command);
+        void Record(Command command);
         // Records a Kind made of arguments where the batch keeps it, so that a draw's
         // command is written once, not built and copied in.
         template <typename Kind, typename... Arguments>
-        void emplace(Arguments&&... arguments);
+        void Emplace(Arguments&&... arguments);
         // What follows recording a command: the batch goes to the render thread once full.
-        void recorded(bool present);
-        std::span<const std::byte> copy(std::span<const std::byte> bytes);
-        UniformData copy(const UniformData& uniforms, std::uint64_t& lastVersion, std::span<const std::byte>& lastBytes);
-        void beginFrame();
+        void Recorded(bool present);
+        std::span<const std::byte> Copy(std::span<const std::byte> bytes);
+        UniformData Copy(const UniformData& uniforms, std::uint64_t& lastVersion, std::span<const std::byte>& lastBytes);
+        void BeginFrame();
         // Hands the batch being recorded to the render thread.
-        void submit();
+        void Submit();
         // Waits until no more than frames presents are queued, which is to say recorded but
         // not yet carried out.
-        void waitForQueue(std::uint32_t frames);
-        void run();
-        void execute(Batch& batch);
-        void execute(Batch& batch, const Command& command);
-        void play(const DrawCall& call);
+        void WaitForQueue(std::uint32_t frames);
+        void Run();
+        void Execute(Batch& queued);
+        void Execute(Batch& queued, const Command& command);
+        void Play(const DrawCall& call);
         // Draws present's source through the colour matrix where one is set, returning what
         // to show instead, or the source.
-        TargetHandle filterColours(Backend& backend, const PresentInfo& present);
+        TargetHandle FilterColours(Backend& implementation, const PresentInfo& present);
         // Encodes present's source as HDR10 where the output is, so marking present.
-        void encodeHDR(Backend& backend, PresentInfo& present);
+        void EncodeHDR(Backend& implementation, PresentInfo& present);
 
-        std::unique_ptr<Backend> m_Backend;
-        bool m_Threaded;
+        std::unique_ptr<Backend> backend;
+        bool threaded;
 
         // Recording, on the title's thread.
-        std::unique_ptr<Batch> m_Batch;
-        FrameInfo m_Frame;
-        bool m_FrameOpen = false;
+        std::unique_ptr<Batch> batch;
+        FrameInfo frame;
+        bool frameOpen = false;
         // Set before the title runs, read on the thread that presents.
-        float m_DisplayAspect = 0.f;
-        std::atomic<bool> m_VerticalSync{ true };
-        ShaderHandle m_FilterVertex, m_FilterFragment;
+        float displayAspect = 0.f;
+        std::atomic<bool> verticalSync{ true };
+        ShaderHandle filterVertex, filterFragment;
         // Given when the filter is set, made by the presenting thread.
-        TargetHandle m_FilterTarget;
+        TargetHandle filterTarget;
         // Guards the colour matrix and the HDR output, set from any thread.
-        std::mutex m_OutputMutex;
-        std::optional<std::array<float, 9>> m_ColourMatrix;
-        ShaderHandle m_EncoderVertex, m_EncoderFragment;
-        TargetHandle m_EncoderTarget;
-        std::optional<HDROutput> m_HDROutput;
-        std::uint32_t m_PassCount = 0;
-        std::optional<PassInfo> m_Pass;
-        std::uint32_t m_NextTarget = 1;
-        std::uint32_t m_NextShader = 1;
-        std::uint32_t m_NextTexture = 1;
-        std::uint32_t m_NextBuffer = 1;
-        std::uint64_t m_VertexVersion = 0;
-        std::uint64_t m_FragmentVersion = 0;
-        std::span<const std::byte> m_VertexBytes;
-        std::span<const std::byte> m_FragmentBytes;
+        std::mutex outputMutex;
+        std::optional<std::array<float, 9>> colourMatrix;
+        ShaderHandle encoderVertex, encoderFragment;
+        TargetHandle encoderTarget;
+        std::optional<HDROutput> hdrOutput;
+        std::uint32_t passCount = 0;
+        std::optional<PassInfo> pass;
+        std::uint32_t nextTarget = 1;
+        std::uint32_t nextShader = 1;
+        std::uint32_t nextTexture = 1;
+        std::uint32_t nextBuffer = 1;
+        std::uint64_t vertexVersion = 0;
+        std::uint64_t fragmentVersion = 0;
+        std::span<const std::byte> vertexBytes;
+        std::span<const std::byte> fragmentBytes;
 
         // Handed between the threads.
-        std::mutex m_Mutex;
-        std::condition_variable m_QueueChanged;
-        std::deque<std::unique_ptr<Batch>> m_Queue;
-        std::vector<std::unique_ptr<Batch>> m_Free;
+        std::mutex mutex;
+        std::condition_variable queueChanged;
+        std::deque<std::unique_ptr<Batch>> queue;
+        std::vector<std::unique_ptr<Batch>> free;
         // Presents queued or being carried out.
-        std::uint32_t m_QueuedPresents = 0;
-        bool m_Busy = false;
-        bool m_Stopping = false;
+        std::uint32_t queuedPresents = 0;
+        bool busy = false;
+        bool stopping = false;
 
         // Carrying out, on the render thread.
-        Playback m_Playback;
-        std::thread m_Thread;
+        Playback playback;
+        std::thread thread;
     };
 }

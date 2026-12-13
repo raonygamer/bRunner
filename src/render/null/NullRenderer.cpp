@@ -4,8 +4,8 @@ namespace runner::render
 {
     NullRenderer::NullRenderer()
     {
-        m_Capabilities.Backend = BackendKind::Null;
-        m_Capabilities.DeviceName = "none";
-        m_Capabilities.MaxTargetSize = 16384;
+        capabilities.Backend = BackendKind::Null;
+        capabilities.DeviceName = "none";
+        capabilities.MaxTargetSize = 16384;
     }
 }

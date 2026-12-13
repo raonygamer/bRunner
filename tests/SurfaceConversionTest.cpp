@@ -16,21 +16,21 @@ namespace runner::tests
     namespace
     {
         // Renders on the GPU, so it runs only where asked to: RUNNER_TEST_GPU=1.
-        bool gpuRequested()
+        bool IsGPURequested()
         {
             const char* value = std::getenv("RUNNER_TEST_GPU");
             return value && std::string_view(value) == "1";
         }
 
-        const TestCase s_Convert("Surfaces convert between color and depth on the GPU", []
+        const TestCase Convert("Surfaces convert between color and depth on the GPU", []
         {
-            if (!gpuRequested())
+            if (!IsGPURequested())
             {
                 std::println("skip: set RUNNER_TEST_GPU=1 to render");
                 return;
             }
             std::string failure;
-            auto backend = render::VulkanRenderer::create(nullptr, true, failure);
+            auto backend = render::VulkanRenderer::Create(nullptr, true, failure);
             RUNNER_CHECK(backend);
             if (!backend)
             {
@@ -38,16 +38,16 @@ namespace runner::tests
             }
             const auto renderer = std::make_unique<render::Renderer>(std::move(backend));
             const render::Extent size{ 160, 120 };
-            const render::TargetHandle color = renderer->createTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
-            const render::TargetHandle depth = renderer->createTarget({ .Size = size, .PixelFormat = render::Format::Depth24Stencil8 });
-            const render::ShaderHandle vertex = renderer->createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
-            const render::ShaderHandle toDepth = renderer->createShader(render::ShaderStage::Fragment, shader::nv2a::writeColorToDepthShader());
-            const render::ShaderHandle toColor = renderer->createShader(render::ShaderStage::Fragment, shader::nv2a::writeDepthToColorShader());
+            const render::TargetHandle color = renderer->CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
+            const render::TargetHandle depth = renderer->CreateTarget({ .Size = size, .PixelFormat = render::Format::Depth24Stencil8 });
+            const render::ShaderHandle vertex = renderer->CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteDisplayVertexShader());
+            const render::ShaderHandle toDepth = renderer->CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteColorToDepthShader());
+            const render::ShaderHandle toColor = renderer->CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteDepthToColorShader());
             RUNNER_CHECK(color && depth && vertex && toDepth && toColor);
-            renderer->beginPass(color, {}, size, false);
-            renderer->clear({ .Color = true, .ColorValue = { 0.5f, 0.25f, 0.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
-            renderer->endPass();
-            // Into depth and back, as GPU::convertSurface draws them.
+            renderer->BeginPass(color, {}, size, false);
+            renderer->Clear({ .Color = true, .ColorValue = { 0.5f, 0.25f, 0.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
+            renderer->EndPass();
+            // Into depth and back, as GPU::ConvertSurface draws them.
             for (const bool intoDepth : { true, false })
             {
                 render::DrawCall call;
@@ -68,13 +68,13 @@ namespace runner::tests
                 call.State.Scissor = call.State.Viewport;
                 call.Count = 3;
                 call.Textures[shader::nv2a::SurfaceSourceBinding - render::binding::FirstTexture].Target = intoDepth ? color : depth;
-                renderer->beginPass(intoDepth ? render::TargetHandle{} : color, intoDepth ? depth : render::TargetHandle{}, size, false);
-                renderer->draw(call);
-                renderer->endPass();
+                renderer->BeginPass(intoDepth ? render::TargetHandle{} : color, intoDepth ? depth : render::TargetHandle{}, size, false);
+                renderer->Draw(call);
+                renderer->EndPass();
             }
-            renderer->present({}, size);
-            renderer->finish();
-            RUNNER_CHECK(renderer->backend().frameIndex() == 1);
+            renderer->Present({}, size);
+            renderer->Finish();
+            RUNNER_CHECK(renderer->GetBackend().GetFrameIndex() == 1);
         });
     }
 }

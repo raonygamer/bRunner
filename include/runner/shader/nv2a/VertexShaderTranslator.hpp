@@ -74,13 +74,13 @@ namespace runner::shader::nv2a
 
     // The attributes a vertex shader for key reads, a bit each; ArrayInputs and Decode
     // need only cover these.
-    RUNNER_API std::uint16_t vertexShaderInputs(const VertexShaderKey& key);
+    RUNNER_API std::uint16_t VertexShaderInputs(const VertexShaderKey& key);
 
     // The program's instructions from start up to and including the one marked final; all
     // of them if none is.
-    RUNNER_API std::vector<VertexInstruction> vertexProgram(std::span<const VertexInstruction> slots, std::uint32_t start);
+    RUNNER_API std::vector<VertexInstruction> VertexProgram(std::span<const VertexInstruction> slots, std::uint32_t start);
 
     // Translates a vertex program or the fixed-function state to a SPIR-V vertex shader
     // that writes the varyings of ShaderInterface.hpp.
-    RUNNER_API std::vector<std::uint32_t> translateVertexShader(const VertexShaderKey& key);
+    RUNNER_API std::vector<std::uint32_t> TranslateVertexShader(const VertexShaderKey& key);
 }

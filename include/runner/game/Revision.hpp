@@ -15,12 +15,12 @@ namespace bjit::xbe
 }
 
 // bRunner names the game's functions and data by their addresses in the USA release; the
-// release being run, the runner's, maps them to its own: see releaseAddress.
+// release being run, the runner's, maps them to its own: see ReleaseAddress.
 namespace runner::game
 {
     // The release of BLACK the image is, by the time its header was built; none for
     // another executable.
-    RUNNER_API std::optional<Revision> identify(const bjit::xbe::File& image);
+    RUNNER_API std::optional<Revision> Identify(const bjit::xbe::File& image);
 
     // What the USA release has at Value, in the release being run.
     struct RUNNER_API Address

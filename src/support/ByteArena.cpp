@@ -5,7 +5,7 @@
 
 namespace runner::support
 {
-    std::span<const std::byte> ByteArena::copy(std::span<const std::byte> bytes)
+    std::span<const std::byte> ByteArena::Copy(std::span<const std::byte> bytes)
     {
         if (bytes.empty())
         {
@@ -15,31 +15,31 @@ namespace runner::support
         // In locals, each member stored once: the members are next to each other, and the
         // compiler reads them back together, wider than they were written, which the
         // processor cannot forward from the stores.
-        std::size_t block = m_Block;
-        std::size_t offset = m_Offset;
-        while (block < m_Blocks.size() && offset + size > m_Blocks[block].Size)
+        std::size_t blockIndex = block;
+        std::size_t blockOffset = offset;
+        while (blockIndex < blocks.size() && blockOffset + size > blocks[blockIndex].Size)
         {
-            block++;
-            offset = 0;
+            blockIndex++;
+            blockOffset = 0;
         }
-        if (block == m_Blocks.size())
+        if (blockIndex == blocks.size())
         {
             const std::size_t blockSize = std::max(size, BlockSize);
-            m_Blocks.push_back({ std::make_unique_for_overwrite<std::byte[]>(blockSize), blockSize });
-            offset = 0;
+            blocks.push_back({ std::make_unique_for_overwrite<std::byte[]>(blockSize), blockSize });
+            blockOffset = 0;
         }
-        std::byte* destination = m_Blocks[block].Data.get() + offset;
+        std::byte* destination = blocks[blockIndex].Data.get() + blockOffset;
         std::memcpy(destination, bytes.data(), bytes.size());
-        m_Block = block;
-        m_Offset = offset + size;
-        m_Used += size;
+        block = blockIndex;
+        offset = blockOffset + size;
+        used += size;
         return { destination, bytes.size() };
     }
 
-    void ByteArena::reset() noexcept
+    void ByteArena::Reset() noexcept
     {
-        m_Block = 0;
-        m_Offset = 0;
-        m_Used = 0;
+        block = 0;
+        offset = 0;
+        used = 0;
     }
 }

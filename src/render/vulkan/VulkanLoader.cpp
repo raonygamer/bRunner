@@ -6,14 +6,14 @@
 
 namespace runner::render
 {
-    std::unique_ptr<VulkanLoader> VulkanLoader::load()
+    std::unique_ptr<VulkanLoader> VulkanLoader::Load()
     {
-        std::optional<platform::SharedLibrary> library = platform::openVulkanLibrary();
+        std::optional<platform::SharedLibrary> library = platform::OpenVulkanLibrary();
         if (!library)
         {
             return nullptr;
         }
-        const auto getInstanceProcAddr = library->function<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
+        const auto getInstanceProcAddr = library->FindFunction<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
         std::unique_ptr<VulkanLoader> loader(new VulkanLoader(std::move(*library)));
         loader->vkGetInstanceProcAddr = getInstanceProcAddr;
         if (!loader->vkGetInstanceProcAddr)
@@ -32,14 +32,14 @@ namespace runner::render
         return loader;
     }
 
-    VulkanLoader::VulkanLoader(platform::SharedLibrary library) noexcept :
-        m_Library(std::move(library))
+    VulkanLoader::VulkanLoader(platform::SharedLibrary loaded) noexcept :
+        library(std::move(loaded))
     {
     }
 
     VulkanLoader::~VulkanLoader() = default;
 
-    bool VulkanLoader::loadInstanceFunctions(VkInstance instance)
+    bool VulkanLoader::LoadInstanceFunctions(VkInstance instance)
     {
         bool complete = true;
 #define RUNNER_VULKAN_LOAD(name)                                                 \
@@ -50,14 +50,14 @@ namespace runner::render
         return complete;
     }
 
-    void VulkanLoader::loadDebugFunctions(VkInstance instance)
+    void VulkanLoader::LoadDebugFunctions(VkInstance instance)
     {
 #define RUNNER_VULKAN_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
         RUNNER_VULKAN_DEBUG_FUNCTIONS(RUNNER_VULKAN_LOAD)
 #undef RUNNER_VULKAN_LOAD
     }
 
-    bool VulkanLoader::loadDeviceFunctions(VkDevice device)
+    bool VulkanLoader::LoadDeviceFunctions(VkDevice device)
     {
         bool complete = true;
 #define RUNNER_VULKAN_LOAD(name)                                             \
@@ -73,7 +73,7 @@ namespace runner::render
         return complete;
     }
 
-    bool VulkanLoader::loadSurfaceFunctions(VkInstance instance)
+    bool VulkanLoader::LoadSurfaceFunctions(VkInstance instance)
     {
         bool complete = true;
 #define RUNNER_VULKAN_LOAD(name)                                                 \
@@ -84,7 +84,7 @@ namespace runner::render
         return complete;
     }
 
-    bool VulkanLoader::loadSwapchainFunctions(VkDevice device)
+    bool VulkanLoader::LoadSwapchainFunctions(VkDevice device)
     {
         bool complete = true;
 #define RUNNER_VULKAN_LOAD(name)                                             \
@@ -95,7 +95,7 @@ namespace runner::render
         return complete;
     }
 
-    bool VulkanLoader::loadPushDescriptorFunctions(VkDevice device)
+    bool VulkanLoader::LoadPushDescriptorFunctions(VkDevice device)
     {
         bool complete = true;
 #define RUNNER_VULKAN_LOAD(name)                                             \

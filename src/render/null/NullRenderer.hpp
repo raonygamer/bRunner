@@ -11,80 +11,80 @@ namespace runner::render
     public:
         NullRenderer();
 
-        const Capabilities& capabilities() const noexcept override
+        const Capabilities& GetCapabilities() const noexcept override
         {
-            return m_Capabilities;
+            return capabilities;
         }
 
-        void createTarget(TargetHandle, const TargetDescription&) override
-        {
-        }
-
-        void destroyTarget(TargetHandle) override
+        void CreateTarget(TargetHandle, const TargetDescription&) override
         {
         }
 
-        void createShader(ShaderHandle, ShaderStage, std::span<const std::uint32_t>) override
+        void DestroyTarget(TargetHandle) override
         {
         }
 
-        void destroyShader(ShaderHandle) override
+        void CreateShader(ShaderHandle, ShaderStage, std::span<const std::uint32_t>) override
         {
         }
 
-        void prepareFallback(ShaderHandle) override
+        void DestroyShader(ShaderHandle) override
         {
         }
 
-        void createTexture(TextureHandle, const TextureDescription&) override
+        void PrepareFallback(ShaderHandle) override
         {
         }
 
-        void updateTexture(TextureHandle, std::uint32_t, std::uint32_t, std::span<const std::byte>, std::uint32_t) override
+        void CreateTexture(TextureHandle, const TextureDescription&) override
         {
         }
 
-        void destroyTexture(TextureHandle) override
+        void UpdateTexture(TextureHandle, std::uint32_t, std::uint32_t, std::span<const std::byte>, std::uint32_t) override
         {
         }
 
-        void createBuffer(BufferHandle, std::size_t) override
+        void DestroyTexture(TextureHandle) override
         {
         }
 
-        void updateBuffer(BufferHandle, std::size_t, std::span<const std::byte>) override
+        void CreateBuffer(BufferHandle, std::size_t) override
         {
         }
 
-        void destroyBuffer(BufferHandle) override
+        void UpdateBuffer(BufferHandle, std::size_t, std::span<const std::byte>) override
         {
         }
 
-        void beginFrame(const FrameInfo&) override
+        void DestroyBuffer(BufferHandle) override
         {
         }
 
-        void beginPass(const PassInfo&) override
+        void BeginFrame(const FrameInfo&) override
         {
         }
 
-        void clear(const PassInfo&, const ClearValues&) override
+        void BeginPass(const PassInfo&) override
         {
         }
 
-        void draw(const PassInfo&, const DrawCall&) override
+        void Clear(const PassInfo&, const ClearValues&) override
         {
         }
 
-        void endPass(const PassInfo&) override
+        void Draw(const PassInfo&, const DrawCall&) override
         {
         }
 
-        void present(const PresentInfo&) override
+        void EndPass(const PassInfo&) override
+        {
+        }
+
+        void Present(const PresentInfo&) override
         {
         }
 
     private:
-        Capabilities m_Capabilities;
+        Capabilities capabilities;
     };
 }

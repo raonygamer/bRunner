@@ -52,12 +52,12 @@ namespace runner::render
         RGB10A2
     };
 
-    constexpr bool isDepth(Format format) noexcept
+    constexpr bool IsDepth(Format format) noexcept
     {
         return format == Format::Depth24Stencil8 || format == Format::Depth16;
     }
 
-    constexpr bool isBlockCompressed(Format format) noexcept
+    constexpr bool IsBlockCompressed(Format format) noexcept
     {
         return format == Format::BC1 || format == Format::BC2 || format == Format::BC3;
     }

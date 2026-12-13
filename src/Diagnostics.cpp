@@ -48,7 +48,7 @@ namespace runner
             std::string_view Color;
         };
 
-        Tag tagOf(bjit::LogCategory category)
+        Tag TagOf(bjit::LogCategory category)
         {
             switch (category)
             {
@@ -66,7 +66,7 @@ namespace runner
             return { "bJIT", "" };
         }
 
-        Tag tagOf(bkrnl::LogCategory category)
+        Tag TagOf(bkrnl::LogCategory category)
         {
             switch (category)
             {
@@ -87,7 +87,7 @@ namespace runner
         }
 
         // The line with its tag, and with addresses in bold where color shows.
-        std::string tagged(Tag tag, std::string_view line, bool color)
+        std::string Tagged(Tag tag, std::string_view line, bool color)
         {
             if (!color)
             {
@@ -118,10 +118,10 @@ namespace runner
         }
     }
 
-    Diagnostics Diagnostics::fromCategories(std::string_view categories)
+    Diagnostics Diagnostics::FromCategories(std::string_view categories)
     {
         Diagnostics diagnostics;
-        diagnostics.m_Color = platform::supportsColor(stderr);
+        diagnostics.color = platform::SupportsColor(stderr);
         std::string_view rest = categories;
         while (!rest.empty())
         {
@@ -135,9 +135,9 @@ namespace runner
             if (word == "timings")
             {
 #ifndef NDEBUG
-                setLogTimings(true);
+                SetLogTimings(true);
 #else
-                logLine("--log: timings: debug builds only");
+                LogLine("--log: timings: debug builds only");
 #endif
                 continue;
             }
@@ -146,35 +146,35 @@ namespace runner
             {
                 if (name.Text == word)
                 {
-                    diagnostics.m_JIT |= name.JIT;
-                    diagnostics.m_Kernel |= name.Kernel;
+                    diagnostics.jit |= name.JIT;
+                    diagnostics.kernel |= name.Kernel;
                     known = true;
                 }
             }
             if (!known)
             {
-                logLine("--log: unknown category {}; categories: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
+                LogLine("--log: unknown category {}; categories: jit, magnum, drops, links, threads, memory, files, sections, bjit, bkrnl, all, timings", word);
             }
         }
         // Release builds leave the libraries' logs out, as they cost a check on hot paths.
-        if (diagnostics.m_JIT != 0 && !bjit::logBuilt())
+        if (diagnostics.jit != 0 && !bjit::LogBuilt())
         {
-            logLine("--log: bJIT built without logging (-DBJIT_LOGGING=ON)");
+            LogLine("--log: bJIT built without logging (-DBJIT_LOGGING=ON)");
         }
-        if ((diagnostics.m_Kernel & ~bkrnl::builtLogCategories()) != 0)
+        if ((diagnostics.kernel & ~bkrnl::GetBuiltLogCategories()) != 0)
         {
-            logLine("--log: bKRNL built without threads, memory, files and sections logging (-DBKRNL_LOGGING=ON)");
+            LogLine("--log: bKRNL built without threads, memory, files and sections logging (-DBKRNL_LOGGING=ON)");
         }
         return diagnostics;
     }
 
-    std::string Diagnostics::decorate(bjit::LogCategory category, std::string_view line) const
+    std::string Diagnostics::Decorate(bjit::LogCategory category, std::string_view line) const
     {
-        return tagged(tagOf(category), line, m_Color);
+        return Tagged(TagOf(category), line, color);
     }
 
-    std::string Diagnostics::decorate(bkrnl::LogCategory category, std::string_view line) const
+    std::string Diagnostics::Decorate(bkrnl::LogCategory category, std::string_view line) const
     {
-        return tagged(tagOf(category), line, m_Color);
+        return Tagged(TagOf(category), line, color);
     }
 }

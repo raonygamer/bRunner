@@ -21,13 +21,13 @@ namespace runner::support
         ByteArena& operator=(const ByteArena&) = delete;
 
         // Sixteen-byte aligned, as vertex and uniform data may be read in vectors.
-        std::span<const std::byte> copy(std::span<const std::byte> bytes);
-        void reset() noexcept;
+        std::span<const std::byte> Copy(std::span<const std::byte> bytes);
+        void Reset() noexcept;
 
         // Bytes copied since the last reset.
-        std::size_t used() const noexcept
+        std::size_t GetUsed() const noexcept
         {
-            return m_Used;
+            return used;
         }
 
     private:
@@ -39,9 +39,9 @@ namespace runner::support
             std::size_t Size = 0;
         };
 
-        std::vector<Block> m_Blocks;
-        std::size_t m_Block = 0;
-        std::size_t m_Offset = 0;
-        std::size_t m_Used = 0;
+        std::vector<Block> blocks;
+        std::size_t block = 0;
+        std::size_t offset = 0;
+        std::size_t used = 0;
     };
 }

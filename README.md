@@ -34,7 +34,7 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 ### Known gaps
 
 - **Depth read as color.** Z24S8 depth the title reads as A8R8G8B8 colors, or colors it reuses as depth, are converted on the GPU without the stencil, which reads as zero. 16-bit depth is not shared with color.
-- **No OpenGL backend yet.** A system without Vulkan 1.1 and the extensions under [Building](#building) runs the game without rendering.
+- **No OpenGL backend yet.** A system without Vulkan 1.1 and the extensions under **Building** runs the game without rendering.
 - **Android storage.** Saves copied over USB into the app's shared files folder belong to the shell, which the app may not write, so a hard disk in the app's own folder is used for now.
 - **Android rotation.** The picture is rotated by the system's compositor rather than by bRunner.
 
@@ -53,7 +53,7 @@ For about 60 frames a second:
 | --- | --- |
 | Processor | x86-64, with 2 cores and 4 threads, as fast as an Intel Core i5 or i7 of the third generation (2012) or faster |
 | Memory | 1 GB of free RAM |
-| Graphics | Vulkan 1.1 with the extensions under [Building](#building), and 512 MB of video memory |
+| Graphics | Vulkan 1.1 with the extensions under **Building**, and 512 MB of video memory |
 | System | Linux or Windows; the Android build has run only on a recent flagship phone |
 
 Some measurements behind these, in a level of the first mission:

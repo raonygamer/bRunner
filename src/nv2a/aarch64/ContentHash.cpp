@@ -2,7 +2,7 @@
 
 namespace runner::nv2a::hashing
 {
-    HashFunction architectureHash(HashPath) noexcept
+    HashFunction ArchitectureHash(HashPath) noexcept
     {
         return nullptr;
     }

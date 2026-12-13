@@ -16,13 +16,13 @@ namespace runner::tests
         // Title memory for sample data, which the mixer reads where the title put it.
         struct SampleMemory
         {
-            bjit::guest::Machine Recompiler;
+            bjit::guest::Machine Machine;
             bjit::guest::Address Base = 0;
 
             explicit SampleMemory(std::uint32_t size)
             {
-                const auto reserved = Recompiler.ReserveMemory(0x10000000, 0x20000000, size);
-                if (reserved && Recompiler.CommitMemory(*reserved, size))
+                const auto reserved = Machine.ReserveMemory(0x10000000, 0x20000000, size);
+                if (reserved && Machine.CommitMemory(*reserved, size))
                 {
                     Base = *reserved;
                 }
@@ -33,27 +33,27 @@ namespace runner::tests
         {
             std::vector<apu::VoiceID> Voices;
 
-            void packetPlayed(apu::VoiceID voice) override
+            void PacketPlayed(apu::VoiceID voice) override
             {
                 Voices.push_back(voice);
             }
         };
 
         // Renders frames of stereo.
-        std::vector<float> renderStereo(apu::Mixer& mixer, std::uint32_t frames)
+        std::vector<float> RenderStereo(apu::Mixer& mixer, std::uint32_t frames)
         {
             std::vector<float> out(std::size_t(frames) * 2);
-            mixer.render(out, 2);
+            mixer.Render(out, 2);
             return out;
         }
 
-        const TestCase s_ADPCMBlock("An Xbox ADPCM block decodes as IMA ADPCM", []
+        const TestCase ADPCMBlock("An Xbox ADPCM block decodes as IMA ADPCM", []
         {
             // A mono block: first sample 1000, step index 0, then codes of 7 rise and of 0 hold.
             std::uint8_t block[36] = { 0xE8, 0x03, 0, 0 };
             std::memset(block + 4, 0x77, 4);
             std::int16_t frames[65] = {};
-            apu::decodeADPCMBlock(block, 1, frames);
+            apu::DecodeADPCMBlock(block, 1, frames);
             RUNNER_CHECK(frames[0] == 1000);
             // Step 7: 7/8 + 7/4 + 7/2 + 7 -> 0 + 1 + 3 + 7 = 11.
             RUNNER_CHECK(frames[1] == 1011);
@@ -68,7 +68,7 @@ namespace runner::tests
             RUNNER_CHECK(frames[64] - frames[63] < frames[9] - frames[8]);
         });
 
-        const TestCase s_BufferPlays("A 2D buffer plays on the front pair and stops at its end", []
+        const TestCase BufferPlays("A 2D buffer plays on the front pair and stops at its end", []
         {
             SampleMemory memory(0x1000);
             RUNNER_CHECK(memory.Base != 0);
@@ -83,20 +83,20 @@ namespace runner::tests
             }
             apu::Mixer mixer;
             {
-                const auto lock = mixer.lock();
-                apu::Voice& voice = mixer.addVoice(1);
+                const auto lock = mixer.Lock();
+                apu::Voice& voice = mixer.AddVoice(1);
                 voice.Data = memory.Base;
                 voice.Bytes = voice.PlayLength = voice.LoopLength = 200;
                 voice.Playing = true;
             }
-            const std::vector<float> out = renderStereo(mixer, 200);
+            const std::vector<float> out = RenderStereo(mixer, 200);
             RUNNER_CHECK(std::fabs(out[0] - 0.5f) < 1e-3f && std::fabs(out[1] - 0.5f) < 1e-3f);
             RUNNER_CHECK(out[2 * 150] == 0 && out[2 * 150 + 1] == 0);
-            const auto lock = mixer.lock();
-            RUNNER_CHECK(!mixer.findVoice(1)->Playing);
+            const auto lock = mixer.Lock();
+            RUNNER_CHECK(!mixer.FindVoice(1)->Playing);
         });
 
-        const TestCase s_StreamPackets("A stream plays its packets in order and reports each", []
+        const TestCase StreamPackets("A stream plays its packets in order and reports each", []
         {
             SampleMemory memory(0x1000);
             if (!memory.Base)
@@ -107,23 +107,23 @@ namespace runner::tests
             Played played;
             apu::Mixer mixer;
             {
-                const auto lock = mixer.lock();
-                mixer.setPacketListener(&played);
-                apu::Voice& voice = mixer.addVoice(7);
+                const auto lock = mixer.Lock();
+                mixer.SetPacketListener(&played);
+                apu::Voice& voice = mixer.AddVoice(7);
                 voice.Stream = true;
                 voice.Active = true;
                 voice.Packets.push_back({ memory.Base, 64 * 2 });
                 voice.Packets.push_back({ memory.Base + 0x100, 64 * 2 });
             }
-            static_cast<void>(renderStereo(mixer, 100));
+            static_cast<void>(RenderStereo(mixer, 100));
             RUNNER_CHECK(played.Voices.size() == 1 && played.Voices[0] == 7);
-            static_cast<void>(renderStereo(mixer, 100));
+            static_cast<void>(RenderStereo(mixer, 100));
             RUNNER_CHECK(played.Voices.size() == 2);
-            const auto lock = mixer.lock();
-            RUNNER_CHECK(mixer.findVoice(7)->Packets.empty());
+            const auto lock = mixer.Lock();
+            RUNNER_CHECK(mixer.FindVoice(7)->Packets.empty());
         });
 
-        const TestCase s_SurroundFold("A 5.1 mix folds to stereo as the console's downmix", []
+        const TestCase SurroundFold("A 5.1 mix folds to stereo as the console's downmix", []
         {
             SampleMemory memory(0x1000);
             if (!memory.Base)
@@ -137,8 +137,8 @@ namespace runner::tests
             }
             apu::Mixer mixer;
             {
-                const auto lock = mixer.lock();
-                apu::Voice& voice = mixer.addVoice(1);
+                const auto lock = mixer.Lock();
+                apu::Voice& voice = mixer.AddVoice(1);
                 voice.Data = memory.Base;
                 voice.Bytes = voice.PlayLength = voice.LoopLength = 128;
                 voice.Playing = true;
@@ -146,7 +146,7 @@ namespace runner::tests
                 voice.BinCount = 1;
                 voice.Bins[0] = apu::Centre;
             }
-            const std::vector<float> out = renderStereo(mixer, 16);
+            const std::vector<float> out = RenderStereo(mixer, 16);
             RUNNER_CHECK(std::fabs(out[0] - 0.25f * 0.707f) < 1e-3f);
             RUNNER_CHECK(std::fabs(out[1] - 0.25f * 0.707f) < 1e-3f);
         });

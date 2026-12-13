@@ -33,17 +33,17 @@ namespace runner::platform
         };
 
         // SDL's vertical axes grow downwards.
-        std::int16_t upwards(std::int16_t value)
+        std::int16_t Upwards(std::int16_t value)
         {
             return static_cast<std::int16_t>(std::clamp(-static_cast<std::int32_t>(value), -32768, 32767));
         }
 
-        std::uint16_t trigger(std::int16_t value)
+        std::uint16_t Trigger(std::int16_t value)
         {
             return static_cast<std::uint16_t>(std::max<std::int16_t>(value, 0));
         }
 
-        ControllerFamily family(SDL_GamepadType type)
+        ControllerFamily Family(SDL_GamepadType type)
         {
             switch (type)
             {
@@ -65,7 +65,7 @@ namespace runner::platform
             }
         }
 
-        std::optional<ControllerEvent::Extra> extra(std::uint8_t button)
+        std::optional<ControllerEvent::Extra> Extra(std::uint8_t button)
         {
             switch (button)
             {
@@ -90,36 +90,36 @@ namespace runner::platform
         constexpr std::int32_t AxisPushed = 16384;
     }
 
-    std::unique_ptr<Gamepads> Gamepads::open()
+    std::unique_ptr<Gamepads> Gamepads::Open()
     {
         if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         {
-            logLine("platform: game controllers unavailable: {}", SDL_GetError());
+            LogLine("platform: game controllers unavailable: {}", SDL_GetError());
             return nullptr;
         }
         std::unique_ptr<Gamepads> gamepads(new Gamepads());
-        gamepads->m_Watching = SDL_AddEventWatch(watch, gamepads.get());
-        if (!gamepads->m_Watching)
+        gamepads->watching = SDL_AddEventWatch(Watch, gamepads.get());
+        if (!gamepads->watching)
         {
-            logLine("platform: controller event watch failed: {}", SDL_GetError());
+            LogLine("platform: controller event watch failed: {}", SDL_GetError());
         }
         return gamepads;
     }
 
     Gamepads::~Gamepads()
     {
-        if (m_Watching)
+        if (watching)
         {
-            SDL_RemoveEventWatch(watch, this);
+            SDL_RemoveEventWatch(Watch, this);
         }
-        for (Port& port : m_Ports)
+        for (Port& port : ports)
         {
-            close(port);
+            Close(port);
         }
-        quitSubsystem(SDL_INIT_GAMEPAD);
+        QuitSubsystem(SDL_INIT_GAMEPAD);
     }
 
-    void Gamepads::close(Port& port)
+    void Gamepads::Close(Port& port)
     {
         if (port.Gamepad)
         {
@@ -128,16 +128,16 @@ namespace runner::platform
         port = {};
     }
 
-    std::uint32_t Gamepads::refresh()
+    std::uint32_t Gamepads::Refresh()
     {
-        std::scoped_lock lock(m_Mutex);
+        std::scoped_lock lock(mutex);
         for (std::uint32_t i = 0; i < PortCount; i++)
         {
-            Port& port = m_Ports[i];
+            Port& port = ports[i];
             if (port.Gamepad && !SDL_GamepadConnected(port.Gamepad))
             {
-                logLine("platform: port {} disconnected", i + 1);
-                close(port);
+                LogLine("platform: port {} disconnected", i + 1);
+                Close(port);
             }
         }
         int count = 0;
@@ -145,15 +145,15 @@ namespace runner::platform
         for (int i = 0; ids && i < count; i++)
         {
             const SDL_JoystickID id = ids[i];
-            const bool known = std::ranges::any_of(m_Ports, [&](const Port& port)
+            const bool known = std::ranges::any_of(ports, [&](const Port& port)
             {
                 return port.Gamepad && port.ID == id;
             });
-            const auto free = std::ranges::find_if(m_Ports, [](const Port& port)
+            const auto free = std::ranges::find_if(ports, [](const Port& port)
             {
                 return port.Gamepad == nullptr;
             });
-            if (known || free == m_Ports.end())
+            if (known || free == ports.end())
             {
                 continue;
             }
@@ -164,28 +164,28 @@ namespace runner::platform
             }
             free->Gamepad = gamepad;
             free->ID = id;
-            free->Info = { .Device = id, .Family = family(SDL_GetGamepadType(gamepad)), .Touchpads = static_cast<std::uint32_t>(std::max(SDL_GetNumGamepadTouchpads(gamepad), 0)) };
-            applySensors(*free);
+            free->Info = { .Device = id, .Family = Family(SDL_GetGamepadType(gamepad)), .Touchpads = static_cast<std::uint32_t>(std::max(SDL_GetNumGamepadTouchpads(gamepad), 0)) };
+            ApplySensors(*free);
             const char* name = SDL_GetGamepadName(gamepad);
-            logLine("platform: port {1} connected: {0}", name ? name : "unnamed controller", free - m_Ports.begin() + 1);
+            LogLine("platform: port {1} connected: {0}", name ? name : "unnamed controller", free - ports.begin() + 1);
         }
         SDL_free(ids);
         std::uint32_t connected = 0;
         for (std::uint32_t i = 0; i < PortCount; i++)
         {
-            connected |= m_Ports[i].Gamepad ? 1u << i : 0u;
+            connected |= ports[i].Gamepad ? 1u << i : 0u;
         }
         return connected;
     }
 
-    std::optional<GamepadState> Gamepads::state(std::uint32_t port)
+    std::optional<GamepadState> Gamepads::State(std::uint32_t port)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (port >= PortCount || !m_Ports[port].Gamepad)
+        std::scoped_lock lock(mutex);
+        if (port >= PortCount || !ports[port].Gamepad)
         {
             return std::nullopt;
         }
-        Port& entry = m_Ports[port];
+        Port& entry = ports[port];
         SDL_Gamepad* gamepad = entry.Gamepad;
         GamepadState state;
         for (const auto& [button, bit] : Buttons)
@@ -193,64 +193,64 @@ namespace runner::platform
             state.Buttons |= SDL_GetGamepadButton(gamepad, button) ? static_cast<std::uint32_t>(bit) : 0u;
         }
         state.LeftX = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
-        state.LeftY = upwards(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY));
+        state.LeftY = Upwards(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY));
         state.RightX = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
-        state.RightY = upwards(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY));
-        state.LeftTrigger = trigger(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
-        state.RightTrigger = trigger(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+        state.RightY = Upwards(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY));
+        state.LeftTrigger = Trigger(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+        state.RightTrigger = Trigger(SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
         // Titles read their controllers every frame, which keeps a held rumble going.
         if ((entry.RumbleLow || entry.RumbleHigh) && std::chrono::steady_clock::now() - entry.RumbleIssued >= RumbleRenewal)
         {
-            renewRumble(entry);
+            RenewRumble(entry);
         }
         return state;
     }
 
-    void Gamepads::setRumble(std::uint32_t port, std::uint16_t low, std::uint16_t high)
+    void Gamepads::SetRumble(std::uint32_t port, std::uint16_t low, std::uint16_t high)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (port >= PortCount || !m_Ports[port].Gamepad)
+        std::scoped_lock lock(mutex);
+        if (port >= PortCount || !ports[port].Gamepad)
         {
             return;
         }
-        Port& entry = m_Ports[port];
+        Port& entry = ports[port];
         if (entry.RumbleLow == low && entry.RumbleHigh == high)
         {
             return;
         }
         entry.RumbleLow = low;
         entry.RumbleHigh = high;
-        renewRumble(entry);
+        RenewRumble(entry);
     }
 
-    void Gamepads::renewRumble(Port& port)
+    void Gamepads::RenewRumble(Port& port)
     {
         // Controllers without motors refuse, which changes nothing.
         static_cast<void>(SDL_RumbleGamepad(port.Gamepad, port.RumbleLow, port.RumbleHigh, port.RumbleLow || port.RumbleHigh ? RumbleMilliseconds : 0));
         port.RumbleIssued = std::chrono::steady_clock::now();
     }
 
-    ControllerInfo Gamepads::info(std::uint32_t port)
+    ControllerInfo Gamepads::Info(std::uint32_t port)
     {
-        std::scoped_lock lock(m_Mutex);
-        return port < PortCount ? m_Ports[port].Info : ControllerInfo{};
+        std::scoped_lock lock(mutex);
+        return port < PortCount ? ports[port].Info : ControllerInfo{};
     }
 
-    void Gamepads::setMotionSensors(bool on)
+    void Gamepads::SetMotionSensors(bool on)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (m_MotionSensors == on)
+        std::scoped_lock lock(mutex);
+        if (motionSensors == on)
         {
             return;
         }
-        m_MotionSensors = on;
-        for (Port& port : m_Ports)
+        motionSensors = on;
+        for (Port& port : ports)
         {
-            applySensors(port);
+            ApplySensors(port);
         }
     }
 
-    void Gamepads::applySensors(Port& port)
+    void Gamepads::ApplySensors(Port& port)
     {
         if (!port.Gamepad)
         {
@@ -260,11 +260,11 @@ namespace runner::platform
         // may have its own on.
         const auto apply = [&](SDL_SensorType type, bool& owned)
         {
-            if (m_MotionSensors && !owned && SDL_GamepadHasSensor(port.Gamepad, type) && !SDL_GamepadSensorEnabled(port.Gamepad, type))
+            if (motionSensors && !owned && SDL_GamepadHasSensor(port.Gamepad, type) && !SDL_GamepadSensorEnabled(port.Gamepad, type))
             {
                 owned = SDL_SetGamepadSensorEnabled(port.Gamepad, type, true);
             }
-            else if (!m_MotionSensors && owned)
+            else if (!motionSensors && owned)
             {
                 static_cast<void>(SDL_SetGamepadSensorEnabled(port.Gamepad, type, false));
                 owned = false;
@@ -274,55 +274,55 @@ namespace runner::platform
         apply(SDL_SENSOR_ACCEL, port.Accelerometer);
     }
 
-    Gamepads::Port* Gamepads::find(std::uint32_t device)
+    Gamepads::Port* Gamepads::Find(std::uint32_t device)
     {
-        const auto port = std::ranges::find_if(m_Ports, [&](const Port& entry)
+        const auto port = std::ranges::find_if(ports, [&](const Port& entry)
         {
             return entry.Gamepad && entry.ID == device;
         });
-        return port != m_Ports.end() ? &*port : nullptr;
+        return port != ports.end() ? &*port : nullptr;
     }
 
-    std::int64_t Gamepads::property(std::uint32_t device, const char* key)
+    std::int64_t Gamepads::Property(std::uint32_t device, const char* key)
     {
-        std::scoped_lock lock(m_Mutex);
-        const Port* port = device ? find(device) : nullptr;
+        std::scoped_lock lock(mutex);
+        const Port* port = device ? Find(device) : nullptr;
         return port ? SDL_GetNumberProperty(SDL_GetJoystickProperties(SDL_GetGamepadJoystick(port->Gamepad)), key, 0) : 0;
     }
 
-    bool Gamepads::sendEffect(std::uint32_t device, std::span<const std::uint8_t> report)
+    bool Gamepads::SendEffect(std::uint32_t device, std::span<const std::uint8_t> report)
     {
-        std::scoped_lock lock(m_Mutex);
-        const Port* port = device ? find(device) : nullptr;
+        std::scoped_lock lock(mutex);
+        const Port* port = device ? Find(device) : nullptr;
         return port && !report.empty() && report.size() <= 0x7FFFFFFF && SDL_SendGamepadEffect(port->Gamepad, report.data(), static_cast<int>(report.size()));
     }
 
-    std::size_t Gamepads::takeEvents(std::span<ControllerEvent> events)
+    std::size_t Gamepads::TakeEvents(std::span<ControllerEvent> buffer)
     {
-        std::scoped_lock lock(m_EventMutex);
-        const std::size_t count = std::min(events.size(), m_EventCount);
+        std::scoped_lock lock(eventMutex);
+        const std::size_t count = std::min(buffer.size(), eventCount);
         for (std::size_t i = 0; i < count; i++)
         {
-            events[i] = m_Events[(m_EventFirst + i) % EventCapacity];
+            buffer[i] = events[(eventFirst + i) % EventCapacity];
         }
-        m_EventFirst = (m_EventFirst + count) % EventCapacity;
-        m_EventCount -= count;
+        eventFirst = (eventFirst + count) % EventCapacity;
+        eventCount -= count;
         return count;
     }
 
-    void Gamepads::push(const ControllerEvent& event)
+    void Gamepads::Push(const ControllerEvent& event)
     {
-        std::scoped_lock lock(m_EventMutex);
-        if (m_EventCount == EventCapacity)
+        std::scoped_lock lock(eventMutex);
+        if (eventCount == EventCapacity)
         {
-            m_EventFirst = (m_EventFirst + 1) % EventCapacity;
-            m_EventCount--;
+            eventFirst = (eventFirst + 1) % EventCapacity;
+            eventCount--;
         }
-        m_Events[(m_EventFirst + m_EventCount) % EventCapacity] = event;
-        m_EventCount++;
+        events[(eventFirst + eventCount) % EventCapacity] = event;
+        eventCount++;
     }
 
-    bool Gamepads::watch(void* gamepads, SDL_Event* event)
+    bool Gamepads::Watch(void* gamepads, SDL_Event* event)
     {
         auto& self = *static_cast<Gamepads*>(gamepads);
         using Kind = ControllerEvent::Kind;
@@ -333,37 +333,37 @@ namespace runner::platform
             const SDL_GamepadButtonEvent& button = event->gbutton;
             if (button.button == SDL_GAMEPAD_BUTTON_TOUCHPAD)
             {
-                self.push({ .Type = button.down ? Kind::Touch : Kind::ReleaseTouch, .Device = button.which, .Value = -1 });
+                self.Push({ .Type = button.down ? Kind::Touch : Kind::ReleaseTouch, .Device = button.which, .Value = -1 });
             }
             else if (button.down)
             {
-                self.push({ .Type = Kind::ButtonDown, .Device = button.which });
+                self.Push({ .Type = Kind::ButtonDown, .Device = button.which });
             }
-            if (const auto key = extra(button.button))
+            if (const auto key = Extra(button.button))
             {
-                self.push({ .Type = Kind::ExtraButton, .Device = button.which, .Value = *key, .Down = button.down });
+                self.Push({ .Type = Kind::ExtraButton, .Device = button.which, .Value = *key, .Down = button.down });
             }
         }
         break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
             if (event->gaxis.value < -AxisPushed || event->gaxis.value > AxisPushed)
             {
-                self.push({ .Type = Kind::Axis, .Device = event->gaxis.which, .Value = event->gaxis.value });
+                self.Push({ .Type = Kind::Axis, .Device = event->gaxis.which, .Value = event->gaxis.value });
             }
             break;
         case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
         case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
         case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
-            self.push({ .Type = event->type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP ? Kind::ReleaseTouch : Kind::Touch, .Device = event->gtouchpad.which, .Value = event->gtouchpad.finger });
+            self.Push({ .Type = event->type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP ? Kind::ReleaseTouch : Kind::Touch, .Device = event->gtouchpad.which, .Value = event->gtouchpad.finger });
             break;
         case SDL_EVENT_GAMEPAD_REMOVED:
-            self.push({ .Type = Kind::Removed, .Device = event->gdevice.which });
+            self.Push({ .Type = Kind::Removed, .Device = event->gdevice.which });
             break;
         case SDL_EVENT_GAMEPAD_SENSOR_UPDATE: {
             const SDL_GamepadSensorEvent& reading = event->gsensor;
             if (reading.sensor == SDL_SENSOR_GYRO || reading.sensor == SDL_SENSOR_ACCEL)
             {
-                self.push({ .Type = reading.sensor == SDL_SENSOR_GYRO ? Kind::AngularVelocity : Kind::Acceleration, .Device = reading.which, .Reading = { reading.data[0], reading.data[1], reading.data[2] }, .Nanoseconds = reading.sensor_timestamp ? reading.sensor_timestamp : reading.timestamp });
+                self.Push({ .Type = reading.sensor == SDL_SENSOR_GYRO ? Kind::AngularVelocity : Kind::Acceleration, .Device = reading.which, .Reading = { reading.data[0], reading.data[1], reading.data[2] }, .Nanoseconds = reading.sensor_timestamp ? reading.sensor_timestamp : reading.timestamp });
             }
         }
         break;

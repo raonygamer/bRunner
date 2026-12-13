@@ -25,7 +25,7 @@ namespace runner
         // Plays the mix as mode says from its next block on. The title's 3D voices pan
         // behind the listener only in 5.1. The console's audio setting reports it to the
         // title, which most read once as they start: set it before then.
-        virtual void setSpeakerMode(SpeakerMode mode) = 0;
+        virtual void SetSpeakerMode(SpeakerMode mode) = 0;
 
     protected:
         ~Sound() = default;

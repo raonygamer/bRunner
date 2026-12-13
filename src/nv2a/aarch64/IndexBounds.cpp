@@ -2,7 +2,7 @@
 
 namespace runner::nv2a
 {
-    WidenFunction architectureWidening(IndexPath) noexcept
+    WidenFunction ArchitectureWidening(IndexPath) noexcept
     {
         return nullptr;
     }

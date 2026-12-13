@@ -1,6 +1,8 @@
 #include "Check.hpp"
 #include "SPIRVValidation.hpp"
+#include "render/null/NullRenderer.hpp"
 
+#include <runner/nv2a/ShaderCache.hpp>
 #include <runner/shader/nv2a/DisplayShaders.hpp>
 #include <runner/shader/nv2a/FragmentShaderTranslator.hpp>
 #include <runner/shader/nv2a/GeneralShaders.hpp>
@@ -8,6 +10,7 @@
 #include <runner/shader/nv2a/VertexShaderTranslator.hpp>
 
 #include <format>
+#include <memory>
 
 namespace runner::tests
 {
@@ -26,21 +29,46 @@ namespace runner::tests
             { 0x00000000, 0x0020041B, 0x0836106C, 0x2070F819 },
         };
 
-        const TestCase s_Program("A vertex program translates to a valid vertex shader", []
+        const TestCase Program("A vertex program translates to a valid vertex shader", []
         {
             VertexShaderKey key;
             key.Program = true;
-            key.Instructions = vertexProgram(ScreenSpaceProgram, 0);
+            key.Instructions = VertexProgram(ScreenSpaceProgram, 0);
             RUNNER_CHECK(key.Instructions.size() == 4);
-            const std::uint16_t inputs = vertexShaderInputs(key);
+            const std::uint16_t inputs = VertexShaderInputs(key);
             RUNNER_CHECK(inputs != 0);
             key.ArrayInputs = inputs;
-            RUNNER_CHECK(valid(translateVertexShader(key), "vertex-program"));
+            RUNNER_CHECK(IsValid(TranslateVertexShader(key), "vertex-program"));
             key.ArrayInputs = 0;
-            RUNNER_CHECK(valid(translateVertexShader(key), "vertex-program-inline"));
+            RUNNER_CHECK(IsValid(TranslateVertexShader(key), "vertex-program-inline"));
         });
 
-        const TestCase s_EveryOperation("Every MAC and ILU operation translates", []
+        /// The previous draw's keys belong to the cache, independent of the caller's storage.
+        const TestCase RepeatedShaders("Consecutive draws reuse only identical shader keys", []
+        {
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
+            nv2a::ShaderCache cache(renderer);
+            VertexShaderKey vertex;
+            vertex.Program = true;
+            vertex.Instructions = ScreenSpaceProgram;
+            FragmentShaderKey fragment;
+            const auto vs = cache.VertexShader(vertex).Specialized;
+            const auto fs = cache.FragmentShader(fragment).Specialized;
+            RUNNER_CHECK(vs && fs);
+            RUNNER_CHECK(cache.VertexShader(vertex).Specialized == vs);
+            RUNNER_CHECK(cache.FragmentShader(fragment).Specialized == fs);
+            vertex.Instructions.pop_back();
+            RUNNER_CHECK(cache.VertexShader(vertex).Specialized != vs);
+            RUNNER_CHECK(cache.FragmentShader(fragment).Specialized == fs);
+            vertex.Instructions = ScreenSpaceProgram;
+            fragment.TwoSidedLighting = true;
+            RUNNER_CHECK(cache.FragmentShader(fragment).Specialized != fs);
+            RUNNER_CHECK(cache.VertexShader(vertex).Specialized == vs);
+            fragment.TwoSidedLighting = false;
+            RUNNER_CHECK(cache.FragmentShader(fragment).Specialized == fs);
+        });
+
+        const TestCase EveryOperation("Every MAC and ILU operation translates", []
         {
             VertexShaderKey key;
             key.Program = true;
@@ -57,13 +85,13 @@ namespace runner::tests
                 key.Instructions.push_back(instruction);
             }
             key.Instructions.back()[3] |= 1;
-            key.ArrayInputs = vertexShaderInputs(key);
+            key.ArrayInputs = VertexShaderInputs(key);
             key.Decode[0] = AttributeDecode::Packed;
             key.Fog = FogFunction::ExponentialSquaredAbsolute;
-            RUNNER_CHECK(valid(translateVertexShader(key), "vertex-operations"));
+            RUNNER_CHECK(IsValid(TranslateVertexShader(key), "vertex-operations"));
         });
 
-        const TestCase s_FixedFunction("The fixed-function vertex state translates", []
+        const TestCase FixedFunction("The fixed-function vertex state translates", []
         {
             VertexShaderKey key;
             key.ArrayInputs = 0x1219;
@@ -74,11 +102,11 @@ namespace runner::tests
                 key.Fog = FogFunction::Linear;
                 key.FogFrom = source;
                 key.FlatShading = source == FogSource::Radial;
-                RUNNER_CHECK(valid(translateVertexShader(key), std::format("vertex-fixed-{}", static_cast<int>(source))));
+                RUNNER_CHECK(IsValid(TranslateVertexShader(key), std::format("vertex-fixed-{}", static_cast<int>(source))));
             }
         });
 
-        const TestCase s_Combiners("Combiners and texture stages translate to valid fragment shaders", []
+        const TestCase Combiners("Combiners and texture stages translate to valid fragment shaders", []
         {
             // The logo's: t0 times the diffuse color, then the final combiner's default.
             FragmentShaderKey key;
@@ -91,13 +119,13 @@ namespace runner::tests
             key.Textures[0] = TextureKind::Texel2D;
             key.AlphaTest = true;
             key.AlphaFunction = 4;
-            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-logo"));
+            RUNNER_CHECK(IsValid(TranslateFragmentShader(key), "fragment-logo"));
 
             // The same, its texture a target read as a box of taps, in texels and not.
             key.BoxTaps = 0x1;
-            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box-texels"));
+            RUNNER_CHECK(IsValid(TranslateFragmentShader(key), "fragment-box-texels"));
             key.Textures[0] = TextureKind::Normalized2D;
-            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-box"));
+            RUNNER_CHECK(IsValid(TranslateFragmentShader(key), "fragment-box"));
 
             // Through a material that reads its data texture's texels, size and the
             // coordinates' derivatives.
@@ -111,17 +139,17 @@ namespace runner::tests
                 }
                 return [](ShaderWriter& w, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters)
                 {
-                    const ShaderValue size = w.convertToFloat(w.size(sampler));
-                    const ShaderValue texel = w.fetch(sampler, w.convertToInt(w.floor(w.multiply(coordinates, size))));
-                    const ShaderValue footprint = w.add(w.absolute(w.derivativeX(coordinates)), w.absolute(w.derivativeY(coordinates)));
-                    const ShaderValue art = w.sampleLevel(sampler, spv::Dim::Dim2D, coordinates, 0.0f);
-                    const ShaderValue edge = w.smoothStep(w.constant(0.0f), w.constant(1.0f), w.squareRoot(w.component(footprint, 0)));
-                    const ShaderValue word = w.round(w.multiply(texel, w.constant(255.0f)));
-                    return w.mix(art, w.multiply(word, w.sign(w.component(parameters, 0))), edge);
+                    const ShaderValue size = w.ConvertToFloat(w.QuerySize(sampler));
+                    const ShaderValue texel = w.Fetch(sampler, w.ConvertToInt(w.Floor(w.Multiply(coordinates, size))));
+                    const ShaderValue footprint = w.Add(w.Absolute(w.DerivativeX(coordinates)), w.Absolute(w.DerivativeY(coordinates)));
+                    const ShaderValue art = w.SampleLevel(sampler, spv::Dim::Dim2D, coordinates, 0.0f);
+                    const ShaderValue edge = w.SmoothStep(w.Constant(0.0f), w.Constant(1.0f), w.SquareRoot(w.Component(footprint, 0)));
+                    const ShaderValue word = w.Round(w.Multiply(texel, w.Constant(255.0f)));
+                    return w.Mix(art, w.Multiply(word, w.Sign(w.Component(parameters, 0))), edge);
                 };
             };
-            RUNNER_CHECK(valid(translateFragmentShader(key, materials), "fragment-material"));
-            RUNNER_CHECK(valid(translateFragmentShader(key), "fragment-material-missing"));
+            RUNNER_CHECK(IsValid(TranslateFragmentShader(key, materials), "fragment-material"));
+            RUNNER_CHECK(IsValid(TranslateFragmentShader(key), "fragment-material-missing"));
 
             // Every stage mode, each with the texture kind it samples, and a full combiner.
             for (std::uint32_t mode = 0; mode <= 0x11; mode++)
@@ -156,36 +184,42 @@ namespace runner::tests
                 {
                     modes.Textures[i] = TextureKind::Normalized2D;
                 }
-                modes.Textures[stage] = mode == 0x2 || mode == 0xD ? TextureKind::Volume : mode == 0x3 || mode == 0xB || mode == 0xC || mode == 0xE ? TextureKind::Cube
-                                                                                                                                                    : TextureKind::Normalized2D;
-                RUNNER_CHECK(valid(translateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
+                if (mode == 0x2 || mode == 0xD)
+                {
+                    modes.Textures[stage] = TextureKind::Volume;
+                }
+                else if (mode == 0x3 || mode == 0xB || mode == 0xC || mode == 0xE)
+                {
+                    modes.Textures[stage] = TextureKind::Cube;
+                }
+                RUNNER_CHECK(IsValid(TranslateFragmentShader(modes), std::format("fragment-mode-{:x}", mode)));
             }
         });
 
-        const TestCase s_General("The general shaders of every variant are valid", []
+        const TestCase General("The general shaders of every variant are valid", []
         {
-            RUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
-            RUNNER_CHECK(valid(writeGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
+            RUNNER_CHECK(IsValid(WriteGeneralVertexShader({ .FlatShading = false }), "general-vertex"));
+            RUNNER_CHECK(IsValid(WriteGeneralVertexShader({ .FlatShading = true }), "general-vertex-flat"));
             for (const TextureKind kind : { TextureKind::Normalized2D, TextureKind::Cube, TextureKind::Volume })
             {
                 GeneralFragmentVariant variant{ .FlatShading = kind == TextureKind::Cube };
                 variant.Dimensions.fill(TextureKind::Normalized2D);
                 variant.Dimensions[3] = kind;
-                RUNNER_CHECK(valid(writeGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
+                RUNNER_CHECK(IsValid(WriteGeneralFragmentShader(variant), std::format("general-fragment-{}", static_cast<int>(kind))));
             }
         });
 
-        const TestCase s_Display("The display's shaders are valid", []
+        const TestCase Display("The display's shaders are valid", []
         {
-            RUNNER_CHECK(valid(writeDisplayVertexShader(), "display-vertex"));
-            RUNNER_CHECK(valid(writeGammaFragmentShader(), "display-gamma"));
+            RUNNER_CHECK(IsValid(WriteDisplayVertexShader(), "display-vertex"));
+            RUNNER_CHECK(IsValid(WriteGammaFragmentShader(), "display-gamma"));
         });
 
-        const TestCase s_Surface("The surface conversions' shaders are valid", []
+        const TestCase Surface("The surface conversions' shaders are valid", []
         {
-            RUNNER_CHECK(valid(writeDepthToColorShader(), "surface-depth-to-color"));
-            RUNNER_CHECK(valid(writeColorToDepthShader(), "surface-color-to-depth"));
-            RUNNER_CHECK(valid(writeDepthCopyShader(), "surface-depth-copy"));
+            RUNNER_CHECK(IsValid(WriteDepthToColorShader(), "surface-depth-to-color"));
+            RUNNER_CHECK(IsValid(WriteColorToDepthShader(), "surface-color-to-depth"));
+            RUNNER_CHECK(IsValid(WriteDepthCopyShader(), "surface-depth-copy"));
         });
     }
 }

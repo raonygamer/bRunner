@@ -12,7 +12,7 @@ namespace runner::apu
 
         // The library's octant estimate (DSOUND 0x21BC01), not atan2: it picks the 3 degree
         // HRTF entry and the interaural delay.
-        float azimuthOf(const float d[3], const float front[3], const float right[3]) noexcept
+        float AzimuthOf(const float d[3], const float front[3], const float right[3]) noexcept
         {
             const float ahead = d[0] * front[0] + d[1] * front[1] + d[2] * front[2];
             const float side = d[0] * right[0] + d[1] * right[1] + d[2] * right[2];
@@ -36,7 +36,7 @@ namespace runner::apu
 
         // 1 inside the minimum distance; the rolloff curve's points spread evenly from the
         // minimum to the maximum distance, without one the inverse of distance.
-        float attenuationAt(const Voice& voice, float distance) noexcept
+        float AttenuationAt(const Voice& voice, float distance) noexcept
         {
             if (distance <= voice.MinDistance)
             {
@@ -59,7 +59,7 @@ namespace runner::apu
 
         // The share for the crosstalk pair behind, by power: none to 45 degrees, half at 90,
         // all from 135, drawn towards half and half within half a unit of the head.
-        float backShare(float azimuth, float distance) noexcept
+        float BackShare(float azimuth, float distance) noexcept
         {
             float back = std::clamp(std::fabs(azimuth) / 90 - 0.5f, 0.0f, 1.0f);
             if (distance < 0.5f)
@@ -70,7 +70,7 @@ namespace runner::apu
         }
     }
 
-    Placement placeVoice(const Voice& voice, const Listener3D& listener, bool surround, bool headphones) noexcept
+    Placement PlaceVoice(const Voice& voice, const Listener3D& listener, bool surround, bool headphones) noexcept
     {
         Placement placement;
         if (!voice.Is3D || voice.Mode3D == Disabled)
@@ -88,7 +88,7 @@ namespace runner::apu
             }
         }
         const float distance = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        placement.Attenuation = attenuationAt(voice, distance);
+        placement.Attenuation = AttenuationAt(voice, distance);
         static constexpr float HeadFront[3] = { 0, 0, 1 };
         static constexpr float HeadRight[3] = { 1, 0, 0 };
         const float* const top = listener.Top;
@@ -96,18 +96,18 @@ namespace runner::apu
         const float right[3] = { top[1] * front[2] - top[2] * front[1], top[2] * front[0] - top[0] * front[2], top[0] * front[1] - top[1] * front[0] };
         // The library turns sounds on the horizontal plane only.
         const float level[3] = { d[0], 0, d[2] };
-        placement.Azimuth = azimuthOf(level, relative ? HeadFront : front, relative ? HeadRight : right);
+        placement.Azimuth = AzimuthOf(level, relative ? HeadFront : front, relative ? HeadRight : right);
         // Surround without headphones splits the crosstalk pairs.
         if (surround && !headphones)
         {
-            const float back = backShare(placement.Azimuth, distance);
+            const float back = BackShare(placement.Azimuth, distance);
             placement.Front = std::sqrt(1 - back);
             placement.Back = std::sqrt(back);
         }
         return placement;
     }
 
-    float interauralDelay(float azimuth, bool surround) noexcept
+    float InterauralDelay(float azimuth, bool surround) noexcept
     {
         static constexpr std::uint8_t Delay[61] = {
             0, 2, 3, 4, 4, 5, 6, 9, 10, 11, 12, 12, 13, 14, 17, 18,

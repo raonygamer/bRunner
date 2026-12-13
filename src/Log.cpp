@@ -15,31 +15,31 @@ namespace runner
     namespace
     {
         // As the library loads, at bRunner's start.
-        const std::chrono::steady_clock::time_point s_Start = std::chrono::steady_clock::now();
-        std::atomic<bool> s_Timed = false;
+        const std::chrono::steady_clock::time_point Start = std::chrono::steady_clock::now();
+        std::atomic<bool> Timed = false;
     }
 
-    void setLogTimings(bool timed) noexcept
+    void SetLogTimings(bool timed) noexcept
     {
-        s_Timed.store(timed, std::memory_order_relaxed);
+        Timed.store(timed, std::memory_order_relaxed);
     }
 
-    bool logTimings() noexcept
+    bool LogTimings() noexcept
     {
-        return s_Timed.load(std::memory_order_relaxed);
+        return Timed.load(std::memory_order_relaxed);
     }
 #endif
 
-    void writeLine(std::string_view line)
+    void WriteLine(std::string_view line)
     {
 #ifndef NDEBUG
-        if (logTimings())
+        if (LogTimings())
         {
-            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - s_Start).count();
-            platform::writeLogLine(std::format("[{:10.3f}] {}", seconds, line));
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - Start).count();
+            platform::WriteLogLine(std::format("[{:10.3f}] {}", seconds, line));
             return;
         }
 #endif
-        platform::writeLogLine(line);
+        platform::WriteLogLine(line);
     }
 }

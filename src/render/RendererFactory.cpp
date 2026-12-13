@@ -8,20 +8,20 @@
 
 namespace runner::render
 {
-    std::unique_ptr<Renderer> createRenderer(platform::Window* window, bool paced, bool threaded)
+    std::unique_ptr<Renderer> CreateRenderer(platform::Window* window, bool paced, bool threaded)
     {
         std::string failure;
-        if (auto vulkan = VulkanRenderer::create(window, paced, failure))
+        if (auto vulkan = VulkanRenderer::Create(window, paced, failure))
         {
-            logLine("graphics: Vulkan, {}{}", vulkan->capabilities().DeviceName, vulkan->presents() ? "" : ", offscreen");
+            LogLine("graphics: Vulkan, {}{}", vulkan->GetCapabilities().DeviceName, vulkan->Presents() ? "" : ", offscreen");
             auto renderer = std::make_unique<Renderer>(std::move(vulkan), threaded);
-            renderer->setVerticalSync(paced);
+            renderer->SetVerticalSync(paced);
             return renderer;
         }
-        logLine("graphics: Vulkan unavailable: {}", failure);
-        logLine("graphics: null renderer");
+        LogLine("graphics: Vulkan unavailable: {}", failure);
+        LogLine("graphics: null renderer");
         auto renderer = std::make_unique<Renderer>(std::make_unique<NullRenderer>(), threaded);
-        renderer->setVerticalSync(paced);
+        renderer->SetVerticalSync(paced);
         return renderer;
     }
 }

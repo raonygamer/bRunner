@@ -31,7 +31,7 @@ namespace runner::d3d
     };
 
     // The linear counterpart of a swizzled format; linear formats are their own.
-    constexpr Format linearFormat(Format format) noexcept
+    constexpr Format LinearFormat(Format format) noexcept
     {
         switch (format)
         {
@@ -59,9 +59,9 @@ namespace runner::d3d
     }
 
     // Bytes a pixel of a frame buffer format takes; 0 for formats frame buffers do not use.
-    constexpr std::uint32_t bytesPerPixel(Format format) noexcept
+    constexpr std::uint32_t BytesPerPixel(Format format) noexcept
     {
-        switch (linearFormat(format))
+        switch (LinearFormat(format))
         {
         case Format::LIN_A1R5G5B5:
         case Format::LIN_X1R5G5B5:
@@ -80,9 +80,9 @@ namespace runner::d3d
     }
 
     // The NV2A surface format a color format renders as; None for formats that are not.
-    constexpr nv2a::ColorFormat colorSurfaceFormat(Format format) noexcept
+    constexpr nv2a::ColorFormat ColorSurfaceFormat(Format format) noexcept
     {
-        switch (linearFormat(format))
+        switch (LinearFormat(format))
         {
         case Format::LIN_A1R5G5B5:
         case Format::LIN_X1R5G5B5:
@@ -100,9 +100,9 @@ namespace runner::d3d
 
     // The NV2A zeta format a depth format renders as; None for formats that are not.
     // Floating-point depth renders as fixed-point for now.
-    constexpr nv2a::ZetaFormat zetaSurfaceFormat(Format format) noexcept
+    constexpr nv2a::ZetaFormat ZetaSurfaceFormat(Format format) noexcept
     {
-        switch (linearFormat(format))
+        switch (LinearFormat(format))
         {
         case Format::LIN_D16:
         case Format::LIN_F16:

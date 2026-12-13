@@ -144,15 +144,15 @@ namespace runner
     public:
         // Whether port shows a controller to the title, where controller says whether one
         // of the host's is on it.
-        virtual bool connected(std::uint32_t port, bool controller) noexcept = 0;
+        virtual bool IsConnected(std::uint32_t port, bool controller) noexcept = 0;
 
         // Changes pad, what the title reads from the controller on port: the host's, or none
         // held where connected stood one there.
-        virtual void filter(std::uint32_t port, ControllerPad& pad) noexcept = 0;
+        virtual void Filter(std::uint32_t port, ControllerPad& pad) noexcept = 0;
 
         // Changes the speeds the title runs the low and high frequency motors of the
         // controller on port at, from 0 to 65535.
-        virtual void rumble(std::uint32_t port, std::uint16_t& low, std::uint16_t& high) noexcept = 0;
+        virtual void Rumble(std::uint32_t port, std::uint16_t& low, std::uint16_t& high) noexcept = 0;
 
     protected:
         ~ControllerFilter() = default;
@@ -165,70 +165,70 @@ namespace runner
     {
     public:
         // Whether the window has the keyboard: nothing is held while it does not.
-        virtual bool focused() const noexcept = 0;
+        virtual bool IsFocused() const noexcept = 0;
 
         // Whether the key at position is held.
-        virtual bool keyHeld(KeyPosition position) const noexcept = 0;
+        virtual bool IsKeyHeld(KeyPosition position) const noexcept = 0;
 
         // The character the key at position types on the user's keyboard layout without Shift,
         // a lowercase letter for a letter key, or 0 for a key that types none, as Shift.
-        virtual char32_t keyCharacter(KeyPosition position) const noexcept = 0;
+        virtual char32_t KeyCharacter(KeyPosition position) const noexcept = 0;
 
         // The MouseButton bits held.
-        virtual std::uint32_t mouseButtons() const noexcept = 0;
+        virtual std::uint32_t GetMouseButtons() const noexcept = 0;
 
         // What the mouse did since this was last called, which it then forgets.
-        virtual MouseMotion takeMouseMotion() noexcept = 0;
+        virtual MouseMotion TakeMouseMotion() noexcept = 0;
 
         // While captured, the pointer is hidden and held in the window, which still reports
         // its motion, as games that turn their view with the mouse need; captured only while
         // the window has the focus.
-        virtual void setMouseCaptured(bool captured) noexcept = 0;
+        virtual void SetMouseCaptured(bool captured) noexcept = 0;
 
         // Where the pointer is over the title's picture, from 0 to 1 across it and down it,
         // beyond those over the bars beside it; none while it is outside the window or there
         // is no window.
-        virtual std::optional<std::array<float, 2>> pointer() const noexcept = 0;
+        virtual std::optional<std::array<float, 2>> GetPointer() const noexcept = 0;
 
         // Whether the pointer shows over the window, while it is not captured.
-        virtual void setCursorShown(bool shown) noexcept = 0;
+        virtual void SetCursorShown(bool shown) noexcept = 0;
 
         // Shows the pointer as the PNG image at path, its hot spot at its top left corner,
         // scaled so that the larger side of what is opaque in it spans height of the
         // picture's height; or as the system's own, with an empty path. False where the
         // image could not be read, which leaves the system's.
-        virtual bool setCursorImage(std::string_view path, float height) noexcept = 0;
+        virtual bool SetCursorImage(std::string_view path, float height) noexcept = 0;
 
         // While on, what the keys type is gathered, as the system's input method makes it,
         // with Backspace as U'\b' and Enter as U'\r', each as it repeats; the keys' presses
-        // still show in keyHeld.
-        virtual void setTextInput(bool on) noexcept = 0;
+        // still show in IsKeyHeld.
+        virtual void SetTextInput(bool on) noexcept = 0;
 
         // The next character typed while text input is on, oldest first.
-        virtual std::optional<char32_t> takeText() noexcept = 0;
+        virtual std::optional<char32_t> TakeText() noexcept = 0;
 
         // Sets the filter the title's controllers go through, or none. Once it returns, the
         // filter it replaced is no longer called.
-        virtual void setControllerFilter(ControllerFilter* filter) noexcept = 0;
+        virtual void SetControllerFilter(ControllerFilter* filter) noexcept = 0;
 
         // The host's controller on port, as the title reads it, or none.
-        virtual ControllerInfo controller(std::uint32_t port) const noexcept = 0;
+        virtual ControllerInfo Controller(std::uint32_t port) const noexcept = 0;
 
         // While on, the controllers' gyroscopes and accelerometers report, as events.
-        virtual void setMotionSensors(bool on) noexcept = 0;
+        virtual void SetMotionSensors(bool on) noexcept = 0;
 
         // Takes the oldest of the controllers' events, at most events.size(), and returns
         // how many. Kept from when bRunner starts, the most recent thousand or so.
-        virtual std::size_t takeControllerEvents(std::span<ControllerEvent> events) noexcept = 0;
+        virtual std::size_t TakeControllerEvents(std::span<ControllerEvent> events) noexcept = 0;
 
         // The number device's driver publishes under key, or 0: what it tells beyond the
         // controller's state, as a DualSense's "black.dualsense.trigger_feedback", whose
         // bits 0 and 1 are set while the left and right triggers push back, and 2 and 3
         // while they are held against it.
-        virtual std::int64_t controllerProperty(std::uint32_t device, std::string_view key) const noexcept = 0;
+        virtual std::int64_t ControllerProperty(std::uint32_t device, std::string_view key) const noexcept = 0;
 
         // Sends device's driver an effect report, laid out as its family's driver takes them.
-        virtual bool sendControllerEffect(std::uint32_t device, std::span<const std::uint8_t> report) noexcept = 0;
+        virtual bool SendControllerEffect(std::uint32_t device, std::span<const std::uint8_t> report) noexcept = 0;
 
     protected:
         ~Input() = default;

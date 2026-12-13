@@ -16,20 +16,20 @@ namespace runner::xinput
     {
         constexpr std::uint8_t Pressed = 0xFF;
 
-        std::uint8_t analog(const platform::GamepadState& state, GamepadButton button)
+        std::uint8_t Analog(const platform::GamepadState& state, GamepadButton button)
         {
-            return state.held(button) ? Pressed : 0;
+            return state.Held(button) ? Pressed : 0;
         }
 
         // From 0 to 32767, to the controller's 0 to 255.
-        std::uint8_t analog(std::uint16_t trigger)
+        std::uint8_t Analog(std::uint16_t trigger)
         {
             return static_cast<std::uint8_t>(trigger * 255u / 32767u);
         }
 
-        ControllerPad toPad(const platform::GamepadState& state)
+        ControllerPad ToPad(const platform::GamepadState& state)
         {
-            constexpr std::pair<GamepadButton, std::uint16_t> digital[] = {
+            constexpr std::pair<GamepadButton, std::uint16_t> Digital[] = {
                 { GamepadButton::DpadUp, ControllerPad::DpadUp },
                 { GamepadButton::DpadDown, ControllerPad::DpadDown },
                 { GamepadButton::DpadLeft, ControllerPad::DpadLeft },
@@ -40,18 +40,18 @@ namespace runner::xinput
                 { GamepadButton::RightStick, ControllerPad::RightThumb },
             };
             ControllerPad pad;
-            for (const auto& [button, bit] : digital)
+            for (const auto& [button, bit] : Digital)
             {
-                pad.Buttons |= state.held(button) ? bit : 0;
+                pad.Buttons |= state.Held(button) ? bit : 0;
             }
-            pad.Analog[ControllerPad::A] = analog(state, GamepadButton::South);
-            pad.Analog[ControllerPad::B] = analog(state, GamepadButton::East);
-            pad.Analog[ControllerPad::X] = analog(state, GamepadButton::West);
-            pad.Analog[ControllerPad::Y] = analog(state, GamepadButton::North);
-            pad.Analog[ControllerPad::Black] = analog(state, GamepadButton::RightShoulder);
-            pad.Analog[ControllerPad::White] = analog(state, GamepadButton::LeftShoulder);
-            pad.Analog[ControllerPad::LeftTrigger] = analog(state.LeftTrigger);
-            pad.Analog[ControllerPad::RightTrigger] = analog(state.RightTrigger);
+            pad.Analog[ControllerPad::A] = Analog(state, GamepadButton::South);
+            pad.Analog[ControllerPad::B] = Analog(state, GamepadButton::East);
+            pad.Analog[ControllerPad::X] = Analog(state, GamepadButton::West);
+            pad.Analog[ControllerPad::Y] = Analog(state, GamepadButton::North);
+            pad.Analog[ControllerPad::Black] = Analog(state, GamepadButton::RightShoulder);
+            pad.Analog[ControllerPad::White] = Analog(state, GamepadButton::LeftShoulder);
+            pad.Analog[ControllerPad::LeftTrigger] = Analog(state.LeftTrigger);
+            pad.Analog[ControllerPad::RightTrigger] = Analog(state.RightTrigger);
             pad.LeftX = state.LeftX;
             pad.LeftY = state.LeftY;
             pad.RightX = state.RightX;
@@ -60,40 +60,40 @@ namespace runner::xinput
         }
 
         // XINPUT_GAMEPAD has the same buttons, in the same order.
-        layout::Gamepad toTitle(const ControllerPad& pad)
+        layout::Gamepad ToTitle(const ControllerPad& pad)
         {
             return { .Buttons = pad.Buttons, .AnalogButtons = pad.Analog, .ThumbLX = pad.LeftX, .ThumbLY = pad.LeftY, .ThumbRX = pad.RightX, .ThumbRY = pad.RightY };
         }
     }
 
-    void XInput::bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
+    void XInput::Bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
     {
-        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount, game::LibraryTraits);
-        m_Bound.push_back(address);
+        machine.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount, game::LibraryTraits);
+        bound.push_back(address);
     }
 
-    XInput::XInput(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, platform::Gamepads* gamepads) :
-        m_Recompiler(recompiler),
-        m_Kernel(kernel),
-        m_Gamepads(gamepads)
+    XInput::XInput(bjit::guest::Machine& guestMachine, bkrnl::Kernel& guestKernel, platform::Gamepads* hostGamepads) :
+        machine(guestMachine),
+        kernel(guestKernel),
+        gamepads(hostGamepads)
     {
-        bind(symbols::XInitDevices, 2, [this](CallFrame&)
+        Bind(symbols::XInitDevices, 2, [this](CallFrame&)
         {
-            std::scoped_lock lock(m_Mutex);
-            m_Initialized = true;
+            std::scoped_lock lock(mutex);
+            initialized = true;
             bjit::guest::Store(layout::DeviceType::Gamepad, layout::DeviceType{});
         });
-        bind(symbols::XGetDeviceChanges, 3, [this](CallFrame& frame)
+        Bind(symbols::XGetDeviceChanges, 3, [this](CallFrame& frame)
         {
             const Address type = frame.GetArgument(0);
             std::uint32_t insertions = 0;
             std::uint32_t removals = 0;
             if (type == layout::DeviceType::Gamepad)
             {
-                std::scoped_lock lock(m_Mutex);
-                if (m_Initialized)
+                std::scoped_lock lock(mutex);
+                if (initialized)
                 {
-                    const std::uint32_t current = refreshGamepads();
+                    const std::uint32_t current = RefreshGamepads();
                     auto table = bjit::guest::Load<layout::DeviceType>(type);
                     insertions = current & ~table.PreviousConnected;
                     removals = table.PreviousConnected & ~current;
@@ -106,110 +106,110 @@ namespace runner::xinput
             bjit::guest::Store(frame.GetArgument(2), removals);
             frame.SetResult((insertions | removals) != 0);
         });
-        bind(symbols::XInputOpen, 4, [this](CallFrame& frame)
+        Bind(symbols::XInputOpen, 4, [this](CallFrame& frame)
         {
             const Address type = frame.GetArgument(0);
             const std::uint32_t port = frame.GetArgument(1);
-            std::scoped_lock lock(m_Mutex);
-            if (type != layout::DeviceType::Gamepad || port >= platform::Gamepads::PortCount || (refreshGamepads() & 1u << port) == 0)
+            std::scoped_lock lock(mutex);
+            if (type != layout::DeviceType::Gamepad || port >= platform::Gamepads::PortCount || (RefreshGamepads() & 1u << port) == 0)
             {
                 frame.SetResult(0);
                 return;
             }
-            const Address handle = m_Kernel.allocatePool(4);
+            const Address handle = kernel.AllocatePool(4);
             if (handle)
             {
-                m_Devices.emplace(handle, Device{ .Port = port });
+                devices.emplace(handle, Device{ .Port = port });
             }
             frame.SetResult(handle);
         });
-        bind(symbols::XInputClose, 1, [this](CallFrame& frame)
+        Bind(symbols::XInputClose, 1, [this](CallFrame& frame)
         {
             const Address handle = frame.GetArgument(0);
-            std::scoped_lock lock(m_Mutex);
-            const auto it = m_Devices.find(handle);
-            if (it == m_Devices.end())
+            std::scoped_lock lock(mutex);
+            const auto it = devices.find(handle);
+            if (it == devices.end())
             {
                 return;
             }
-            if (m_Gamepads)
+            if (gamepads)
             {
-                m_Gamepads->setRumble(it->second.Port, 0, 0);
+                gamepads->SetRumble(it->second.Port, 0, 0);
             }
-            m_Devices.erase(it);
-            m_Kernel.freePool(handle);
+            devices.erase(it);
+            kernel.FreePool(handle);
         });
-        bind(symbols::XInputGetState, 2, [this](CallFrame& frame)
+        Bind(symbols::XInputGetState, 2, [this](CallFrame& frame)
         {
-            frame.SetResult(getState(frame.GetArgument(0), frame.GetArgument(1)));
+            frame.SetResult(GetState(frame.GetArgument(0), frame.GetArgument(1)));
         });
-        bind(symbols::XInputSetState, 2, [this](CallFrame& frame)
+        Bind(symbols::XInputSetState, 2, [this](CallFrame& frame)
         {
-            frame.SetResult(setState(frame.GetArgument(0), frame.GetArgument(1)));
+            frame.SetResult(SetState(frame.GetArgument(0), frame.GetArgument(1)));
         });
     }
 
     XInput::~XInput()
     {
-        m_Recompiler.RequestStop();
-        static_cast<void>(m_Recompiler.WaitForStop());
-        for (const Address address : m_Bound)
+        machine.RequestStop();
+        static_cast<void>(machine.WaitForStop());
+        for (const Address address : bound)
         {
-            static_cast<void>(m_Recompiler.UnbindFunction(address));
+            static_cast<void>(machine.UnbindFunction(address));
         }
-        for (const auto& [handle, device] : m_Devices)
+        for (const auto& [handle, device] : devices)
         {
-            if (m_Gamepads)
+            if (gamepads)
             {
-                m_Gamepads->setRumble(device.Port, 0, 0);
+                gamepads->SetRumble(device.Port, 0, 0);
             }
-            m_Kernel.freePool(handle);
+            kernel.FreePool(handle);
         }
     }
 
-    void XInput::setFilter(ControllerFilter* filter) noexcept
+    void XInput::SetFilter(ControllerFilter* controllerFilter) noexcept
     {
-        std::scoped_lock lock(m_Mutex);
-        m_Filter = filter;
+        std::scoped_lock lock(mutex);
+        filter = controllerFilter;
     }
 
-    bool XInput::connected(std::uint32_t port, bool controller) const noexcept
+    bool XInput::IsConnected(std::uint32_t port, bool controller) const noexcept
     {
-        return m_Filter ? m_Filter->connected(port, controller) : controller;
+        return filter ? filter->IsConnected(port, controller) : controller;
     }
 
-    std::uint32_t XInput::refreshGamepads()
+    std::uint32_t XInput::RefreshGamepads()
     {
-        const std::uint32_t controllers = m_Gamepads ? m_Gamepads->refresh() : 0;
+        const std::uint32_t controllers = gamepads ? gamepads->Refresh() : 0;
         std::uint32_t current = 0;
         for (std::uint32_t port = 0; port < platform::Gamepads::PortCount; port++)
         {
-            current |= connected(port, (controllers & 1u << port) != 0) ? 1u << port : 0u;
+            current |= IsConnected(port, (controllers & 1u << port) != 0) ? 1u << port : 0u;
         }
         bjit::guest::Store(layout::DeviceType::Gamepad + offsetof(layout::DeviceType, CurrentConnected), current);
         return current;
     }
 
-    std::uint32_t XInput::getState(Address handle, Address state)
+    std::uint32_t XInput::GetState(Address handle, Address state)
     {
-        std::scoped_lock lock(m_Mutex);
-        const auto it = m_Devices.find(handle);
-        if (it == m_Devices.end())
+        std::scoped_lock lock(mutex);
+        const auto it = devices.find(handle);
+        if (it == devices.end())
         {
             return layout::DeviceNotConnected;
         }
         Device& device = it->second;
-        const auto current = m_Gamepads ? m_Gamepads->state(device.Port) : std::nullopt;
-        if (!connected(device.Port, current.has_value()))
+        const auto current = gamepads ? gamepads->State(device.Port) : std::nullopt;
+        if (!IsConnected(device.Port, current.has_value()))
         {
             return layout::DeviceNotConnected;
         }
-        ControllerPad read = current ? toPad(*current) : ControllerPad{};
-        if (m_Filter)
+        ControllerPad read = current ? ToPad(*current) : ControllerPad{};
+        if (filter)
         {
-            m_Filter->filter(device.Port, read);
+            filter->Filter(device.Port, read);
         }
-        const layout::Gamepad pad = toTitle(read);
+        const layout::Gamepad pad = ToTitle(read);
         if (std::memcmp(&pad, &device.Last, sizeof(pad)) != 0)
         {
             device.Last = pad;
@@ -220,13 +220,13 @@ namespace runner::xinput
         return layout::Success;
     }
 
-    std::uint32_t XInput::setState(Address handle, Address feedback)
+    std::uint32_t XInput::SetState(Address handle, Address feedback)
     {
         Address event = 0;
         {
-            std::scoped_lock lock(m_Mutex);
-            const auto it = m_Devices.find(handle);
-            if (it == m_Devices.end() || (refreshGamepads() & 1u << it->second.Port) == 0)
+            std::scoped_lock lock(mutex);
+            const auto it = devices.find(handle);
+            if (it == devices.end() || (RefreshGamepads() & 1u << it->second.Port) == 0)
             {
                 bjit::guest::Store(feedback + layout::Feedback::Status, layout::DeviceNotConnected);
                 return layout::DeviceNotConnected;
@@ -234,21 +234,21 @@ namespace runner::xinput
             // The left motor is the heavy, low frequency one.
             auto left = bjit::guest::Load<std::uint16_t>(feedback + layout::Feedback::LeftMotorSpeed);
             auto right = bjit::guest::Load<std::uint16_t>(feedback + layout::Feedback::RightMotorSpeed);
-            if (m_Filter)
+            if (filter)
             {
-                m_Filter->rumble(it->second.Port, left, right);
+                filter->Rumble(it->second.Port, left, right);
             }
             // A port the filter stands a controller on may have none of the host's to rumble.
-            if (m_Gamepads)
+            if (gamepads)
             {
-                m_Gamepads->setRumble(it->second.Port, left, right);
+                gamepads->SetRumble(it->second.Port, left, right);
             }
             bjit::guest::Store(feedback + layout::Feedback::Status, layout::Success);
             event = bjit::guest::Load<Address>(feedback + layout::Feedback::Event);
         }
         if (event)
         {
-            static_cast<void>(m_Kernel.setEvent(event));
+            static_cast<void>(kernel.SetEvent(event));
         }
         return layout::IOPending;
     }

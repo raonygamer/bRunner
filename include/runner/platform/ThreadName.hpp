@@ -8,5 +8,5 @@ namespace runner::platform
 {
     // Names the calling thread for debuggers and profilers. Some systems keep only the
     // first 15 characters.
-    RUNNER_API void nameThisThread(std::string_view name) noexcept;
+    RUNNER_API void NameThisThread(std::string_view name) noexcept;
 }

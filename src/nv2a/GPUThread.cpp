@@ -19,7 +19,7 @@ namespace runner::nv2a
         constexpr std::uint32_t FramesAhead = 1;
 
         // Whether time a has passed time b, on a clock that wraps.
-        constexpr bool passed(std::uint32_t a, std::uint32_t b) noexcept
+        constexpr bool Passed(std::uint32_t a, std::uint32_t b) noexcept
         {
             return static_cast<std::int32_t>(a - b) >= 0;
         }
@@ -31,379 +31,379 @@ namespace runner::nv2a
         };
     }
 
-    GPUThread::GPUThread(GPU& gpu, bool threaded) :
-        m_GPU(gpu),
-        m_Threaded(threaded),
-        m_Batch(std::make_unique<Batch>())
+    GPUThread::GPUThread(GPU& emulatedGPU, bool separateThread) :
+        gpu(emulatedGPU),
+        threaded(separateThread),
+        batch(std::make_unique<Batch>())
     {
-        if (m_Threaded)
+        if (threaded)
         {
-            m_Thread = std::thread([this]
+            thread = std::thread([this]
             {
-                platform::nameThisThread("NV2A Thread");
-                run();
+                platform::NameThisThread("NV2A Thread");
+                Run();
             });
         }
     }
 
     GPUThread::~GPUThread()
     {
-        finish();
-        if (m_Threaded)
+        Finish();
+        if (threaded)
         {
             {
-                std::scoped_lock lock(m_Mutex);
-                m_Stopping = true;
+                std::scoped_lock lock(mutex);
+                stopping = true;
             }
-            m_QueueChanged.notify_all();
-            m_Thread.join();
+            queueChanged.notify_all();
+            thread.join();
         }
     }
 
-    void GPUThread::execute(std::span<const std::uint32_t> words)
+    void GPUThread::Execute(std::span<const std::uint32_t> words)
     {
         if (words.empty())
         {
             return;
         }
-        const std::span<const std::byte> bytes = copy(std::as_bytes(words));
-        emplace<Execute>(std::span(reinterpret_cast<const std::uint32_t*>(bytes.data()), words.size()));
+        const std::span<const std::byte> bytes = Copy(std::as_bytes(words));
+        Emplace<ExecuteCommand>(std::span(reinterpret_cast<const std::uint32_t*>(bytes.data()), words.size()));
     }
 
-    void GPUThread::restart()
+    void GPUThread::Restart()
     {
-        record(Restart{});
+        Record(RestartCommand{});
     }
 
-    void GPUThread::setSurfaces(const ColorSurface& color, const ZetaSurface& zeta)
+    void GPUThread::SetSurfaces(const ColorSurface& color, const ZetaSurface& zeta)
     {
-        record(SetSurfaces{ color, zeta });
+        Record(SetSurfacesCommand{ color, zeta });
     }
 
-    void GPUThread::setBackBuffer(bjit::guest::Address address, render::Extent size)
+    void GPUThread::SetBackBuffer(bjit::guest::Address address, render::Extent size)
     {
-        record(SetBackBuffer{ address, size });
+        Record(SetBackBufferCommand{ address, size });
     }
 
-    void GPUThread::setInterface(bool drawing)
+    void GPUThread::SetInterface(bool drawing)
     {
-        record(SetInterface{ drawing });
+        Record(SetInterfaceCommand{ drawing });
     }
 
-    void GPUThread::repeatFrame()
+    void GPUThread::RepeatFrame()
     {
-        record(RepeatFrame{});
+        Record(RepeatFrameCommand{});
     }
 
-    void GPUThread::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
+    void GPUThread::DrawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
     {
-        emplace<DrawArrays>(primitive, first, count);
+        Emplace<DrawArraysCommand>(primitive, first, count);
     }
 
-    void GPUThread::drawElements(Primitive primitive, std::span<const std::uint16_t> elements)
+    void GPUThread::DrawElements(Primitive primitive, std::span<const std::uint16_t> elements)
     {
-        const std::span<const std::byte> bytes = copy(std::as_bytes(elements));
-        emplace<DrawElements>(primitive, std::span(reinterpret_cast<const std::uint16_t*>(bytes.data()), elements.size()));
+        const std::span<const std::byte> bytes = Copy(std::as_bytes(elements));
+        Emplace<DrawElementsCommand>(primitive, std::span(reinterpret_cast<const std::uint16_t*>(bytes.data()), elements.size()));
     }
 
-    void GPUThread::drawInline(Primitive primitive, std::span<const std::byte> vertices)
+    void GPUThread::DrawInline(Primitive primitive, std::span<const std::byte> vertices)
     {
-        emplace<DrawInline>(primitive, copy(vertices));
+        Emplace<DrawInlineCommand>(primitive, Copy(vertices));
     }
 
-    void GPUThread::setGammaRamp(std::span<const std::uint8_t, GPU::GammaEntries> red, std::span<const std::uint8_t, GPU::GammaEntries> green, std::span<const std::uint8_t, GPU::GammaEntries> blue)
+    void GPUThread::SetGammaRamp(std::span<const std::uint8_t, GPU::GammaEntries> red, std::span<const std::uint8_t, GPU::GammaEntries> green, std::span<const std::uint8_t, GPU::GammaEntries> blue)
     {
         std::array<std::uint8_t, GPU::GammaEntries * 3> ramps;
         std::memcpy(ramps.data(), red.data(), GPU::GammaEntries);
         std::memcpy(ramps.data() + GPU::GammaEntries, green.data(), GPU::GammaEntries);
         std::memcpy(ramps.data() + 2 * GPU::GammaEntries, blue.data(), GPU::GammaEntries);
-        const std::span<const std::byte> bytes = copy(std::as_bytes(std::span(ramps)));
-        record(SetGammaRamp{ { reinterpret_cast<const std::uint8_t*>(bytes.data()), ramps.size() } });
+        const std::span<const std::byte> bytes = Copy(std::as_bytes(std::span(ramps)));
+        Record(SetGammaRampCommand{ { reinterpret_cast<const std::uint8_t*>(bytes.data()), ramps.size() } });
     }
 
-    void GPUThread::createNativeImage(std::uint32_t image, render::Extent size)
+    void GPUThread::CreateNativeImage(std::uint32_t image, render::Extent size)
     {
-        record(CreateNativeImage{ image, size });
+        Record(CreateNativeImageCommand{ image, size });
     }
 
-    void GPUThread::updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
+    void GPUThread::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
-        record(UpdateNativeImage{ image, copy(texels), rowPitch });
+        Record(UpdateNativeImageCommand{ image, Copy(texels), rowPitch });
     }
 
-    void GPUThread::destroyNativeImage(std::uint32_t image)
+    void GPUThread::DestroyNativeImage(std::uint32_t image)
     {
-        record(DestroyNativeImage{ image });
+        Record(DestroyNativeImageCommand{ image });
     }
 
-    void GPUThread::drawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip)
+    void GPUThread::DrawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip)
     {
-        const std::span<const std::byte> bytes = copy(std::as_bytes(vertices));
-        record(DrawNative{ image, { reinterpret_cast<const NativeVertex*>(bytes.data()), vertices.size() }, clip });
+        const std::span<const std::byte> bytes = Copy(std::as_bytes(vertices));
+        Record(DrawNativeCommand{ image, { reinterpret_cast<const NativeVertex*>(bytes.data()), vertices.size() }, clip });
     }
 
-    void GPUThread::present(const ColorSurface& source)
+    void GPUThread::Present(const ColorSurface& source)
     {
-        record(Present{ source });
-        if (m_Threaded)
+        Record(PresentCommand{ source });
+        if (threaded)
         {
-            submit();
-            std::unique_lock lock(m_Mutex);
-            m_Progressed.wait(lock, [this]
+            Submit();
+            std::unique_lock lock(mutex);
+            progressed.wait(lock, [this]
             {
-                return m_QueuedPresents <= FramesAhead;
+                return queuedPresents <= FramesAhead;
             });
         }
     }
 
-    void GPUThread::reach(bjit::guest::Address timeAddress, std::uint32_t time)
+    void GPUThread::Reach(bjit::guest::Address timeAddress, std::uint32_t time)
     {
-        emplace<Reach>(timeAddress, time);
+        Emplace<ReachCommand>(timeAddress, time);
         // The title may wait on the time without asking the layer to finish.
-        if (m_Threaded)
+        if (threaded)
         {
-            submit();
+            Submit();
         }
     }
 
-    void GPUThread::waitFor(std::uint32_t time)
+    void GPUThread::WaitFor(std::uint32_t time)
     {
-        if (!m_Threaded)
+        if (!threaded)
         {
             return;
         }
-        submit();
-        std::unique_lock lock(m_Mutex);
-        m_Progressed.wait(lock, [&]
+        Submit();
+        std::unique_lock lock(mutex);
+        progressed.wait(lock, [&]
         {
-            return passed(m_Reached.load(std::memory_order_acquire), time) || (m_Queue.empty() && !m_Busy);
+            return Passed(reached.load(std::memory_order_acquire), time) || (queue.empty() && !busy);
         });
     }
 
-    void GPUThread::finish()
+    void GPUThread::Finish()
     {
-        if (!m_Threaded)
+        if (!threaded)
         {
             return;
         }
-        submit();
-        std::unique_lock lock(m_Mutex);
-        m_Progressed.wait(lock, [this]
+        Submit();
+        std::unique_lock lock(mutex);
+        progressed.wait(lock, [this]
         {
-            return m_Queue.empty() && !m_Busy;
+            return queue.empty() && !busy;
         });
     }
 
-    void GPUThread::record(Command command)
+    void GPUThread::Record(Command command)
     {
-        if (!m_Threaded)
+        if (!threaded)
         {
-            execute(command);
+            Execute(command);
             return;
         }
-        const bool present = std::holds_alternative<Present>(command);
-        m_Batch->Commands.push_back(std::move(command));
-        recorded(present);
+        const bool present = std::holds_alternative<PresentCommand>(command);
+        batch->Commands.push_back(std::move(command));
+        Recorded(present);
     }
 
     template <typename Kind, typename... Arguments>
-    void GPUThread::emplace(Arguments&&... arguments)
+    void GPUThread::Emplace(Arguments&&... arguments)
     {
-        if (!m_Threaded)
+        if (!threaded)
         {
-            execute(Command(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...));
+            Execute(Command(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...));
             return;
         }
-        m_Batch->Commands.emplace_back(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...);
-        recorded(std::is_same_v<Kind, Present>);
+        batch->Commands.emplace_back(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...);
+        Recorded(std::is_same_v<Kind, PresentCommand>);
     }
 
-    void GPUThread::recorded(bool present)
+    void GPUThread::Recorded(bool present)
     {
-        Batch& batch = *m_Batch;
+        Batch& current = *batch;
         if (present)
         {
-            batch.Presents++;
+            current.Presents++;
         }
-        if (batch.Commands.size() >= BatchCommands || batch.Bytes.used() >= BatchBytes)
+        if (current.Commands.size() >= BatchCommands || current.Bytes.GetUsed() >= BatchBytes)
         {
-            submit();
+            Submit();
         }
     }
 
-    std::span<const std::byte> GPUThread::copy(std::span<const std::byte> bytes)
+    std::span<const std::byte> GPUThread::Copy(std::span<const std::byte> bytes)
     {
         // Unthreaded, the layer reads the bytes before the call returns.
-        return m_Threaded ? m_Batch->Bytes.copy(bytes) : bytes;
+        return threaded ? batch->Bytes.Copy(bytes) : bytes;
     }
 
-    void GPUThread::submit()
+    void GPUThread::Submit()
     {
-        if (m_Batch->Commands.empty())
+        if (batch->Commands.empty())
         {
             return;
         }
         std::unique_ptr<Batch> next;
         {
-            std::scoped_lock lock(m_Mutex);
-            m_QueuedPresents += m_Batch->Presents;
-            m_Queue.push_back(std::move(m_Batch));
-            if (!m_Free.empty())
+            std::scoped_lock lock(mutex);
+            queuedPresents += batch->Presents;
+            queue.push_back(std::move(batch));
+            if (!free.empty())
             {
-                next = std::move(m_Free.back());
-                m_Free.pop_back();
+                next = std::move(free.back());
+                free.pop_back();
             }
         }
-        m_QueueChanged.notify_one();
-        m_Batch = next ? std::move(next) : std::make_unique<Batch>();
+        queueChanged.notify_one();
+        batch = next ? std::move(next) : std::make_unique<Batch>();
     }
 
-    void GPUThread::run()
+    void GPUThread::Run()
     {
-        std::unique_lock lock(m_Mutex);
+        std::unique_lock lock(mutex);
         while (true)
         {
-            m_QueueChanged.wait(lock, [this]
+            queueChanged.wait(lock, [this]
             {
-                return m_Stopping || !m_Queue.empty();
+                return stopping || !queue.empty();
             });
-            if (m_Queue.empty())
+            if (queue.empty())
             {
                 return;
             }
-            std::unique_ptr<Batch> batch = std::move(m_Queue.front());
-            m_Queue.pop_front();
-            m_Busy = true;
-            const std::uint32_t presents = batch->Presents;
+            std::unique_ptr<Batch> dequeued = std::move(queue.front());
+            queue.pop_front();
+            busy = true;
+            const std::uint32_t presents = dequeued->Presents;
             lock.unlock();
-            for (const Command& command : batch->Commands)
+            for (const Command& command : dequeued->Commands)
             {
-                execute(command);
+                Execute(command);
             }
-            batch->Commands.clear();
-            batch->Bytes.reset();
-            batch->Presents = 0;
+            dequeued->Commands.clear();
+            dequeued->Bytes.Reset();
+            dequeued->Presents = 0;
             lock.lock();
-            m_QueuedPresents -= presents;
-            m_Free.push_back(std::move(batch));
-            m_Busy = false;
-            m_Progressed.notify_all();
+            queuedPresents -= presents;
+            free.push_back(std::move(dequeued));
+            busy = false;
+            progressed.notify_all();
         }
     }
 
-    void GPUThread::execute(const Command& command)
+    void GPUThread::Execute(const Command& command)
     {
         std::visit(Overloads{
-                       [&](const Execute& c)
+                       [&](const ExecuteCommand& c)
         {
-            executeWords(c.Words);
+            ExecuteWords(c.Words);
         },
-                       [&](const Restart&)
+                       [&](const RestartCommand&)
         {
-            if (!m_Incomplete.empty())
+            if (!incomplete.empty())
             {
-                logLine("d3d: incomplete method dropped, {} bytes", m_Incomplete.size() * 4);
-                m_Incomplete.clear();
+                LogLine("d3d: incomplete method dropped, {} bytes", incomplete.size() * 4);
+                incomplete.clear();
             }
         },
-                       [&](const SetSurfaces& c)
+                       [&](const SetSurfacesCommand& c)
         {
-            m_GPU.setSurfaces(c.Color, c.Zeta);
+            gpu.SetSurfaces(c.Color, c.Zeta);
         },
-                       [&](const SetBackBuffer& c)
+                       [&](const SetBackBufferCommand& c)
         {
-            m_GPU.setBackBuffer(c.Address, c.Size);
+            gpu.SetBackBuffer(c.Address, c.Size);
         },
-                       [&](const SetInterface& c)
+                       [&](const SetInterfaceCommand& c)
         {
-            m_GPU.setInterface(c.Drawing);
+            gpu.SetInterface(c.Drawing);
         },
-                       [&](const RepeatFrame&)
+                       [&](const RepeatFrameCommand&)
         {
-            m_GPU.repeatFrame();
+            gpu.RepeatFrame();
         },
-                       [&](const DrawArrays& c)
+                       [&](const DrawArraysCommand& c)
         {
-            m_GPU.drawArrays(c.Mode, c.First, c.Count);
+            gpu.DrawArrays(c.Mode, c.First, c.Count);
         },
-                       [&](const DrawElements& c)
+                       [&](const DrawElementsCommand& c)
         {
-            m_GPU.drawElements(c.Mode, c.Elements);
+            gpu.DrawElements(c.Mode, c.Elements);
         },
-                       [&](const DrawInline& c)
+                       [&](const DrawInlineCommand& c)
         {
-            m_GPU.drawInline(c.Mode, c.Vertices);
+            gpu.DrawInline(c.Mode, c.Vertices);
         },
-                       [&](const SetGammaRamp& c)
+                       [&](const SetGammaRampCommand& c)
         {
-            m_GPU.setGammaRamp(c.Ramps.first<GPU::GammaEntries>(), c.Ramps.subspan<GPU::GammaEntries, GPU::GammaEntries>(), c.Ramps.subspan<2 * GPU::GammaEntries, GPU::GammaEntries>());
+            gpu.SetGammaRamp(c.Ramps.first<GPU::GammaEntries>(), c.Ramps.subspan<GPU::GammaEntries, GPU::GammaEntries>(), c.Ramps.subspan<2 * GPU::GammaEntries, GPU::GammaEntries>());
         },
-                       [&](const Present& c)
+                       [&](const PresentCommand& c)
         {
-            m_GPU.present(c.Source);
+            gpu.Present(c.Source);
         },
-                       [&](const CreateNativeImage& c)
+                       [&](const CreateNativeImageCommand& c)
         {
-            m_GPU.createNativeImage(c.Image, c.Size);
+            gpu.CreateNativeImage(c.Image, c.Size);
         },
-                       [&](const UpdateNativeImage& c)
+                       [&](const UpdateNativeImageCommand& c)
         {
-            m_GPU.updateNativeImage(c.Image, c.Texels, c.RowPitch);
+            gpu.UpdateNativeImage(c.Image, c.Texels, c.RowPitch);
         },
-                       [&](const DestroyNativeImage& c)
+                       [&](const DestroyNativeImageCommand& c)
         {
-            m_GPU.destroyNativeImage(c.Image);
+            gpu.DestroyNativeImage(c.Image);
         },
-                       [&](const DrawNative& c)
+                       [&](const DrawNativeCommand& c)
         {
-            m_GPU.drawNative(c.Image, c.Vertices, c.Clip);
+            gpu.DrawNative(c.Image, c.Vertices, c.Clip);
         },
-                       [&](const Reach& c)
+                       [&](const ReachCommand& c)
         {
             if (c.TimeAddress)
             {
                 std::atomic_ref(*bjit::guest::ToPointer<std::uint32_t>(c.TimeAddress)).store(c.Time, std::memory_order_release);
                 bjit::guest::WriteMarks::Note(c.TimeAddress, sizeof(std::uint32_t));
             }
-            m_Reached.store(c.Time, std::memory_order_release);
-            if (m_Threaded)
+            reached.store(c.Time, std::memory_order_release);
+            if (threaded)
             {
                 // Under the lock, so that a waiter between its check and its
                 // wait sees it.
-                std::scoped_lock lock(m_Mutex);
-                m_Progressed.notify_all();
+                std::scoped_lock lock(mutex);
+                progressed.notify_all();
             }
         },
                    },
                    command);
     }
 
-    void GPUThread::executeWords(std::span<const std::uint32_t> words)
+    void GPUThread::ExecuteWords(std::span<const std::uint32_t> words)
     {
         std::span<const std::uint32_t> pending = words;
-        if (!m_Incomplete.empty())
+        if (!incomplete.empty())
         {
-            m_Incomplete.insert(m_Incomplete.end(), words.begin(), words.end());
-            pending = m_Incomplete;
+            incomplete.insert(incomplete.end(), words.begin(), words.end());
+            pending = incomplete;
         }
-        const DecodeResult result = m_GPU.execute(pending);
+        const DecodeResult result = gpu.Execute(pending);
         if (result.Unsupported)
         {
-            if (!m_ReportedUnsupported)
+            if (!reportedUnsupported)
             {
-                logLine("d3d: push buffer jump or call {:#010x} skipped", pending[result.Consumed]);
-                m_ReportedUnsupported = true;
+                LogLine("d3d: push buffer jump or call {:#010x} skipped", pending[result.Consumed]);
+                reportedUnsupported = true;
             }
-            m_Incomplete.clear();
+            incomplete.clear();
             return;
         }
-        if (pending.data() == m_Incomplete.data())
+        if (pending.data() == incomplete.data())
         {
-            m_Incomplete.erase(m_Incomplete.begin(), m_Incomplete.begin() + static_cast<std::ptrdiff_t>(result.Consumed));
+            incomplete.erase(incomplete.begin(), incomplete.begin() + static_cast<std::ptrdiff_t>(result.Consumed));
         }
         else
         {
-            m_Incomplete.assign(pending.begin() + static_cast<std::ptrdiff_t>(result.Consumed), pending.end());
+            incomplete.assign(pending.begin() + static_cast<std::ptrdiff_t>(result.Consumed), pending.end());
         }
     }
 }

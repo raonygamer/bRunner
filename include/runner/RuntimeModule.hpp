@@ -25,7 +25,7 @@ namespace runner
         // Called once the title has stopped, before bRunner takes its parts down.
         void (*Stop)();
 
-        bool compatible() const noexcept
+        bool IsCompatible() const noexcept
         {
             return Version == RuntimeABIVersion && Size >= sizeof(RuntimeModule) && Start && Stop;
         }

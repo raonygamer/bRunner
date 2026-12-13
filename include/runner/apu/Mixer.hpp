@@ -23,7 +23,7 @@ namespace runner::apu
     class PacketListener
     {
     public:
-        virtual void packetPlayed(VoiceID voice) = 0;
+        virtual void PacketPlayed(VoiceID voice) = 0;
 
     protected:
         ~PacketListener() = default;
@@ -40,63 +40,63 @@ namespace runner::apu
     public:
         Mixer();
 
-        [[nodiscard]] std::unique_lock<std::mutex> lock()
+        [[nodiscard]] std::unique_lock<std::mutex> Lock()
         {
-            return std::unique_lock(m_Mutex);
+            return std::unique_lock(mutex);
         }
 
-        void setPacketListener(PacketListener* listener) noexcept
+        void SetPacketListener(PacketListener* observer) noexcept
         {
-            m_PacketListener = listener;
+            packetListener = observer;
         }
 
         // Whether the output has speakers behind the listener, which 3D voices pan to.
-        void setSurround(bool surround) noexcept
+        void SetSurround(bool enabled) noexcept
         {
-            m_Surround = surround;
+            surround = enabled;
         }
 
-        bool surround() const noexcept
+        bool IsSurround() const noexcept
         {
-            return m_Surround;
+            return surround;
         }
 
         // Whether a stereo output plays the same on both speakers.
-        void setMono(bool mono) noexcept
+        void SetMono(bool enabled) noexcept
         {
-            m_Mono = mono;
+            mono = enabled;
         }
 
-        bool mono() const noexcept
+        bool IsMono() const noexcept
         {
-            return m_Mono;
+            return mono;
         }
 
-        Voice& addVoice(VoiceID id);
-        void removeVoice(VoiceID id);
-        Voice* findVoice(VoiceID id);
+        Voice& AddVoice(VoiceID id);
+        void RemoveVoice(VoiceID id);
+        Voice* FindVoice(VoiceID id);
         // Starts every voice held for a synchronized start.
-        void startSynchronized();
+        void StartSynchronized();
 
-        Listener3D& listener() noexcept
+        Listener3D& GetListener() noexcept
         {
-            return m_Listener;
+            return listener;
         }
 
-        void setHeadphones(bool headphones) noexcept
+        void SetHeadphones(bool enabled) noexcept
         {
-            m_Headphones = headphones;
+            headphones = enabled;
         }
 
         // Each step halves what reaches the bin.
-        void setBinHeadroom(std::uint32_t bin, std::uint32_t steps) noexcept;
+        void SetBinHeadroom(std::uint32_t bin, std::uint32_t steps) noexcept;
 
-        void setReverb(const Reverb::Listener& listener)
+        void SetReverb(const Reverb::Listener& properties)
         {
-            m_Reverb.set(listener);
+            reverb.Set(properties);
         }
 
-        void render(std::span<float> frames, std::uint32_t channels) override;
+        void Render(std::span<float> frames, std::uint32_t channels) override;
 
     private:
         // A voice's level on one output, or on the reverb send, ramped across the block.
@@ -122,23 +122,23 @@ namespace runner::apu
             std::uint32_t End;
         };
 
-        Gains levelsOf(const Voice& voice, const Placement& placement) const;
-        void mixVoice(VoiceID id, Voice& voice, float* out, float* send, std::uint32_t frames);
-        bool streamFrame(VoiceID id, Voice& voice, float samples[2]);
-        bool bufferFrame(Voice& voice, const Region& region, float samples[2]);
-        float sample(Voice& voice, bjit::guest::Address data, std::uint32_t frame, std::uint32_t channel);
-        const std::int16_t* decodedBlock(Voice& voice, std::int64_t block);
+        Gains LevelsOf(const Voice& voice, const Placement& placement) const;
+        void MixVoice(VoiceID id, Voice& voice, float* out, float* reverbSend, std::uint32_t frames);
+        bool StreamFrame(VoiceID id, Voice& voice, float samples[2]);
+        bool BufferFrame(Voice& voice, const Region& region, float samples[2]);
+        float Sample(Voice& voice, bjit::guest::Address data, std::uint32_t frame, std::uint32_t channel);
+        const std::int16_t* DecodedBlock(Voice& voice, std::int64_t block);
 
-        std::mutex m_Mutex;
-        std::unordered_map<VoiceID, std::unique_ptr<Voice>> m_Voices;
-        PacketListener* m_PacketListener = nullptr;
-        Listener3D m_Listener;
-        Reverb m_Reverb;
-        std::array<std::uint8_t, MixBinCount> m_BinHeadroom{};
-        bool m_Surround = false;
-        bool m_Mono = false;
-        bool m_Headphones = false;
-        std::vector<float> m_Mix;
-        std::vector<float> m_Send;
+        std::mutex mutex;
+        std::unordered_map<VoiceID, std::unique_ptr<Voice>> voices;
+        PacketListener* packetListener = nullptr;
+        Listener3D listener;
+        Reverb reverb;
+        std::array<std::uint8_t, MixBinCount> binHeadroom{};
+        bool surround = false;
+        bool mono = false;
+        bool headphones = false;
+        std::vector<float> mix;
+        std::vector<float> send;
     };
 }

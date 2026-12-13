@@ -24,7 +24,7 @@ namespace runner::runtime
         constexpr const char* EnabledFile = "enabled.json";
         constexpr const char* BundledFolder = "bundled";
 
-        std::optional<nlohmann::json> readJSON(const fs::path& path)
+        std::optional<nlohmann::json> ReadJSON(const fs::path& path)
         {
             std::ifstream input(path);
             if (!input)
@@ -36,10 +36,10 @@ namespace runner::runtime
         }
 
         // The versions enabled.json pins, by lowercase UUID.
-        std::map<std::string, std::string> pinnedVersions(const fs::path& mods)
+        std::map<std::string, std::string> PinnedVersions(const fs::path& mods)
         {
             std::map<std::string, std::string> pins;
-            const std::optional<nlohmann::json> document = readJSON(mods / EnabledFile);
+            const std::optional<nlohmann::json> document = ReadJSON(mods / EnabledFile);
             if (!document || !document->is_object() || !document->contains("versions") || !(*document)["versions"].is_object())
             {
                 return pins;
@@ -61,14 +61,14 @@ namespace runner::runtime
 
         // The package's library for this system, as its manifest's "executables" names it: a
         // file in the package's own folder.
-        std::optional<std::string> executable(const nlohmann::json& manifest)
+        std::optional<std::string> Executable(const nlohmann::json& manifest)
         {
             const auto executables = manifest.find("executables");
             if (executables == manifest.end() || !executables->is_object())
             {
                 return std::nullopt;
             }
-            const auto file = executables->find(std::string(platform::SharedLibrary::systemName()));
+            const auto file = executables->find(std::string(platform::SharedLibrary::GetSystemName()));
             if (file == executables->end() || !file->is_string())
             {
                 return std::nullopt;
@@ -82,18 +82,18 @@ namespace runner::runtime
         }
 
         // The runtime in folder, if it is one for this system.
-        std::optional<RuntimePackage> readPackage(const fs::path& folder, bool bundled, const std::map<std::string, std::string>& pins)
+        std::optional<RuntimePackage> ReadPackage(const fs::path& folder, bool bundled, const std::map<std::string, std::string>& pins)
         {
-            const std::optional<nlohmann::json> manifest = readJSON(folder / ManifestFile);
+            const std::optional<nlohmann::json> manifest = ReadJSON(folder / ManifestFile);
             if (!manifest || !manifest->is_object())
             {
                 if (fs::exists(folder / ManifestFile))
                 {
-                    logLine("mods: {}: not a JSON object", (folder / ManifestFile).string());
+                    LogLine("mods: {}: not a JSON object", (folder / ManifestFile).string());
                 }
                 return std::nullopt;
             }
-            const std::optional<std::string> library = manifest->value("is_runtime", false) ? executable(*manifest) : std::nullopt;
+            const std::optional<std::string> library = manifest->value("is_runtime", false) ? Executable(*manifest) : std::nullopt;
             if (!library)
             {
                 return std::nullopt;
@@ -108,15 +108,15 @@ namespace runner::runtime
             {
                 return static_cast<char>(std::tolower(c));
             });
-            const std::optional<ModVersion> version = ModVersion::parse(package.VersionText);
+            const std::optional<ModVersion> version = ModVersion::Parse(package.VersionText);
             if (package.ID.empty() || package.UUID.empty() || !version)
             {
-                logLine("mods: runtime at {}: id, uuid or version (1.0.0) missing", folder.string());
+                LogLine("mods: runtime at {}: id, uuid or version (1.0.0) missing", folder.string());
                 return std::nullopt;
             }
             if (!fs::is_regular_file(package.Library))
             {
-                logLine("mods: runtime at {}: {} missing", folder.string(), package.Library.filename().string());
+                LogLine("mods: runtime at {}: {} missing", folder.string(), package.Library.filename().string());
                 return std::nullopt;
             }
             package.Version = *version;
@@ -127,9 +127,9 @@ namespace runner::runtime
         }
     }
 
-    std::vector<RuntimePackage> RuntimePackage::find(const fs::path& mods)
+    std::vector<RuntimePackage> RuntimePackage::Find(const fs::path& mods)
     {
-        const std::map<std::string, std::string> pins = pinnedVersions(mods);
+        const std::map<std::string, std::string> pins = PinnedVersions(mods);
         const fs::path bundled = mods / BundledFolder;
         std::map<std::pair<std::string, std::string>, std::vector<RuntimePackage>> runtimes;
         for (const fs::path& root : { mods, bundled })
@@ -141,7 +141,7 @@ namespace runner::runtime
                 {
                     continue;
                 }
-                if (std::optional<RuntimePackage> package = readPackage(entry->path(), root == bundled, pins))
+                if (std::optional<RuntimePackage> package = ReadPackage(entry->path(), root == bundled, pins))
                 {
                     runtimes[{ package->ID, package->UUID }].push_back(std::move(*package));
                 }

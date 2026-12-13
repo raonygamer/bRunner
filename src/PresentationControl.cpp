@@ -32,122 +32,122 @@ namespace runner
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 
-    PresentationControl::PresentationControl(bjit::guest::Machine& recompiler, platform::Window* window, render::Renderer& renderer, nv2a::GPU& gpu, platform::AudioOutput& audio, d3d::Direct3D& direct3D, bool uncapped) :
-        m_Recompiler(recompiler),
-        m_Window(window),
-        m_Renderer(renderer),
-        m_GPU(gpu),
-        m_Audio(audio),
-        m_Direct3D(direct3D),
-        m_Uncapped(uncapped),
-        m_Watcher([this](std::stop_token stop)
+    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU& emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited) :
+        machine(guestMachine),
+        window(hostWindow),
+        renderer(hostRenderer),
+        gpu(emulatedGPU),
+        audio(audioOutput),
+        direct3D(d3dReplacement),
+        uncapped(unlimited),
+        watcher([this](std::stop_token stop)
     {
-        platform::nameThisThread("Presentation");
-        watch(stop);
+        platform::NameThisThread("Presentation");
+        Watch(stop);
     })
     {
         // The frames' colours are changed as they are shown, on the renderer's own thread.
-        const render::ShaderHandle display = m_Renderer.createShader(render::ShaderStage::Vertex, shader::nv2a::writeDisplayVertexShader());
-        m_Renderer.setColourFilter(display, m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeColourMatrixFragmentShader()));
-        if (m_Renderer.capabilities().HDROutput)
+        const render::ShaderHandle display = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteDisplayVertexShader());
+        renderer.SetColourFilter(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteColourMatrixFragmentShader()));
+        if (renderer.GetCapabilities().HDROutput)
         {
-            m_Renderer.setHDREncoder(display, m_Renderer.createShader(render::ShaderStage::Fragment, shader::nv2a::writeHDR10FragmentShader()));
+            renderer.SetHDREncoder(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteHDR10FragmentShader()));
         }
     }
 
     PresentationControl::~PresentationControl()
     {
-        m_Watcher.request_stop();
-        m_Watcher.join();
-        release();
+        watcher.request_stop();
+        watcher.join();
+        Release();
     }
 
-    void PresentationControl::setPauseUnfocused(bool pausing) noexcept
+    void PresentationControl::SetPauseUnfocused(bool pausing) noexcept
     {
-        m_PauseUnfocused = pausing;
+        pauseUnfocused = pausing;
     }
 
-    void PresentationControl::setColourMatrix(std::optional<std::array<float, 9>> matrix)
+    void PresentationControl::SetColourMatrix(std::optional<std::array<float, 9>> matrix)
     {
-        m_Renderer.setColourMatrix(matrix);
+        renderer.SetColourMatrix(matrix);
     }
 
-    float PresentationControl::framesPerSecond() const noexcept
+    float PresentationControl::GetFramesPerSecond() const noexcept
     {
-        return m_FramesPerSecond.load(std::memory_order_relaxed);
+        return framesPerSecond.load(std::memory_order_relaxed);
     }
 
-    void PresentationControl::requestExit() noexcept
+    void PresentationControl::RequestExit() noexcept
     {
-        release();
-        m_Recompiler.RequestStop();
+        Release();
+        machine.RequestStop();
     }
 
-    void PresentationControl::requestRestart() noexcept
+    void PresentationControl::RequestRestart() noexcept
     {
-        platform::requestRestart();
-        requestExit();
+        platform::RequestRestart();
+        RequestExit();
     }
 
-    void PresentationControl::setRenderResolution(std::uint32_t percent) noexcept
+    void PresentationControl::SetRenderResolution(std::uint32_t percent) noexcept
     {
-        m_RenderPercent.store(percent, std::memory_order_relaxed);
-        applyRenderResolution();
+        renderPercent.store(percent, std::memory_order_relaxed);
+        ApplyRenderResolution();
     }
 
-    void PresentationControl::setInterfaceDrawing(bool drawing)
+    void PresentationControl::SetInterfaceDrawing(bool drawing)
     {
-        m_Direct3D.setInterface(drawing);
+        direct3D.SetInterface(drawing);
     }
 
-    void PresentationControl::repeatFrame()
+    void PresentationControl::RepeatFrame()
     {
-        m_Direct3D.repeatFrame();
+        direct3D.RepeatFrame();
     }
 
-    std::array<std::uint32_t, 2> PresentationControl::interfaceSize() const noexcept
+    std::array<std::uint32_t, 2> PresentationControl::GetInterfaceSize() const noexcept
     {
-        return fittedPicture();
+        return GetFittedPicture();
     }
 
-    std::uint32_t PresentationControl::createNativeImage(std::uint32_t width, std::uint32_t height)
+    std::uint32_t PresentationControl::CreateNativeImage(std::uint32_t width, std::uint32_t height)
     {
-        return m_Direct3D.createNativeImage({ width, height });
+        return direct3D.CreateNativeImage({ width, height });
     }
 
-    void PresentationControl::updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
+    void PresentationControl::UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
-        m_Direct3D.updateNativeImage(image, texels, rowPitch);
+        direct3D.UpdateNativeImage(image, texels, rowPitch);
     }
 
-    void PresentationControl::destroyNativeImage(std::uint32_t image)
+    void PresentationControl::DestroyNativeImage(std::uint32_t image)
     {
-        m_Direct3D.destroyNativeImage(image);
+        direct3D.DestroyNativeImage(image);
     }
 
-    void PresentationControl::drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+    void PresentationControl::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
     {
-        m_Direct3D.drawNative(image, vertices, clip);
+        direct3D.DrawNative(image, vertices, clip);
     }
 
-    std::array<std::uint32_t, 2> PresentationControl::outputSize() const noexcept
+    std::array<std::uint32_t, 2> PresentationControl::GetOutputSize() const noexcept
     {
-        if (!m_Window)
+        if (!window)
         {
             return {};
         }
-        const platform::PixelSize size = m_Window->pixelSize();
+        const platform::PixelSize size = window->GetPixelSize();
         return { size.Width, size.Height };
     }
 
-    std::vector<DisplayInfo> PresentationControl::displays() const
+    std::vector<DisplayInfo> PresentationControl::GetDisplays() const
     {
         std::vector<DisplayInfo> result;
-        if (!m_Window)
+        if (!window)
         {
             return result;
         }
-        for (const platform::DisplayInfo& display : m_Window->displays())
+        for (const platform::DisplayInfo& display : window->GetDisplays())
         {
             DisplayInfo info{ display.Name, display.Number, display.Primary, { display.Desktop.Width, display.Desktop.Height }, {} };
             for (const platform::PixelSize mode : display.Modes)
@@ -159,72 +159,72 @@ namespace runner
         return result;
     }
 
-    void PresentationControl::placeWindow(const WindowPlacement& placement)
+    void PresentationControl::PlaceWindow(const WindowPlacement& placement)
     {
-        if (!m_Window)
+        if (!window)
         {
             return;
         }
         static_assert(static_cast<int>(WindowMode::Windowed) == static_cast<int>(platform::WindowMode::Windowed));
-        m_Window->place({ placement.Display, static_cast<platform::WindowMode>(placement.Mode), { placement.Size[0], placement.Size[1] } });
+        window->Place({ placement.Display, static_cast<platform::WindowMode>(placement.Mode), { placement.Size[0], placement.Size[1] } });
     }
 
-    void PresentationControl::setVerticalSync(bool on) noexcept
+    void PresentationControl::SetVerticalSync(bool on) noexcept
     {
-        m_Renderer.setVerticalSync(on && !m_Uncapped);
+        renderer.SetVerticalSync(on && !uncapped);
     }
 
-    void PresentationControl::setFrameLimit(std::uint32_t framesPerSecond) noexcept
+    void PresentationControl::SetFrameLimit(std::uint32_t limit) noexcept
     {
-        m_FrameLimit.store(framesPerSecond, std::memory_order_relaxed);
-        applyFrameLimit();
+        frameLimit.store(limit, std::memory_order_relaxed);
+        ApplyFrameLimit();
     }
 
-    void PresentationControl::applyFrameLimit() noexcept
+    void PresentationControl::ApplyFrameLimit() noexcept
     {
-        std::uint32_t limit = m_Uncapped ? 0 : m_FrameLimit.load(std::memory_order_relaxed);
+        std::uint32_t limit = uncapped ? 0 : frameLimit.load(std::memory_order_relaxed);
         if (limit == RefreshRateLimit)
         {
             // None where the rate is unknown, as without a window.
-            const float rate = m_Window ? m_Window->refreshRate() : 0.f;
+            const float rate = window ? window->GetRefreshRate() : 0.f;
             limit = rate >= 1.f ? static_cast<std::uint32_t>(std::lround(rate)) : 0;
         }
-        m_Direct3D.setFrameLimit(limit);
+        direct3D.SetFrameLimit(limit);
     }
 
-    bool PresentationControl::hdrAvailable() const noexcept
+    bool PresentationControl::IsHDRAvailable() const noexcept
     {
-        return m_Renderer.capabilities().HDROutput && m_Window && m_Window->hdr().Enabled;
+        return renderer.GetCapabilities().HDROutput && window && window->GetHDR().Enabled;
     }
 
-    void PresentationControl::setHDROutput(bool on, HDRGrading grading) noexcept
+    void PresentationControl::SetHDROutput(bool on, HDRGrading grading) noexcept
     {
-        m_HDRGrading.store(grading, std::memory_order_relaxed);
-        m_HDROn.store(on, std::memory_order_relaxed);
-        applyHDROutput();
+        hdrGrading.store(grading, std::memory_order_relaxed);
+        hdrOn.store(on, std::memory_order_relaxed);
+        ApplyHDROutput();
     }
 
-    void PresentationControl::setTargetResampling(nv2a::TargetResampling policy) noexcept
+    void PresentationControl::SetTargetResampling(nv2a::TargetResampling policy) noexcept
     {
-        m_GPU.setTargetResampling(policy);
+        gpu.SetTargetResampling(policy);
     }
 
-    std::uint32_t PresentationControl::attachTextureMaterial(nv2a::TextureMaterial material)
+    std::uint32_t PresentationControl::AttachTextureMaterial(nv2a::TextureMaterial material)
     {
-        return m_GPU.attachMaterial(std::move(material));
+        return gpu.AttachMaterial(std::move(material));
     }
 
-    void PresentationControl::detachTextureMaterial(std::uint32_t material)
+    void PresentationControl::DetachTextureMaterial(std::uint32_t material)
     {
-        m_GPU.detachMaterial(material);
+        gpu.DetachMaterial(material);
     }
 
-    void PresentationControl::setTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters)
+    void PresentationControl::SetTextureMaterialParameters(std::uint32_t material, nv2a::MaterialParameters parameters)
     {
-        m_GPU.setMaterialParameters(material, parameters);
+        gpu.SetMaterialParameters(material, parameters);
     }
 
-    void PresentationControl::applyHDROutput() noexcept
+    void PresentationControl::ApplyHDROutput() noexcept
     {
         // Where the system does not say: an SDR white and a peak most HDR displays show.
         constexpr float DefaultPaperWhite = 200.f;
@@ -234,32 +234,32 @@ namespace runner
         // The system's SDR white is in units of scRGB's 80 nits.
         constexpr float WhiteUnit = 80.f;
         std::optional<render::HDROutput> output;
-        if (m_HDROn.load(std::memory_order_relaxed) && hdrAvailable())
+        if (hdrOn.load(std::memory_order_relaxed) && IsHDRAvailable())
         {
-            const platform::WindowHDR hdr = m_Window->hdr();
+            const platform::WindowHDR hdr = window->GetHDR();
             render::HDROutput wanted;
             wanted.PaperWhite = hdr.SDRWhite > 1.f ? hdr.SDRWhite * WhiteUnit : DefaultPaperWhite;
             const float peak = wanted.PaperWhite * hdr.Headroom;
             wanted.Peak = hdr.Headroom > 1.f && peak <= MostPeak ? peak : DefaultPeak;
-            wanted.ExpandHighlights = m_HDRGrading.load(std::memory_order_relaxed) == HDRGrading::ExpandHighlights;
+            wanted.ExpandHighlights = hdrGrading.load(std::memory_order_relaxed) == HDRGrading::ExpandHighlights;
             output = wanted;
         }
-        const std::lock_guard lock(m_HDRMutex);
-        if (output != m_HDROutput)
+        const std::lock_guard lock(hdrMutex);
+        if (output != hdrOutput)
         {
-            m_HDROutput = output;
-            m_Renderer.setHDROutput(output);
+            hdrOutput = output;
+            renderer.SetHDROutput(output);
             if (output)
             {
-                logLine("presentation: HDR, paper white {:.0f} nits, peak {:.0f} nits", output->PaperWhite, output->Peak);
+                LogLine("presentation: HDR, paper white {:.0f} nits, peak {:.0f} nits", output->PaperWhite, output->Peak);
             }
         }
     }
 
-    std::array<std::uint32_t, 2> PresentationControl::fittedPicture() const noexcept
+    std::array<std::uint32_t, 2> PresentationControl::GetFittedPicture() const noexcept
     {
-        const auto [width, height] = outputSize();
-        const float aspect = m_Renderer.displayAspect();
+        const auto [width, height] = GetOutputSize();
+        const float aspect = renderer.GetDisplayAspect();
         if (width == 0 || height == 0 || aspect <= 0.f)
         {
             return {};
@@ -268,44 +268,44 @@ namespace runner
         return { static_cast<std::uint32_t>(shown), static_cast<std::uint32_t>(shown / aspect) };
     }
 
-    void PresentationControl::applyRenderResolution() noexcept
+    void PresentationControl::ApplyRenderResolution() noexcept
     {
-        const std::uint32_t percent = m_RenderPercent.load(std::memory_order_relaxed);
-        const auto [width, height] = outputSize();
+        const std::uint32_t percent = renderPercent.load(std::memory_order_relaxed);
+        const auto [width, height] = GetOutputSize();
         // The interface at the picture's size in the window, as presentation fits it.
-        if (const auto [shownWidth, shownHeight] = fittedPicture(); shownWidth != 0 && shownHeight != 0)
+        if (const auto [shownWidth, shownHeight] = GetFittedPicture(); shownWidth != 0 && shownHeight != 0)
         {
-            m_GPU.setInterfaceSize({ shownWidth, shownHeight });
+            gpu.SetInterfaceSize({ shownWidth, shownHeight });
         }
         if (percent == 0)
         {
-            m_GPU.setRenderHeight(0);
+            gpu.SetRenderHeight(0);
         }
         else if (height != 0)
         {
             // While minimized, the last height stays.
-            m_GPU.setRenderHeight(static_cast<std::uint32_t>(std::uint64_t{ height } * percent / 100));
+            gpu.SetRenderHeight(static_cast<std::uint32_t>(std::uint64_t{ height } * percent / 100));
         }
     }
 
-    void PresentationControl::release() noexcept
+    void PresentationControl::Release() noexcept
     {
-        m_Released = true;
-        m_Direct3D.hold(false);
-        m_Audio.setPaused(false);
+        released = true;
+        direct3D.Hold(false);
+        audio.SetPaused(false);
     }
 
-    void PresentationControl::watch(std::stop_token stop)
+    void PresentationControl::Watch(std::stop_token stop)
     {
         std::uint64_t lastSwaps = 0;
         Clock::time_point lastFrame = Clock::now();
         std::uint64_t spanSwaps = 0;
         Clock::time_point spanStart = lastFrame;
         bool held = false;
-        while (!stop.stop_requested() && !m_Released)
+        while (!stop.stop_requested() && !released)
         {
             const Clock::time_point now = Clock::now();
-            const std::uint64_t swaps = m_Direct3D.swaps();
+            const std::uint64_t swaps = direct3D.GetSwaps();
             if (swaps != lastSwaps)
             {
                 lastSwaps = swaps;
@@ -314,23 +314,23 @@ namespace runner
             if (now - spanStart >= RateSpan)
             {
                 const float seconds = std::chrono::duration<float>(now - spanStart).count();
-                m_FramesPerSecond.store(static_cast<float>(swaps - spanSwaps) / seconds, std::memory_order_relaxed);
+                framesPerSecond.store(static_cast<float>(swaps - spanSwaps) / seconds, std::memory_order_relaxed);
                 spanSwaps = swaps;
                 spanStart = now;
             }
-            const bool hold = m_PauseUnfocused && m_Window && !m_Window->focused();
+            const bool hold = pauseUnfocused && window && !window->IsFocused();
             if (hold != held)
             {
                 held = hold;
-                m_Direct3D.hold(hold);
-                logLine("presentation: {} while unfocused", hold ? "paused" : "running");
+                direct3D.Hold(hold);
+                LogLine("presentation: {} while unfocused", hold ? "paused" : "running");
             }
             // The window may have been resized, or moved to another display.
-            applyRenderResolution();
-            applyFrameLimit();
-            applyHDROutput();
+            ApplyRenderResolution();
+            ApplyFrameLimit();
+            ApplyHDROutput();
             const bool stalled = swaps != 0 && now - lastFrame > Stalled;
-            m_Audio.setPaused(!m_Released && (hold || stalled));
+            audio.SetPaused(!released && (hold || stalled));
             std::this_thread::sleep_for(WatchInterval);
         }
     }

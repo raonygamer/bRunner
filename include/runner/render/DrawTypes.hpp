@@ -255,7 +255,7 @@ namespace runner::render
         friend bool operator==(const PipelineDescription&, const PipelineDescription&) = default;
     };
 
-    RUNNER_API std::size_t hashOf(const PipelineDescription& description) noexcept;
+    RUNNER_API std::size_t HashOf(const PipelineDescription& description) noexcept;
 
     struct StencilState
     {

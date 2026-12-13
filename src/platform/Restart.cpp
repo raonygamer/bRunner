@@ -8,16 +8,16 @@ namespace runner::platform
 {
     namespace
     {
-        std::atomic<bool> s_Requested = false;
+        std::atomic<bool> Requested = false;
     }
 
-    void requestRestart() noexcept
+    void RequestRestart() noexcept
     {
-        s_Requested.store(true);
+        Requested.store(true);
     }
 
-    bool restartRequested() noexcept
+    bool IsRestartRequested() noexcept
     {
-        return s_Requested.load();
+        return Requested.load();
     }
 }

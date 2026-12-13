@@ -5,7 +5,7 @@
 
 namespace runner::platform
 {
-    void writeLogLine(std::string_view line)
+    void WriteLogLine(std::string_view line)
     {
         __android_log_write(ANDROID_LOG_INFO, "bRunner", std::string(line).c_str());
     }

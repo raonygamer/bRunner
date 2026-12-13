@@ -8,7 +8,7 @@
 
 namespace runner::platform
 {
-    std::vector<std::filesystem::path> adoptBlackoutData()
+    std::vector<std::filesystem::path> AdoptBlackoutData()
     {
         std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moves;
         // Both in the one folder.
@@ -25,10 +25,10 @@ namespace runner::platform
         {
             moves.emplace_back(dataHome / "blackout", dataHome / "brunner");
         }
-        return moveFolders(moves);
+        return MoveFolders(moves);
     }
 
-    std::filesystem::path perfMapPath()
+    std::filesystem::path GetPerfMapPath()
     {
         return std::format("/tmp/perf-{}.map", getpid());
     }

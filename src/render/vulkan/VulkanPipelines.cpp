@@ -24,7 +24,7 @@ namespace runner::render
         // Records of shaders not seen for a while are dropped past this many.
         constexpr std::size_t RecordLimit = 8192;
 
-        VkFormat vertexFormat(VertexFormat format)
+        VkFormat ToVkFormat(VertexFormat format)
         {
             const std::uint32_t count = std::clamp<std::uint32_t>(format.Count, 1, 4) - 1;
             switch (format.Type)
@@ -45,7 +45,7 @@ namespace runner::render
             return VK_FORMAT_UNDEFINED;
         }
 
-        VkPrimitiveTopology vulkanTopology(Topology topology)
+        VkPrimitiveTopology VulkanTopology(Topology topology)
         {
             switch (topology)
             {
@@ -65,7 +65,7 @@ namespace runner::render
             return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
         }
 
-        VkBlendFactor vulkanBlendFactor(BlendFactor factor)
+        VkBlendFactor VulkanBlendFactor(BlendFactor factor)
         {
             switch (factor)
             {
@@ -103,7 +103,7 @@ namespace runner::render
             return VK_BLEND_FACTOR_ONE;
         }
 
-        VkBlendOp vulkanBlendOperation(BlendOperation operation)
+        VkBlendOp VulkanBlendOperation(BlendOperation operation)
         {
             switch (operation)
             {
@@ -121,7 +121,7 @@ namespace runner::render
             return VK_BLEND_OP_ADD;
         }
 
-        std::uint64_t contentHash(std::span<const std::uint32_t> code) noexcept
+        std::uint64_t ContentHash(std::span<const std::uint32_t> code) noexcept
         {
             // FNV-1a over words.
             std::uint64_t hash = 0xCBF29CE484222325ull;
@@ -134,7 +134,7 @@ namespace runner::render
 
         // Writes a file beside path and renames it over, so that a crash leaves the old one
         // whole.
-        void replaceFile(const std::filesystem::path& path, std::span<const char> data)
+        void ReplaceFile(const std::filesystem::path& path, std::span<const char> data)
         {
             std::filesystem::path partial = path;
             partial += ".partial";
@@ -150,7 +150,7 @@ namespace runner::render
             std::filesystem::rename(partial, path, error);
         }
 
-        std::vector<char> readFile(const std::filesystem::path& path)
+        std::vector<char> ReadFile(const std::filesystem::path& path)
         {
             std::ifstream file(path, std::ios::binary);
             return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
@@ -159,85 +159,85 @@ namespace runner::render
 
     std::size_t VulkanPipelines::RecordHash::operator()(const Record& record) const noexcept
     {
-        return hashOf(record.Description) ^ (record.VertexShader * 0x9E3779B97F4A7C15ull) ^ record.FragmentShader;
+        return HashOf(record.Description) ^ (record.VertexShader * 0x9E3779B97F4A7C15ull) ^ record.FragmentShader;
     }
 
-    VulkanPipelines::VulkanPipelines(const VulkanLoader& vulkan, const Settings& settings) :
-        m_Vulkan(vulkan),
-        m_Settings(settings)
+    VulkanPipelines::VulkanPipelines(const VulkanLoader& loader, const Settings& deviceSettings) :
+        vulkan(loader),
+        settings(deviceSettings)
     {
-        loadCache();
-        loadRecords();
+        LoadCache();
+        LoadRecords();
         // The workers make pipelines ahead of draws; a draw that needs one first makes it.
-        const std::uint32_t workers = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 4u);
-        for (std::uint32_t i = 0; i < workers; i++)
+        const std::uint32_t workerCount = std::clamp(std::thread::hardware_concurrency() / 4, 1u, 4u);
+        for (std::uint32_t i = 0; i < workerCount; i++)
         {
-            m_Workers.emplace_back([this, i](std::stop_token stop)
+            workers.emplace_back([this, i](std::stop_token stop)
             {
-                platform::nameThisThread(std::format("Shader Thread {}", i + 1));
-                work(stop);
+                platform::NameThisThread(std::format("Shader Thread {}", i + 1));
+                RunWorker(stop);
             });
         }
     }
 
     VulkanPipelines::~VulkanPipelines()
     {
-        for (std::jthread& worker : m_Workers)
+        for (std::jthread& worker : workers)
         {
             worker.request_stop();
         }
-        m_QueueChanged.notify_all();
-        m_Workers.clear();
-        for (const auto& [description, entry] : m_Entries)
+        queueChanged.notify_all();
+        workers.clear();
+        for (const auto& [description, entry] : entries)
         {
             if (entry->Pipeline)
             {
-                m_Vulkan.vkDestroyPipeline(m_Settings.Device, entry->Pipeline, nullptr);
+                vulkan.vkDestroyPipeline(settings.Device, entry->Pipeline, nullptr);
             }
         }
-        if (!m_Linked.empty())
+        if (!linked.empty())
         {
-            logLine("vulkan: {} pipelines linked for fallback shaders", m_Linked.size());
+            LogLine("vulkan: {} pipelines linked for fallback shaders", linked.size());
         }
         // Linked pipelines go before the libraries they were linked from.
-        for (const auto* pipelines : { &m_Linked, &m_InputLibraries, &m_OutputLibraries })
+        for (const auto* pipelines : { &linked, &inputLibraries, &outputLibraries })
         {
             for (const auto& [description, pipeline] : *pipelines)
             {
                 if (pipeline)
                 {
-                    m_Vulkan.vkDestroyPipeline(m_Settings.Device, pipeline, nullptr);
+                    vulkan.vkDestroyPipeline(settings.Device, pipeline, nullptr);
                 }
             }
         }
-        for (const auto& [shader, library] : m_Libraries)
+        for (const auto& [shader, library] : libraries)
         {
             if (library->Pipeline)
             {
-                m_Vulkan.vkDestroyPipeline(m_Settings.Device, library->Pipeline, nullptr);
+                vulkan.vkDestroyPipeline(settings.Device, library->Pipeline, nullptr);
             }
         }
-        saveCache();
-        saveRecords();
-        if (m_Cache)
+        SaveCache();
+        SaveRecords();
+        if (cache)
         {
-            m_Vulkan.vkDestroyPipelineCache(m_Settings.Device, m_Cache, nullptr);
+            vulkan.vkDestroyPipelineCache(settings.Device, cache, nullptr);
         }
     }
 
-    void VulkanPipelines::addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code, ShaderStage stage)
+    void VulkanPipelines::AddShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code, ShaderStage stage)
     {
-        const std::uint64_t hash = contentHash(code);
-        m_Shaders[shader.Value] = { module, hash, stage };
-        m_ShadersByHash[hash] = shader;
+        const std::uint64_t hash = ContentHash(code);
+        shaders[shader.Value] = { module, hash, stage };
+        shadersByHash[hash] = shader;
 
         // The recorded pipelines this shader completes, made in the background.
-        const auto [first, last] = m_Waiting.equal_range(hash);
+        const auto [first, last] = waiting.equal_range(hash);
         std::vector<Record> ready;
         for (auto it = first; it != last; ++it)
         {
             const Record& record = it->second;
-            if (m_ShadersByHash.contains(record.VertexShader) && m_ShadersByHash.contains(record.FragmentShader))
+            if (shadersByHash.contains(record.VertexShader) && shadersByHash.contains(record.FragmentShader))
             {
                 ready.push_back(record);
             }
@@ -252,39 +252,39 @@ namespace runner::render
             // Each record waits under both of its shaders.
             for (const std::uint64_t key : { record.VertexShader, record.FragmentShader })
             {
-                const auto [from, to] = m_Waiting.equal_range(key);
+                const auto [from, to] = waiting.equal_range(key);
                 for (auto it = from; it != to; ++it)
                 {
                     if (it->second == record)
                     {
-                        m_Waiting.erase(it);
+                        waiting.erase(it);
                         break;
                     }
                 }
             }
-            m_Records[record] = true;
+            records[record] = true;
             PipelineDescription description = record.Description;
-            description.VertexShader = m_ShadersByHash.at(record.VertexShader);
-            description.FragmentShader = m_ShadersByHash.at(record.FragmentShader);
-            if (!m_Entries.contains(description))
+            description.VertexShader = shadersByHash.at(record.VertexShader);
+            description.FragmentShader = shadersByHash.at(record.FragmentShader);
+            if (!entries.contains(description))
             {
-                if (Entry* entry = addEntry(description, Progress::Queued))
+                if (Entry* entry = AddEntry(description, Progress::Queued))
                 {
                     queued.push_back({ .Pipeline = entry });
                 }
             }
         }
         {
-            std::scoped_lock lock(m_QueueMutex);
-            m_Queue.insert(m_Queue.end(), queued.begin(), queued.end());
+            std::scoped_lock lock(queueMutex);
+            queue.insert(queue.end(), queued.begin(), queued.end());
         }
-        m_QueueChanged.notify_all();
+        queueChanged.notify_all();
     }
 
-    void VulkanPipelines::prepareFallback(ShaderHandle shader)
+    void VulkanPipelines::PrepareFallback(ShaderHandle shader)
     {
-        const auto it = m_Shaders.find(shader.Value);
-        if (!m_Settings.Libraries || it == m_Shaders.end() || m_Libraries.contains(shader.Value))
+        const auto it = shaders.find(shader.Value);
+        if (!settings.Libraries || it == shaders.end() || libraries.contains(shader.Value))
         {
             return;
         }
@@ -292,19 +292,19 @@ namespace runner::render
         library->Module = it->second.Module;
         library->Stage = it->second.Stage;
         Library* added = library.get();
-        m_Libraries.emplace(shader.Value, std::move(library));
+        libraries.emplace(shader.Value, std::move(library));
         {
-            std::scoped_lock lock(m_QueueMutex);
-            m_Queue.push_front({ .ShaderLibrary = added });
+            std::scoped_lock lock(queueMutex);
+            queue.push_front({ .ShaderLibrary = added });
         }
-        m_QueueChanged.notify_one();
+        queueChanged.notify_one();
     }
 
-    std::vector<VkPipeline> VulkanPipelines::removeShader(ShaderHandle shader)
+    std::vector<VkPipeline> VulkanPipelines::RemoveShader(ShaderHandle shader)
     {
         std::vector<VkPipeline> pipelines;
-        const auto it = m_Shaders.find(shader.Value);
-        if (it == m_Shaders.end())
+        const auto it = shaders.find(shader.Value);
+        if (it == shaders.end())
         {
             return pipelines;
         }
@@ -314,15 +314,15 @@ namespace runner::render
         };
         // Queued entries leave the queue, and entries a worker is making are waited for,
         // before the module goes.
-        const auto library = m_Libraries.find(shader.Value);
+        const auto library = libraries.find(shader.Value);
         {
-            std::scoped_lock lock(m_QueueMutex);
-            std::erase_if(m_Queue, [&](const Job& job)
+            std::scoped_lock lock(queueMutex);
+            std::erase_if(queue, [&](const Job& job)
             {
-                return job.Pipeline ? uses(job.Pipeline->Description) : library != m_Libraries.end() && job.ShaderLibrary == library->second.get();
+                return job.Pipeline ? uses(job.Pipeline->Description) : library != libraries.end() && job.ShaderLibrary == library->second.get();
             });
         }
-        std::erase_if(m_Linked, [&](const auto& item)
+        std::erase_if(linked, [&](const auto& item)
         {
             if (!uses(item.first))
             {
@@ -334,7 +334,7 @@ namespace runner::render
             }
             return true;
         });
-        if (library != m_Libraries.end())
+        if (library != libraries.end())
         {
             Progress queued = Progress::Queued;
             if (!library->second->State.compare_exchange_strong(queued, Progress::Made))
@@ -345,9 +345,9 @@ namespace runner::render
             {
                 pipelines.push_back(library->second->Pipeline);
             }
-            m_Libraries.erase(library);
+            libraries.erase(library);
         }
-        std::erase_if(m_Entries, [&](const auto& item)
+        std::erase_if(entries, [&](const auto& item)
         {
             Entry& entry = *item.second;
             if (!uses(entry.Description))
@@ -365,17 +365,17 @@ namespace runner::render
             }
             return true;
         });
-        if (const auto byHash = m_ShadersByHash.find(it->second.Hash); byHash != m_ShadersByHash.end() && byHash->second == shader)
+        if (const auto byHash = shadersByHash.find(it->second.Hash); byHash != shadersByHash.end() && byHash->second == shader)
         {
-            m_ShadersByHash.erase(byHash);
+            shadersByHash.erase(byHash);
         }
-        m_Shaders.erase(it);
+        shaders.erase(it);
         return pipelines;
     }
 
-    VkPipeline VulkanPipelines::pipeline(const PipelineDescription& description, bool wait)
+    VkPipeline VulkanPipelines::Pipeline(const PipelineDescription& description, bool wait)
     {
-        if (const auto it = m_Entries.find(description); it != m_Entries.end())
+        if (const auto it = entries.find(description); it != entries.end())
         {
             Entry& entry = *it->second;
             if (entry.State.load(std::memory_order_acquire) != Progress::Made)
@@ -384,11 +384,11 @@ namespace runner::render
                 {
                     return VK_NULL_HANDLE;
                 }
-                finish(entry);
+                Finish(entry);
             }
             return entry.Pipeline;
         }
-        Entry* entry = addEntry(description, wait ? Progress::Making : Progress::Queued);
+        Entry* entry = AddEntry(description, wait ? Progress::Making : Progress::Queued);
         if (!entry)
         {
             return VK_NULL_HANDLE;
@@ -397,32 +397,32 @@ namespace runner::render
         // refused again.
         Record record{
             .Description = description,
-            .VertexShader = m_Shaders.at(description.VertexShader.Value).Hash,
-            .FragmentShader = m_Shaders.at(description.FragmentShader.Value).Hash,
+            .VertexShader = shaders.at(description.VertexShader.Value).Hash,
+            .FragmentShader = shaders.at(description.FragmentShader.Value).Hash,
         };
         record.Description.VertexShader = {};
         record.Description.FragmentShader = {};
-        m_Records[record] = true;
+        records[record] = true;
         if (!wait)
         {
             // Ahead of the records of earlier runs: a draw is waiting for this one.
             {
-                std::scoped_lock lock(m_QueueMutex);
-                m_Queue.push_front({ .Pipeline = entry });
+                std::scoped_lock lock(queueMutex);
+                queue.push_front({ .Pipeline = entry });
             }
-            m_QueueChanged.notify_one();
+            queueChanged.notify_one();
             return VK_NULL_HANDLE;
         }
-        make(*entry);
+        Make(*entry);
         entry->State.store(Progress::Made, std::memory_order_release);
         return entry->Pipeline;
     }
 
-    VulkanPipelines::Entry* VulkanPipelines::addEntry(const PipelineDescription& description, Progress state)
+    VulkanPipelines::Entry* VulkanPipelines::AddEntry(const PipelineDescription& description, Progress state)
     {
-        const auto vertex = m_Shaders.find(description.VertexShader.Value);
-        const auto fragment = m_Shaders.find(description.FragmentShader.Value);
-        if (vertex == m_Shaders.end() || fragment == m_Shaders.end())
+        const auto vertex = shaders.find(description.VertexShader.Value);
+        const auto fragment = shaders.find(description.FragmentShader.Value);
+        if (vertex == shaders.end() || fragment == shaders.end())
         {
             return nullptr;
         }
@@ -432,17 +432,17 @@ namespace runner::render
         entry->FragmentModule = fragment->second.Module;
         entry->State.store(state, std::memory_order_relaxed);
         Entry* added = entry.get();
-        m_Entries.emplace(description, std::move(entry));
+        entries.emplace(description, std::move(entry));
         return added;
     }
 
-    template <typename Work>
-    void VulkanPipelines::finish(Work& work) const
+    template <typename WorkItem>
+    void VulkanPipelines::Finish(WorkItem& work) const
     {
         Progress queued = Progress::Queued;
         if (work.State.compare_exchange_strong(queued, Progress::Making, std::memory_order_acquire))
         {
-            make(work);
+            Make(work);
             work.State.store(Progress::Made, std::memory_order_release);
             work.State.notify_all();
             return;
@@ -453,23 +453,23 @@ namespace runner::render
         }
     }
 
-    void VulkanPipelines::work(std::stop_token stop)
+    void VulkanPipelines::RunWorker(std::stop_token stop)
     {
         while (true)
         {
             Job job;
             {
-                std::unique_lock lock(m_QueueMutex);
-                if (!m_QueueChanged.wait(lock, stop, [&]
+                std::unique_lock lock(queueMutex);
+                if (!queueChanged.wait(lock, stop, [&]
                 {
-                    return !m_Queue.empty();
+                    return !queue.empty();
                 }))
                 {
                     return;
                 }
-                job = m_Queue.front();
-                m_Queue.pop_front();
-                // Taken under the lock, so that removeShader sees every job either queued
+                job = queue.front();
+                queue.pop_front();
+                // Taken under the lock, so that RemoveShader sees every job either queued
                 // or being done.
                 Progress queued = Progress::Queued;
                 std::atomic<Progress>& state = job.Pipeline ? job.Pipeline->State : job.ShaderLibrary->State;
@@ -480,7 +480,7 @@ namespace runner::render
             }
             const auto run = [](const VulkanPipelines& pipelines, auto& work)
             {
-                pipelines.make(work);
+                pipelines.Make(work);
                 work.State.store(Progress::Made, std::memory_order_release);
                 work.State.notify_all();
             };
@@ -526,7 +526,7 @@ namespace runner::render
             for (std::uint32_t i = 0; i < description.AttributeCount; i++)
             {
                 const VertexAttribute& attribute = description.Attributes[i];
-                Attributes[i] = { attribute.Location, attribute.Binding, vertexFormat(attribute.Format), attribute.Offset };
+                Attributes[i] = { attribute.Location, attribute.Binding, ToVkFormat(attribute.Format), attribute.Offset };
             }
             VertexInput = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
@@ -537,7 +537,7 @@ namespace runner::render
             };
             InputAssembly = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
-                .topology = vulkanTopology(description.PrimitiveTopology),
+                .topology = VulkanTopology(description.PrimitiveTopology),
             };
             Viewport = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
@@ -559,12 +559,12 @@ namespace runner::render
             const BlendState& blend = description.Blend;
             Attachment = {
                 .blendEnable = blend.Enable ? VK_TRUE : VK_FALSE,
-                .srcColorBlendFactor = vulkanBlendFactor(blend.SourceColor),
-                .dstColorBlendFactor = vulkanBlendFactor(blend.DestinationColor),
-                .colorBlendOp = vulkanBlendOperation(blend.ColorOperation),
-                .srcAlphaBlendFactor = vulkanBlendFactor(blend.SourceAlpha),
-                .dstAlphaBlendFactor = vulkanBlendFactor(blend.DestinationAlpha),
-                .alphaBlendOp = vulkanBlendOperation(blend.AlphaOperation),
+                .srcColorBlendFactor = VulkanBlendFactor(blend.SourceColor),
+                .dstColorBlendFactor = VulkanBlendFactor(blend.DestinationColor),
+                .colorBlendOp = VulkanBlendOperation(blend.ColorOperation),
+                .srcAlphaBlendFactor = VulkanBlendFactor(blend.SourceAlpha),
+                .dstAlphaBlendFactor = VulkanBlendFactor(blend.DestinationAlpha),
+                .alphaBlendOp = VulkanBlendOperation(blend.AlphaOperation),
                 .colorWriteMask = blend.WriteMask,
             };
             const bool color = description.ColorFormat != Format::Unknown;
@@ -609,7 +609,7 @@ namespace runner::render
         };
         static constexpr std::array OutputDynamic{ VK_DYNAMIC_STATE_BLEND_CONSTANTS };
 
-        static VkPipelineDynamicStateCreateInfo dynamic(std::span<const VkDynamicState> states)
+        static VkPipelineDynamicStateCreateInfo Dynamic(std::span<const VkDynamicState> states)
         {
             return {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
@@ -634,25 +634,25 @@ namespace runner::render
         VkPipelineRenderingCreateInfo Rendering{};
     };
 
-    VkPipeline VulkanPipelines::create(const VkGraphicsPipelineCreateInfo& info, const char* what) const
+    VkPipeline VulkanPipelines::Create(const VkGraphicsPipelineCreateInfo& info, const char* what) const
     {
         VkPipeline pipeline = VK_NULL_HANDLE;
-        if (const VkResult result = m_Vulkan.vkCreateGraphicsPipelines(m_Settings.Device, m_Cache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
+        if (const VkResult result = vulkan.vkCreateGraphicsPipelines(settings.Device, cache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
         {
-            logLine("vulkan: {} creation failed: {}", what, static_cast<int>(result));
+            LogLine("vulkan: {} creation failed: {}", what, static_cast<int>(result));
             return VK_NULL_HANDLE;
         }
         return pipeline;
     }
 
-    void VulkanPipelines::make(Entry& entry) const
+    void VulkanPipelines::Make(Entry& entry) const
     {
-        Parts parts(entry.Description, m_Settings, entry.VertexModule, entry.FragmentModule);
+        Parts parts(entry.Description, settings, entry.VertexModule, entry.FragmentModule);
         const std::array stages{ parts.VertexStage, parts.FragmentStage };
         std::vector<VkDynamicState> states(Parts::PreRasterizationDynamic.begin(), Parts::PreRasterizationDynamic.end());
         states.insert(states.end(), Parts::FragmentDynamic.begin(), Parts::FragmentDynamic.end());
         states.insert(states.end(), Parts::OutputDynamic.begin(), Parts::OutputDynamic.end());
-        const VkPipelineDynamicStateCreateInfo dynamic = Parts::dynamic(states);
+        const VkPipelineDynamicStateCreateInfo dynamic = Parts::Dynamic(states);
         const VkGraphicsPipelineCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
             .pNext = &parts.Rendering,
@@ -666,24 +666,24 @@ namespace runner::render
             .pDepthStencilState = &parts.DepthStencil,
             .pColorBlendState = &parts.ColorBlend,
             .pDynamicState = &dynamic,
-            .layout = m_Settings.Layout,
+            .layout = settings.Layout,
         };
-        entry.Pipeline = create(info, "a pipeline");
+        entry.Pipeline = Create(info, "a pipeline");
     }
 
-    void VulkanPipelines::make(Library& library) const
+    void VulkanPipelines::Make(Library& library) const
     {
         // A shader's state does not depend on the rest of the description.
         const PipelineDescription none;
         const bool vertex = library.Stage == ShaderStage::Vertex;
-        Parts parts(none, m_Settings, library.Module, library.Module);
+        Parts parts(none, settings, library.Module, library.Module);
         const VkGraphicsPipelineLibraryCreateInfoEXT part{
             .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
             .pNext = &parts.Rendering,
             // Enumerators are signed where the compiler follows the Microsoft ABI.
             .flags = static_cast<VkGraphicsPipelineLibraryFlagsEXT>(vertex ? VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT : VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT),
         };
-        const VkPipelineDynamicStateCreateInfo dynamic = vertex ? Parts::dynamic(Parts::PreRasterizationDynamic) : Parts::dynamic(Parts::FragmentDynamic);
+        const VkPipelineDynamicStateCreateInfo dynamic = vertex ? Parts::Dynamic(Parts::PreRasterizationDynamic) : Parts::Dynamic(Parts::FragmentDynamic);
         const VkGraphicsPipelineCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
             .pNext = &part,
@@ -695,12 +695,12 @@ namespace runner::render
             .pMultisampleState = vertex ? nullptr : &parts.Multisample,
             .pDepthStencilState = vertex ? nullptr : &parts.DepthStencil,
             .pDynamicState = &dynamic,
-            .layout = m_Settings.Layout,
+            .layout = settings.Layout,
         };
-        library.Pipeline = create(info, "a shader library");
+        library.Pipeline = Create(info, "a shader library");
     }
 
-    VkPipeline VulkanPipelines::inputLibrary(const PipelineDescription& description)
+    VkPipeline VulkanPipelines::InputLibrary(const PipelineDescription& description)
     {
         // Keyed on the vertex input state alone.
         PipelineDescription key;
@@ -709,10 +709,10 @@ namespace runner::render
         key.BindingCount = description.BindingCount;
         std::copy_n(description.Attributes.begin(), description.AttributeCount, key.Attributes.begin());
         std::copy_n(description.Bindings.begin(), description.BindingCount, key.Bindings.begin());
-        const auto [it, inserted] = m_InputLibraries.try_emplace(key);
+        const auto [it, inserted] = inputLibraries.try_emplace(key);
         if (inserted)
         {
-            Parts parts(key, m_Settings, VK_NULL_HANDLE, VK_NULL_HANDLE);
+            Parts parts(key, settings, VK_NULL_HANDLE, VK_NULL_HANDLE);
             const VkGraphicsPipelineLibraryCreateInfoEXT part{
                 .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
                 .flags = VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT,
@@ -724,28 +724,28 @@ namespace runner::render
                 .pVertexInputState = &parts.VertexInput,
                 .pInputAssemblyState = &parts.InputAssembly,
             };
-            it->second = create(info, "a vertex input library");
+            it->second = Create(info, "a vertex input library");
         }
         return it->second;
     }
 
-    VkPipeline VulkanPipelines::outputLibrary(const PipelineDescription& description)
+    VkPipeline VulkanPipelines::OutputLibrary(const PipelineDescription& description)
     {
         // Keyed on the output state alone.
         PipelineDescription key;
         key.Blend = description.Blend;
         key.ColorFormat = description.ColorFormat;
         key.DepthFormat = description.DepthFormat;
-        const auto [it, inserted] = m_OutputLibraries.try_emplace(key);
+        const auto [it, inserted] = outputLibraries.try_emplace(key);
         if (inserted)
         {
-            Parts parts(key, m_Settings, VK_NULL_HANDLE, VK_NULL_HANDLE);
+            Parts parts(key, settings, VK_NULL_HANDLE, VK_NULL_HANDLE);
             const VkGraphicsPipelineLibraryCreateInfoEXT part{
                 .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT,
                 .pNext = &parts.Rendering,
                 .flags = VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT,
             };
-            const VkPipelineDynamicStateCreateInfo dynamic = Parts::dynamic(Parts::OutputDynamic);
+            const VkPipelineDynamicStateCreateInfo dynamic = Parts::Dynamic(Parts::OutputDynamic);
             const VkGraphicsPipelineCreateInfo info{
                 .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
                 .pNext = &part,
@@ -754,59 +754,59 @@ namespace runner::render
                 .pColorBlendState = &parts.ColorBlend,
                 .pDynamicState = &dynamic,
             };
-            it->second = create(info, "an output library");
+            it->second = Create(info, "an output library");
         }
         return it->second;
     }
 
-    VkPipeline VulkanPipelines::linked(const PipelineDescription& description)
+    VkPipeline VulkanPipelines::Linked(const PipelineDescription& description)
     {
-        if (!m_Settings.Libraries)
+        if (!settings.Libraries)
         {
             return VK_NULL_HANDLE;
         }
-        if (const auto it = m_Linked.find(description); it != m_Linked.end())
+        if (const auto it = linked.find(description); it != linked.end())
         {
             return it->second;
         }
-        const auto vertex = m_Libraries.find(description.VertexShader.Value);
-        const auto fragment = m_Libraries.find(description.FragmentShader.Value);
-        if (vertex == m_Libraries.end() || fragment == m_Libraries.end())
+        const auto vertex = libraries.find(description.VertexShader.Value);
+        const auto fragment = libraries.find(description.FragmentShader.Value);
+        if (vertex == libraries.end() || fragment == libraries.end())
         {
             return VK_NULL_HANDLE;
         }
         // Made ahead on the workers; only the first draws can find them unfinished.
-        finish(*vertex->second);
-        finish(*fragment->second);
-        const std::array libraries{ inputLibrary(description), vertex->second->Pipeline, fragment->second->Pipeline, outputLibrary(description) };
+        Finish(*vertex->second);
+        Finish(*fragment->second);
+        const std::array parts{ InputLibrary(description), vertex->second->Pipeline, fragment->second->Pipeline, OutputLibrary(description) };
         VkPipeline pipeline = VK_NULL_HANDLE;
-        if (std::ranges::none_of(libraries, [](VkPipeline library)
+        if (std::ranges::none_of(parts, [](VkPipeline library)
         {
             return library == VK_NULL_HANDLE;
         }))
         {
             const VkPipelineLibraryCreateInfoKHR linking{
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR,
-                .libraryCount = static_cast<std::uint32_t>(libraries.size()),
-                .pLibraries = libraries.data(),
+                .libraryCount = static_cast<std::uint32_t>(parts.size()),
+                .pLibraries = parts.data(),
             };
             const VkGraphicsPipelineCreateInfo info{
                 .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
                 .pNext = &linking,
-                .layout = m_Settings.Layout,
+                .layout = settings.Layout,
             };
-            pipeline = create(info, "a linked pipeline");
+            pipeline = Create(info, "a linked pipeline");
         }
-        m_Linked.emplace(description, pipeline);
+        linked.emplace(description, pipeline);
         return pipeline;
     }
 
-    void VulkanPipelines::loadCache()
+    void VulkanPipelines::LoadCache()
     {
         std::vector<char> data;
-        if (!m_Settings.Directory.empty())
+        if (!settings.Directory.empty())
         {
-            data = readFile(m_Settings.Directory / CacheFile);
+            data = ReadFile(settings.Directory / CacheFile);
         }
         // The driver checks that the data is its own, and starts empty where it is not.
         const VkPipelineCacheCreateInfo info{
@@ -814,39 +814,39 @@ namespace runner::render
             .initialDataSize = data.size(),
             .pInitialData = data.empty() ? nullptr : data.data(),
         };
-        if (m_Vulkan.vkCreatePipelineCache(m_Settings.Device, &info, nullptr, &m_Cache) != VK_SUCCESS)
+        if (vulkan.vkCreatePipelineCache(settings.Device, &info, nullptr, &cache) != VK_SUCCESS)
         {
             const VkPipelineCacheCreateInfo empty{ .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
-            m_Vulkan.vkCreatePipelineCache(m_Settings.Device, &empty, nullptr, &m_Cache);
+            vulkan.vkCreatePipelineCache(settings.Device, &empty, nullptr, &cache);
         }
     }
 
-    void VulkanPipelines::saveCache() const
+    void VulkanPipelines::SaveCache() const
     {
-        if (!m_Cache || m_Settings.Directory.empty())
+        if (!cache || settings.Directory.empty())
         {
             return;
         }
         std::size_t size = 0;
-        if (m_Vulkan.vkGetPipelineCacheData(m_Settings.Device, m_Cache, &size, nullptr) != VK_SUCCESS || size == 0)
+        if (vulkan.vkGetPipelineCacheData(settings.Device, cache, &size, nullptr) != VK_SUCCESS || size == 0)
         {
             return;
         }
         std::vector<char> data(size);
-        if (m_Vulkan.vkGetPipelineCacheData(m_Settings.Device, m_Cache, &size, data.data()) != VK_SUCCESS)
+        if (vulkan.vkGetPipelineCacheData(settings.Device, cache, &size, data.data()) != VK_SUCCESS)
         {
             return;
         }
-        replaceFile(m_Settings.Directory / CacheFile, std::span(data).first(size));
+        ReplaceFile(settings.Directory / CacheFile, std::span(data).first(size));
     }
 
-    void VulkanPipelines::loadRecords()
+    void VulkanPipelines::LoadRecords()
     {
-        if (m_Settings.Directory.empty())
+        if (settings.Directory.empty())
         {
             return;
         }
-        const std::vector<char> data = readFile(m_Settings.Directory / RecordFile);
+        const std::vector<char> data = ReadFile(settings.Directory / RecordFile);
         std::array<std::uint32_t, 3> header{};
         if (data.size() < sizeof(header))
         {
@@ -861,24 +861,24 @@ namespace runner::render
         {
             Record record;
             std::memcpy(&record, data.data() + offset, sizeof(Record));
-            if (m_Records.emplace(record, false).second)
+            if (records.emplace(record, false).second)
             {
-                m_Waiting.emplace(record.VertexShader, record);
-                m_Waiting.emplace(record.FragmentShader, record);
+                waiting.emplace(record.VertexShader, record);
+                waiting.emplace(record.FragmentShader, record);
             }
         }
     }
 
-    void VulkanPipelines::saveRecords() const
+    void VulkanPipelines::SaveRecords() const
     {
-        if (m_Settings.Directory.empty())
+        if (settings.Directory.empty())
         {
             return;
         }
         // Earlier records this run did not use are the first to go.
         std::vector<const Record*> kept;
         std::vector<const Record*> unused;
-        for (const auto& [record, used] : m_Records)
+        for (const auto& [record, used] : records)
         {
             (used ? kept : unused).push_back(&record);
         }
@@ -897,6 +897,6 @@ namespace runner::render
         {
             std::memcpy(data.data() + sizeof(header) + i * sizeof(Record), kept[i], sizeof(Record));
         }
-        replaceFile(m_Settings.Directory / RecordFile, data);
+        ReplaceFile(settings.Directory / RecordFile, data);
     }
 }

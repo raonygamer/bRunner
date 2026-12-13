@@ -38,7 +38,7 @@ namespace runner::nv2a
     class RUNNER_API GPUThread
     {
     public:
-        GPUThread(GPU& gpu, bool threaded);
+        GPUThread(GPU& emulatedGPU, bool separateThread);
         // Waits for the work recorded so far.
         ~GPUThread();
         GPUThread(const GPUThread&) = delete;
@@ -46,134 +46,134 @@ namespace runner::nv2a
 
         // Methods the title's library wrote, which may end in the middle of one: the rest of
         // it is taken from the next words.
-        void execute(std::span<const std::uint32_t> words);
+        void Execute(std::span<const std::uint32_t> words);
         // The library starts writing methods again from the push buffer's start; a method
         // still incomplete is dropped.
-        void restart();
-        void setSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
-        void setBackBuffer(bjit::guest::Address address, render::Extent size);
-        void setInterface(bool drawing);
-        void repeatFrame();
-        void drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count);
-        void drawElements(Primitive primitive, std::span<const std::uint16_t> elements);
-        void drawInline(Primitive primitive, std::span<const std::byte> vertices);
-        void setGammaRamp(std::span<const std::uint8_t, GPU::GammaEntries> red, std::span<const std::uint8_t, GPU::GammaEntries> green, std::span<const std::uint8_t, GPU::GammaEntries> blue);
-        void present(const ColorSurface& source);
+        void Restart();
+        void SetSurfaces(const ColorSurface& color, const ZetaSurface& zeta);
+        void SetBackBuffer(bjit::guest::Address address, render::Extent size);
+        void SetInterface(bool drawing);
+        void RepeatFrame();
+        void DrawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count);
+        void DrawElements(Primitive primitive, std::span<const std::uint16_t> elements);
+        void DrawInline(Primitive primitive, std::span<const std::byte> vertices);
+        void SetGammaRamp(std::span<const std::uint8_t, GPU::GammaEntries> red, std::span<const std::uint8_t, GPU::GammaEntries> green, std::span<const std::uint8_t, GPU::GammaEntries> blue);
+        void Present(const ColorSurface& source);
         // Native drawing; see GPU. The texels and vertices are copied as they are recorded.
-        void createNativeImage(std::uint32_t image, render::Extent size);
-        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
-        void destroyNativeImage(std::uint32_t image);
-        void drawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip);
+        void CreateNativeImage(std::uint32_t image, render::Extent size);
+        void UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void DestroyNativeImage(std::uint32_t image);
+        void DrawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip);
 
         // Once the layer has done the work recorded so far, the GPU has reached time: it is
         // stored at timeAddress in title memory, where the library reads it, unless that is
         // 0.
-        void reach(bjit::guest::Address timeAddress, std::uint32_t time);
+        void Reach(bjit::guest::Address timeAddress, std::uint32_t time);
         // Returns once the GPU's time has passed time, or the layer has done all the work
         // recorded, which reaches every time set.
-        void waitFor(std::uint32_t time);
+        void WaitFor(std::uint32_t time);
         // Returns once the layer has done the work recorded so far.
-        void finish();
+        void Finish();
 
         // The last time reached.
-        std::uint32_t reached() const noexcept
+        std::uint32_t GetReached() const noexcept
         {
-            return m_Reached.load(std::memory_order_acquire);
+            return reached.load(std::memory_order_acquire);
         }
 
     private:
-        struct Execute
+        struct ExecuteCommand
         {
             std::span<const std::uint32_t> Words;
         };
 
-        struct Restart
+        struct RestartCommand
         {
         };
 
-        struct SetSurfaces
+        struct SetSurfacesCommand
         {
             ColorSurface Color;
             ZetaSurface Zeta;
         };
 
-        struct SetBackBuffer
+        struct SetBackBufferCommand
         {
             bjit::guest::Address Address;
             render::Extent Size;
         };
 
-        struct SetInterface
+        struct SetInterfaceCommand
         {
             bool Drawing;
         };
 
-        struct RepeatFrame
+        struct RepeatFrameCommand
         {
         };
 
-        struct DrawArrays
+        struct DrawArraysCommand
         {
             Primitive Mode;
             std::uint32_t First;
             std::uint32_t Count;
         };
 
-        struct DrawElements
+        struct DrawElementsCommand
         {
             Primitive Mode;
             std::span<const std::uint16_t> Elements;
         };
 
-        struct DrawInline
+        struct DrawInlineCommand
         {
             Primitive Mode;
             std::span<const std::byte> Vertices;
         };
 
         // Red, green and blue, GammaEntries each.
-        struct SetGammaRamp
+        struct SetGammaRampCommand
         {
             std::span<const std::uint8_t> Ramps;
         };
 
-        struct Present
+        struct PresentCommand
         {
             ColorSurface Source;
         };
 
-        struct CreateNativeImage
+        struct CreateNativeImageCommand
         {
             std::uint32_t Image;
             render::Extent Size;
         };
 
-        struct UpdateNativeImage
+        struct UpdateNativeImageCommand
         {
             std::uint32_t Image;
             std::span<const std::byte> Texels;
             std::uint32_t RowPitch;
         };
 
-        struct DestroyNativeImage
+        struct DestroyNativeImageCommand
         {
             std::uint32_t Image;
         };
 
-        struct DrawNative
+        struct DrawNativeCommand
         {
             std::uint32_t Image;
             std::span<const NativeVertex> Vertices;
             NativeClip Clip;
         };
 
-        struct Reach
+        struct ReachCommand
         {
             bjit::guest::Address TimeAddress;
             std::uint32_t Time;
         };
 
-        using Command = std::variant<Execute, Restart, SetSurfaces, SetBackBuffer, SetInterface, RepeatFrame, DrawArrays, DrawElements, DrawInline, SetGammaRamp, Present, CreateNativeImage, UpdateNativeImage, DestroyNativeImage, DrawNative, Reach>;
+        using Command = std::variant<ExecuteCommand, RestartCommand, SetSurfacesCommand, SetBackBufferCommand, SetInterfaceCommand, RepeatFrameCommand, DrawArraysCommand, DrawElementsCommand, DrawInlineCommand, SetGammaRampCommand, PresentCommand, CreateNativeImageCommand, UpdateNativeImageCommand, DestroyNativeImageCommand, DrawNativeCommand, ReachCommand>;
 
         // Recorded work handed to the layer's thread at once, kept with its storage for the
         // batches after it.
@@ -184,40 +184,40 @@ namespace runner::nv2a
             std::uint32_t Presents = 0;
         };
 
-        void record(Command command);
+        void Record(Command command);
         // Records a Kind made of arguments where the batch keeps it, so that a draw's
         // command is written once, not built and copied in.
         template <typename Kind, typename... Arguments>
-        void emplace(Arguments&&... arguments);
+        void Emplace(Arguments&&... arguments);
         // What follows recording a command: the batch goes to the layer's thread once full.
-        void recorded(bool present);
-        std::span<const std::byte> copy(std::span<const std::byte> bytes);
-        void submit();
-        void run();
-        void execute(const Command& command);
-        void executeWords(std::span<const std::uint32_t> words);
+        void Recorded(bool present);
+        std::span<const std::byte> Copy(std::span<const std::byte> bytes);
+        void Submit();
+        void Run();
+        void Execute(const Command& command);
+        void ExecuteWords(std::span<const std::uint32_t> words);
 
-        GPU& m_GPU;
-        bool m_Threaded;
+        GPU& gpu;
+        bool threaded;
 
         // Recording, on the title's thread.
-        std::unique_ptr<Batch> m_Batch;
+        std::unique_ptr<Batch> batch;
 
         // Handed between the threads.
-        std::mutex m_Mutex;
-        std::condition_variable m_QueueChanged;
-        std::condition_variable m_Progressed;
-        std::deque<std::unique_ptr<Batch>> m_Queue;
-        std::vector<std::unique_ptr<Batch>> m_Free;
-        std::uint32_t m_QueuedPresents = 0;
-        bool m_Busy = false;
-        bool m_Stopping = false;
-        std::atomic<std::uint32_t> m_Reached{ 0 };
+        std::mutex mutex;
+        std::condition_variable queueChanged;
+        std::condition_variable progressed;
+        std::deque<std::unique_ptr<Batch>> queue;
+        std::vector<std::unique_ptr<Batch>> free;
+        std::uint32_t queuedPresents = 0;
+        bool busy = false;
+        bool stopping = false;
+        std::atomic<std::uint32_t> reached{ 0 };
 
         // On the layer's thread.
         // The start of a method the words so far ended inside.
-        std::vector<std::uint32_t> m_Incomplete;
-        bool m_ReportedUnsupported = false;
-        std::thread m_Thread;
+        std::vector<std::uint32_t> incomplete;
+        bool reportedUnsupported = false;
+        std::thread thread;
     };
 }

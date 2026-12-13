@@ -18,64 +18,64 @@ namespace runner::tests
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
 
-            void frameBegin(render::Backend&, const render::FrameInfo& frame) override
+            void FrameBegin(render::Backend&, const render::FrameInfo& frame) override
             {
                 Events.push_back("frame " + std::to_string(frame.Index));
             }
 
-            void passBegin(render::Backend&, const render::PassInfo& pass) override
+            void PassBegin(render::Backend&, const render::PassInfo& pass) override
             {
                 Events.push_back("pass " + std::to_string(pass.Index));
                 Passes.push_back(pass);
             }
 
-            void passEnd(render::Backend&, const render::PassInfo& pass) override
+            void PassEnd(render::Backend&, const render::PassInfo& pass) override
             {
                 Events.push_back("end " + std::to_string(pass.Index));
             }
 
-            void present(render::Backend&, const render::PresentInfo&) override
+            void Present(render::Backend&, const render::PresentInfo&) override
             {
                 Events.push_back("present");
             }
 
-            void frameEnd(render::Backend&, const render::FrameInfo& frame) override
+            void FrameEnd(render::Backend&, const render::FrameInfo& frame) override
             {
                 Events.push_back("frame end " + std::to_string(frame.Index));
             }
         };
 
-        nv2a::ColorSurface color(bjit::guest::Address address)
+        nv2a::ColorSurface Color(bjit::guest::Address address)
         {
             return { { address, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8_Z8R8G8B8 };
         }
 
         // Records the same frames on the render thread and on the recording one.
-        void checkPasses(bool threaded)
+        void CheckPasses(bool threaded)
         {
             render::Renderer renderer(std::make_unique<render::NullRenderer>(), threaded);
             Borders borders;
-            renderer.addObserver(borders);
+            renderer.AddObserver(borders);
             nv2a::GPU gpu(renderer);
             const nv2a::ZetaSurface depth{ { 0x80200000, 2560, 640, 480 }, nv2a::ZetaFormat::Z24S8 };
-            gpu.setBackBuffer(0x80100000, { 640, 480 });
+            gpu.SetBackBuffer(0x80100000, { 640, 480 });
 
-            gpu.setSurfaces(color(0x80300000), depth);
-            gpu.clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.clear({ .Depth = true, .Area = { 0, 0, 640, 480 } });
-            gpu.setSurfaces(color(0x80100000), depth);
-            gpu.clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.present(color(0x80100000));
+            gpu.SetSurfaces(Color(0x80300000), depth);
+            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            gpu.Clear({ .Depth = true, .Area = { 0, 0, 640, 480 } });
+            gpu.SetSurfaces(Color(0x80100000), depth);
+            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            gpu.Present(Color(0x80100000));
             // Rebinding the same surfaces does not split the next frame's pass.
-            gpu.setSurfaces(color(0x80100000), depth);
-            gpu.clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.setSurfaces(color(0x80100000), depth);
-            gpu.clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
-            gpu.present(color(0x80100000));
+            gpu.SetSurfaces(Color(0x80100000), depth);
+            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            gpu.SetSurfaces(Color(0x80100000), depth);
+            gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            gpu.Present(Color(0x80100000));
 
-            renderer.finish();
-            RUNNER_CHECK(renderer.frameIndex() == 2);
-            RUNNER_CHECK(renderer.backend().frameIndex() == 2);
+            renderer.Finish();
+            RUNNER_CHECK(renderer.GetFrameIndex() == 2);
+            RUNNER_CHECK(renderer.GetBackend().GetFrameIndex() == 2);
 
             const std::vector<std::string> expected = {
                 "frame 0",
@@ -101,17 +101,17 @@ namespace runner::tests
                 RUNNER_CHECK(borders.Passes[0].Color != borders.Passes[1].Color);
                 RUNNER_CHECK(borders.Passes[1].Color == borders.Passes[2].Color);
             }
-            renderer.removeObserver(borders);
+            renderer.RemoveObserver(borders);
         }
 
-        const TestCase s_Passes("Clears into the same surfaces form one pass, and observers see its borders", []
+        const TestCase Passes("Clears into the same surfaces form one pass, and observers see its borders", []
         {
-            checkPasses(false);
+            CheckPasses(false);
         });
 
-        const TestCase s_ThreadedPasses("Frames recorded for the render thread reach the backend and its observers in order", []
+        const TestCase ThreadedPasses("Frames recorded for the render thread reach the backend and its observers in order", []
         {
-            checkPasses(true);
+            CheckPasses(true);
         });
     }
 }

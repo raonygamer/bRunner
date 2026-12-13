@@ -6,8 +6,8 @@
 
 namespace runner::tests
 {
-    void check(bool condition, std::string_view expression, std::source_location location = std::source_location::current());
-    int failures() noexcept;
+    void Check(bool condition, std::string_view expression, std::source_location location = std::source_location::current());
+    int GetFailures() noexcept;
 
     // Registers a test at static initialization; Main runs them in order.
     struct TestCase
@@ -16,4 +16,4 @@ namespace runner::tests
     };
 }
 
-#define RUNNER_CHECK(condition) ::runner::tests::check(static_cast<bool>(condition), #condition)
+#define RUNNER_CHECK(condition) ::runner::tests::Check(static_cast<bool>(condition), #condition)

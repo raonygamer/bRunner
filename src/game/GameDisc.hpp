@@ -19,28 +19,28 @@ namespace runner::game
     {
     public:
         // An image is any file but an .xbe; its directories are read here.
-        static bjit::Result<GameDisc> open(const std::filesystem::path& game);
+        static bjit::Result<GameDisc> Open(const std::filesystem::path& game);
 
-        // Loads default.xbe into recompiler.
-        bjit::Result<void> loadExecutable(bjit::guest::Machine& recompiler) const;
+        // Loads default.xbe into machine.
+        bjit::Result<void> LoadExecutable(bjit::guest::Machine& machine) const;
 
-        bool contains(std::string_view path) const override;
+        bool Contains(std::string_view path) const override;
 
         // The image, where the disc is one.
-        const std::shared_ptr<const bkrnl::DiscImage>& image() const noexcept
+        const std::shared_ptr<const bkrnl::DiscImage>& GetImage() const noexcept
         {
-            return m_Image;
+            return image;
         }
 
         // The folder of the extracted files, where the disc is not an image.
-        const std::filesystem::path& folder() const noexcept
+        const std::filesystem::path& GetFolder() const noexcept
         {
-            return m_Folder;
+            return folder;
         }
 
     private:
-        std::shared_ptr<const bkrnl::DiscImage> m_Image;
-        std::filesystem::path m_Folder;
-        std::filesystem::path m_Executable;
+        std::shared_ptr<const bkrnl::DiscImage> image;
+        std::filesystem::path folder;
+        std::filesystem::path executable;
     };
 }

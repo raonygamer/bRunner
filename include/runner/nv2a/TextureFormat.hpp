@@ -59,16 +59,16 @@ namespace runner::nv2a
 
     // The NV097_SET_TEXTURE_FORMAT color format's description, where it is one the
     // conversion supports.
-    RUNNER_API std::optional<TextureFormatInfo> textureFormatInfo(std::uint32_t color) noexcept;
+    RUNNER_API std::optional<TextureFormatInfo> GetTextureFormatInfo(std::uint32_t color) noexcept;
 
     // The bytes of one level of one face: rows of blocks for compressed formats, rows of
     // texels otherwise, and for volumes all slices.
-    RUNNER_API std::size_t levelBytes(const TextureFormatInfo& info, std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept;
+    RUNNER_API std::size_t LevelBytes(const TextureFormatInfo& info, std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept;
 
     // Converts a level read from title memory to four 8-bit channels, blue first, row
     // after row with no padding. Swizzled levels are unswizzled; linear ones read rows
     // pitch bytes apart. palette holds the A8R8G8B8 entries of indexed formats.
-    RUNNER_API void decodeLevel(const TextureFormatInfo& info, std::span<const std::byte> source, std::uint32_t width, std::uint32_t height, std::uint32_t depth, std::uint32_t pitch, std::span<const std::uint32_t> palette, std::vector<std::uint32_t>& out);
+    RUNNER_API void DecodeLevel(const TextureFormatInfo& info, std::span<const std::byte> source, std::uint32_t width, std::uint32_t height, std::uint32_t depth, std::uint32_t pitch, std::span<const std::uint32_t> palette, std::vector<std::uint32_t>& out);
 
     // The Morton offsets of each coordinate of a swizzled level of the given size: the
     // texel (x, y, z) is at x + y + z of the returned masks' spread values. Exposed for
@@ -80,5 +80,5 @@ namespace runner::nv2a
         std::uint32_t Z = 0;
     };
 
-    RUNNER_API SwizzleMasks swizzleMasks(std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept;
+    RUNNER_API SwizzleMasks GetSwizzleMasks(std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept;
 }

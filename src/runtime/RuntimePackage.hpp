@@ -28,6 +28,6 @@ namespace runner::runtime
         // before the bundled one of the same version; runtimes the user installed before
         // bundled ones; then the other versions, should those fail. Folders that are not
         // runtimes for this system are skipped, and those whose manifest is broken logged.
-        static std::vector<RuntimePackage> find(const std::filesystem::path& mods);
+        static std::vector<RuntimePackage> Find(const std::filesystem::path& mods);
     };
 }

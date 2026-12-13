@@ -18,7 +18,7 @@ namespace runner::nv2a
         // Frames a texture stays without being drawn with.
         constexpr std::uint64_t Lifetime = 600;
 
-        std::uint64_t mix(std::uint64_t hash, std::uint64_t value) noexcept
+        std::uint64_t Mix(std::uint64_t hash, std::uint64_t value) noexcept
         {
             hash ^= value + 0x9E3779B97F4A7C15ull + (hash << 6) + (hash >> 2);
             return hash;
@@ -27,32 +27,32 @@ namespace runner::nv2a
 
     std::size_t TextureCache::StageHash::operator()(const TextureStageState& stage) const noexcept
     {
-        std::uint64_t hash = mix(stage.Address, stage.Format);
-        hash = mix(hash, stage.Control1);
-        hash = mix(hash, stage.ImageRect);
-        return static_cast<std::size_t>(mix(hash, stage.Palette));
+        std::uint64_t hash = Mix(stage.Address, stage.Format);
+        hash = Mix(hash, stage.Control1);
+        hash = Mix(hash, stage.ImageRect);
+        return static_cast<std::size_t>(Mix(hash, stage.Palette));
     }
 
-    TextureCache::TextureCache(render::Renderer& renderer, MemoryWatch& watch) :
-        m_Renderer(renderer),
-        m_Watch(watch)
+    TextureCache::TextureCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch) :
+        renderer(hostRenderer),
+        watch(writeWatch)
     {
     }
 
     TextureCache::~TextureCache()
     {
-        for (const auto& [stage, entry] : m_Entries)
+        for (const auto& [stage, entry] : entries)
         {
             if (entry.Result.Texture)
             {
-                m_Renderer.destroyTexture(entry.Result.Texture);
+                renderer.DestroyTexture(entry.Result.Texture);
             }
         }
     }
 
-    std::optional<TextureCache::Shape> TextureCache::shapeOf(const TextureStageState& stage)
+    std::optional<TextureCache::Shape> TextureCache::ShapeOf(const TextureStageState& stage)
     {
-        const std::optional<TextureFormatInfo> info = textureFormatInfo(stage.Format >> 8 & 0xFF);
+        const std::optional<TextureFormatInfo> info = GetTextureFormatInfo(stage.Format >> 8 & 0xFF);
         if (!info)
         {
             return std::nullopt;
@@ -61,8 +61,7 @@ namespace runner::nv2a
         const std::uint32_t dimensions = stage.Format >> 4 & 0xF;
         Shape shape{
             .Info = *info,
-            .Type = cube ? render::TextureType::Cube : dimensions == 3 ? render::TextureType::Volume
-                                                                       : render::TextureType::Texture2D,
+            .Type = stage.GetType(),
             .Width = 1u << (stage.Format >> 20 & 0xF),
             .Height = 1u << (stage.Format >> 24 & 0xF),
             .Depth = dimensions == 3 ? 1u << (stage.Format >> 28 & 0xF) : 1u,
@@ -91,7 +90,7 @@ namespace runner::nv2a
         shape.Levels = std::min(shape.Levels, static_cast<std::uint32_t>(std::bit_width(largest)));
         for (std::uint32_t level = 0; level < shape.Levels; level++)
         {
-            shape.FaceBytes += levelBytes(*info, std::max(shape.Width >> level, 1u), std::max(shape.Height >> level, 1u), std::max(shape.Depth >> level, 1u));
+            shape.FaceBytes += LevelBytes(*info, std::max(shape.Width >> level, 1u), std::max(shape.Height >> level, 1u), std::max(shape.Depth >> level, 1u));
         }
         if (cube)
         {
@@ -101,41 +100,41 @@ namespace runner::nv2a
         return shape;
     }
 
-    std::uint64_t TextureCache::hashContents(const TextureStageState& stage, const Shape& shape) const
+    std::uint64_t TextureCache::HashContents(const TextureStageState& stage, const Shape& shape) const
     {
         // The texels, and the palette.
-        std::uint64_t hash = nv2a::hashContents(bjit::guest::ToPointer<const std::byte>(stage.Address), shape.TotalBytes);
+        std::uint64_t hash = nv2a::HashContents(bjit::guest::ToPointer<const std::byte>(stage.Address), shape.TotalBytes);
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* palette = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
-            const std::uint32_t entries = 256u >> (stage.Palette >> 2 & 3);
-            for (std::uint32_t entry = 0; entry < entries; entry++)
+            const auto* paletteColors = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
+            const std::uint32_t paletteEntries = 256u >> (stage.Palette >> 2 & 3);
+            for (std::uint32_t entry = 0; entry < paletteEntries; entry++)
             {
-                hash = mix(hash, palette[entry]);
+                hash = Mix(hash, paletteColors[entry]);
             }
         }
         return hash;
     }
 
-    bool TextureCache::changed(const TextureStageState& stage, const Shape& shape, Entry& entry)
+    bool TextureCache::IsChanged(const TextureStageState& stage, const Shape& shape, Entry& entry)
     {
-        bool changed = m_Watch.changed(stage.Address, shape.TotalBytes, entry.Texels);
+        bool changed = watch.IsChanged(stage.Address, shape.TotalBytes, entry.Texels);
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            changed |= m_Watch.changed(PhysicalWindow + (stage.Palette & ~0x3Fu), (256u >> (stage.Palette >> 2 & 3)) * 4, entry.Palette);
+            changed |= watch.IsChanged(PhysicalWindow + (stage.Palette & ~0x3Fu), (256u >> (stage.Palette >> 2 & 3)) * 4, entry.Palette);
         }
         return changed;
     }
 
-    void TextureCache::upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture)
+    void TextureCache::Upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture)
     {
         const auto* base = bjit::guest::ToPointer<const std::byte>(stage.Address);
-        const bool passThrough = shape.Info.Layout == TextureLayout::Compressed && m_Renderer.capabilities().BlockCompression;
-        m_Palette.clear();
+        const bool passThrough = shape.Info.Layout == TextureLayout::Compressed && renderer.GetCapabilities().BlockCompression;
+        palette.clear();
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* palette = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
-            m_Palette.assign(palette, palette + (256u >> (stage.Palette >> 2 & 3)));
+            const auto* paletteColors = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
+            palette.assign(paletteColors, paletteColors + (256u >> (stage.Palette >> 2 & 3)));
         }
         for (std::uint32_t face = 0; face < shape.Faces; face++)
         {
@@ -145,25 +144,25 @@ namespace runner::nv2a
                 const std::uint32_t width = std::max(shape.Width >> level, 1u);
                 const std::uint32_t height = std::max(shape.Height >> level, 1u);
                 const std::uint32_t depth = std::max(shape.Depth >> level, 1u);
-                const std::size_t bytes = shape.Info.Layout == TextureLayout::Linear ? shape.FaceBytes : levelBytes(shape.Info, width, height, depth);
+                const std::size_t bytes = shape.Info.Layout == TextureLayout::Linear ? shape.FaceBytes : LevelBytes(shape.Info, width, height, depth);
                 const std::span<const std::byte> source(base + offset, bytes);
                 if (passThrough)
                 {
-                    m_Renderer.updateTexture(texture, level, face, source, (width + 3) / 4 * shape.Info.Bytes);
+                    renderer.UpdateTexture(texture, level, face, source, (width + 3) / 4 * shape.Info.Bytes);
                 }
                 else
                 {
-                    decodeLevel(shape.Info, source, width, height, depth, shape.Pitch, m_Palette, m_Decoded);
-                    m_Renderer.updateTexture(texture, level, face, std::as_bytes(std::span(m_Decoded)), width * 4);
+                    DecodeLevel(shape.Info, source, width, height, depth, shape.Pitch, palette, decoded);
+                    renderer.UpdateTexture(texture, level, face, std::as_bytes(std::span(decoded)), width * 4);
                 }
                 offset += bytes;
             }
         }
     }
 
-    CachedTexture TextureCache::texture(const TextureStageState& stage, std::uint64_t frame)
+    CachedTexture TextureCache::Texture(const TextureStageState& stage, std::uint64_t frame)
     {
-        auto [it, inserted] = m_Entries.try_emplace(stage);
+        auto [it, inserted] = entries.try_emplace(stage);
         Entry& entry = it->second;
         entry.UsedFrame = frame;
         if (!inserted && (entry.CheckedFrame == frame || !entry.Result.Texture))
@@ -171,22 +170,22 @@ namespace runner::nv2a
             return entry.Result;
         }
         entry.CheckedFrame = frame;
-        const std::optional<Shape> shape = shapeOf(stage);
+        const std::optional<Shape> shape = ShapeOf(stage);
         if (!shape)
         {
             if (inserted)
             {
-                logLine("nv2a: unsupported texture format {:#x} at {:#010x}", stage.Format >> 8 & 0xFF, stage.Address);
+                LogLine("nv2a: unsupported texture format {:#x} at {:#010x}", stage.Format >> 8 & 0xFF, stage.Address);
             }
             return entry.Result;
         }
         // The contents decide, read only where the watch saw the memory change: titles
         // write what was there.
-        if (!changed(stage, *shape, entry) && !inserted)
+        if (!IsChanged(stage, *shape, entry) && !inserted)
         {
             return entry.Result;
         }
-        const std::uint64_t hash = hashContents(stage, *shape);
+        const std::uint64_t hash = HashContents(stage, *shape);
         if (!inserted && hash == entry.ContentHash)
         {
             return entry.Result;
@@ -194,15 +193,21 @@ namespace runner::nv2a
         entry.ContentHash = hash;
         if (inserted)
         {
-            const bool passThrough = shape->Info.Layout == TextureLayout::Compressed && m_Renderer.capabilities().BlockCompression;
+            const bool passThrough = shape->Info.Layout == TextureLayout::Compressed && renderer.GetCapabilities().BlockCompression;
             render::Format format = render::Format::BGRA8;
             if (passThrough)
             {
-                format = shape->Info.Encoding == TexelEncoding::DXT1 ? render::Format::BC1 : shape->Info.Encoding == TexelEncoding::DXT3 ? render::Format::BC2
-                                                                                                                                         : render::Format::BC3;
+                if (shape->Info.Encoding == TexelEncoding::DXT1)
+                {
+                    format = render::Format::BC1;
+                }
+                else
+                {
+                    format = shape->Info.Encoding == TexelEncoding::DXT3 ? render::Format::BC2 : render::Format::BC3;
+                }
             }
             entry.Result = {
-                .Texture = m_Renderer.createTexture({
+                .Texture = renderer.CreateTexture({
                     .Type = shape->Type,
                     .Size = { shape->Width, shape->Height },
                     .Depth = shape->Depth,
@@ -211,23 +216,20 @@ namespace runner::nv2a
                     .TitleAddress = stage.Address,
                 }),
                 .Type = shape->Type,
-                .Kind = shape->Type == render::TextureType::Cube      ? shader::nv2a::TextureKind::Cube
-                        : shape->Type == render::TextureType::Volume  ? shader::nv2a::TextureKind::Volume
-                        : shape->Info.Layout == TextureLayout::Linear ? shader::nv2a::TextureKind::Texel2D
-                                                                      : shader::nv2a::TextureKind::Normalized2D,
+                .Kind = stage.GetKind(shape->Info.Layout == TextureLayout::Linear),
                 .Size = { shape->Width, shape->Height },
             };
         }
         if (entry.Result.Texture)
         {
-            upload(stage, *shape, entry.Result.Texture);
+            Upload(stage, *shape, entry.Result.Texture);
         }
         return entry.Result;
     }
 
-    void TextureCache::sweep(std::uint64_t frame)
+    void TextureCache::Sweep(std::uint64_t frame)
     {
-        std::erase_if(m_Entries, [&](const auto& item)
+        std::erase_if(entries, [&](const auto& item)
         {
             const Entry& entry = item.second;
             if (frame - entry.UsedFrame < Lifetime)
@@ -236,7 +238,7 @@ namespace runner::nv2a
             }
             if (entry.Result.Texture)
             {
-                m_Renderer.destroyTexture(entry.Result.Texture);
+                renderer.DestroyTexture(entry.Result.Texture);
             }
             return true;
         });

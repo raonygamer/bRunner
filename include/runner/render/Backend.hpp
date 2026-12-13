@@ -10,12 +10,15 @@
 
 namespace runner::render
 {
-    // What a graphics API implements for the renderer abstraction. Renderer calls it, in the
-    // order the NV2A layer recorded its work, on the render thread, one call at a time.
-    //
-    // Objects are created under handles Renderer gives. A backend that cannot create one
-    // leaves its handle unknown: later uses of it find nothing, as uses of a destroyed one
-    // would, and draw without it or not at all.
+    /// What a graphics API implements for the renderer abstraction. Renderer calls it, in the
+    /// order the NV2A layer recorded its work, on the render thread, one call at a time.
+    ///
+    /// Objects are created under handles Renderer gives. A backend that cannot create one
+    /// leaves its handle unknown: later uses of it find nothing, as uses of a destroyed one
+    /// would, and draw without it or not at all.
+    ///
+    /// Destroying an object a recorded frame uses is deferred by the backend until the frame
+    /// has finished on the GPU.
     class Backend
     {
     public:
@@ -23,46 +26,103 @@ namespace runner::render
         Backend(const Backend&) = delete;
         Backend& operator=(const Backend&) = delete;
 
-        // Fixed once the backend is made, so that any thread may read it.
-        virtual const Capabilities& capabilities() const noexcept = 0;
+        /// @return What the backend and its device can do, fixed once the backend is made, so
+        ///         that any thread may read it.
+        virtual const Capabilities& GetCapabilities() const noexcept = 0;
 
-        // Destroying an object a recorded frame uses is deferred by the backend until the
-        // frame has finished on the GPU.
-        virtual void createTarget(TargetHandle target, const TargetDescription& description) = 0;
-        virtual void destroyTarget(TargetHandle target) = 0;
-        // A shader is made from a SPIR-V module whose entry point is main.
-        virtual void createShader(ShaderHandle shader, ShaderStage stage, std::span<const std::uint32_t> module) = 0;
-        virtual void destroyShader(ShaderHandle shader) = 0;
-        // Readies a shader that draws give as a fallback, ahead of the first of them, where
-        // the backend reports Capabilities::FallbackShaders.
-        virtual void prepareFallback(ShaderHandle shader) = 0;
-        virtual void createTexture(TextureHandle texture, const TextureDescription& description) = 0;
-        // Replaces one level of one face or slice range with texels laid out as the texture's
-        // format is, rows rowPitch bytes apart. A volume's level takes all of its slices,
-        // each rows × rowPitch bytes. Uploads may happen inside a pass.
-        virtual void updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) = 0;
-        virtual void destroyTexture(TextureHandle texture) = 0;
-        // Only where the backend reports Capabilities::Buffers. An update replaces bytes from
-        // offset: draws recorded before it read the bytes it replaced, and draws after it the
-        // new ones. Updates may happen inside a pass.
-        virtual void createBuffer(BufferHandle buffer, std::size_t size) = 0;
-        virtual void updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes) = 0;
-        virtual void destroyBuffer(BufferHandle buffer) = 0;
+        /// Makes a render target.
+        ///
+        /// @param target The handle Renderer gives it.
+        /// @param description Its size, format and the title memory it stands for.
+        virtual void CreateTarget(TargetHandle target, const TargetDescription& description) = 0;
+        /// Destroys a render target, once the frames that use it have finished on the GPU.
+        ///
+        /// @param target The target; one unknown to the backend is ignored.
+        virtual void DestroyTarget(TargetHandle target) = 0;
+        /// Makes a shader from a SPIR-V module whose entry point is main.
+        ///
+        /// @param shader The handle Renderer gives it.
+        /// @param stage The stage the module is for.
+        /// @param module The module's words, which the backend reads before the call returns.
+        virtual void CreateShader(ShaderHandle shader, ShaderStage stage, std::span<const std::uint32_t> module) = 0;
+        /// Destroys a shader.
+        ///
+        /// @param shader The shader; one unknown to the backend is ignored.
+        virtual void DestroyShader(ShaderHandle shader) = 0;
+        /// Readies a shader that draws give as a fallback, ahead of the first of them, where
+        /// the backend reports Capabilities::FallbackShaders.
+        ///
+        /// @param shader The shader, made before.
+        virtual void PrepareFallback(ShaderHandle shader) = 0;
+        /// Makes a texture, its texels undefined until updated.
+        ///
+        /// @param texture The handle Renderer gives it.
+        /// @param description Its type, size, levels and format.
+        virtual void CreateTexture(TextureHandle texture, const TextureDescription& description) = 0;
+        /// Replaces one level of one face or slice range with texels laid out as the texture's
+        /// format is, rows @p rowPitch bytes apart. A volume's level takes all of its slices,
+        /// each rows × @p rowPitch bytes. Uploads may happen inside a pass.
+        ///
+        /// @param texture The texture; one unknown to the backend is ignored.
+        /// @param level The mipmap level, from 0.
+        /// @param face The cube face, from 0 to 5, or 0 for other types.
+        /// @param texels The texels, which the backend reads before the call returns.
+        /// @param rowPitch The bytes from one row of texels, or of blocks, to the next.
+        virtual void UpdateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch) = 0;
+        /// Destroys a texture.
+        ///
+        /// @param texture The texture; one unknown to the backend is ignored.
+        virtual void DestroyTexture(TextureHandle texture) = 0;
+        /// Makes a buffer of vertex data, only where the backend reports
+        /// Capabilities::Buffers.
+        ///
+        /// @param buffer The handle Renderer gives it.
+        /// @param size Its size in bytes, not zero.
+        virtual void CreateBuffer(BufferHandle buffer, std::size_t size) = 0;
+        /// Replaces bytes of a buffer from @p offset: draws recorded before the update read the
+        /// bytes it replaced, and draws after it the new ones. Updates may happen inside a pass.
+        ///
+        /// @param buffer The buffer; one unknown to the backend is ignored.
+        /// @param offset Where in the buffer the bytes go.
+        /// @param bytes The bytes, which the backend reads before the call returns.
+        virtual void UpdateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes) = 0;
+        /// Destroys a buffer.
+        ///
+        /// @param buffer The buffer; one unknown to the backend is ignored.
+        virtual void DestroyBuffer(BufferHandle buffer) = 0;
 
-        // The frame's and passes' borders, with clears and draws inside a pass. A draw's
-        // pipeline formats are the pass's.
-        virtual void beginFrame(const FrameInfo& frame) = 0;
-        virtual void beginPass(const PassInfo& pass) = 0;
-        virtual void clear(const PassInfo& pass, const ClearValues& values) = 0;
-        virtual void draw(const PassInfo& pass, const DrawCall& call) = 0;
-        virtual void endPass(const PassInfo& pass) = 0;
-        // Ends the frame, showing the present's source.
-        virtual void present(const PresentInfo& present) = 0;
+        /// Begins a frame, before its first pass or its present.
+        ///
+        /// @param frame The frame, whose index is GetFrameIndex().
+        virtual void BeginFrame(const FrameInfo& frame) = 0;
+        /// Begins a pass inside the open frame, into the pass's targets.
+        ///
+        /// @param pass The pass.
+        virtual void BeginPass(const PassInfo& pass) = 0;
+        /// Clears parts of the open pass's targets.
+        ///
+        /// @param pass The open pass.
+        /// @param values What to clear, to what, and where.
+        virtual void Clear(const PassInfo& pass, const ClearValues& values) = 0;
+        /// Draws inside the open pass. The draw's pipeline formats are the pass's.
+        ///
+        /// @param pass The open pass.
+        /// @param call The draw, whose data the backend reads before the call returns.
+        virtual void Draw(const PassInfo& pass, const DrawCall& call) = 0;
+        /// Ends the open pass.
+        ///
+        /// @param pass The pass, as BeginPass was given it.
+        virtual void EndPass(const PassInfo& pass) = 0;
+        /// Ends the frame, showing the present's source.
+        ///
+        /// @param present The image to show and how, or that the image shown before stays.
+        virtual void Present(const PresentInfo& present) = 0;
 
-        // The frame being recorded, or the next one between frames: the frames presented.
-        std::uint64_t frameIndex() const noexcept
+        /// @return The frame being recorded, or the next one between frames: the frames
+        ///         presented.
+        std::uint64_t GetFrameIndex() const noexcept
         {
-            return m_FrameIndex;
+            return frameIndex;
         }
 
     protected:
@@ -71,6 +131,6 @@ namespace runner::render
     private:
         friend class Renderer;
 
-        std::uint64_t m_FrameIndex = 0;
+        std::uint64_t frameIndex = 0; ///< The frames presented, which Renderer counts.
     };
 }

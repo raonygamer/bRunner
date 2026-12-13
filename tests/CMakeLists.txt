@@ -1,6 +1,7 @@
 add_executable(bRunnerTests
     Main.cpp
     ContentHashTest.cpp
+    DrawFrameTest.cpp
     IndexBoundsTest.cpp
     VertexPackingTest.cpp
     MethodDecoderTest.cpp
@@ -20,7 +21,7 @@ set_target_properties(bRunnerTests PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPE
 if(MSVC)
     target_compile_options(bRunnerTests PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(bRunnerTests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bRunnerTests PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow)
 endif()
 
 # Generated modules are checked with the SPIR-V validator where one is installed, except in

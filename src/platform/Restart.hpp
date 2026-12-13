@@ -4,10 +4,10 @@ namespace runner::platform
 {
     // Asks for bRunner to start again, as it was started, once this run has ended.
     // Thread-safe.
-    void requestRestart() noexcept;
+    void RequestRestart() noexcept;
 
     // Whether a restart was asked for.
-    bool restartRequested() noexcept;
+    bool IsRestartRequested() noexcept;
 
     // Starts bRunner again with the command line it was started with, once everything of
     // the run has gone. Launchers such as Steam follow the process they started, so it
@@ -15,5 +15,5 @@ namespace runner::platform
     // process first restarted waits for each next run, which it starts as its child, and
     // a child that restarts only tells it to. Returns the exit status where the process
     // goes on, EXIT_FAILURE where the restart could not start.
-    int restart(int argc, char** argv);
+    int Restart(int argc, char** argv);
 }

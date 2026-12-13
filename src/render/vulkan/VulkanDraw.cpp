@@ -10,13 +10,13 @@ namespace runner::render
 {
     namespace
     {
-        VkCompareOp vulkanCompare(CompareOperation operation)
+        VkCompareOp VulkanCompare(CompareOperation operation)
         {
             // The enumerations share their order.
             return static_cast<VkCompareOp>(operation);
         }
 
-        VkStencilOp vulkanStencil(StencilOperation operation)
+        VkStencilOp VulkanStencil(StencilOperation operation)
         {
             switch (operation)
             {
@@ -40,7 +40,7 @@ namespace runner::render
             return VK_STENCIL_OP_KEEP;
         }
 
-        VkCullModeFlags vulkanCull(CullMode mode)
+        VkCullModeFlags VulkanCull(CullMode mode)
         {
             switch (mode)
             {
@@ -59,10 +59,10 @@ namespace runner::render
         static_assert(VK_COMPARE_OP_NEVER == static_cast<int>(CompareOperation::Never) && VK_COMPARE_OP_ALWAYS == static_cast<int>(CompareOperation::Always) && VK_COMPARE_OP_GREATER_OR_EQUAL == static_cast<int>(CompareOperation::GreaterEqual));
     }
 
-    VkDescriptorSet VulkanRenderer::allocateSet(VkDescriptorSetLayout layout)
+    VkDescriptorSet VulkanRenderer::AllocateSet(VkDescriptorSetLayout layout)
     {
-        FrameSlot& slot = *m_Frame;
-        const VulkanLoader& vk = *m_Vulkan;
+        FrameSlot& slot = *frame;
+        const VulkanLoader& vk = *vulkan;
         VkDescriptorSet set = VK_NULL_HANDLE;
         while (!set)
         {
@@ -79,9 +79,9 @@ namespace runner::render
                     .pPoolSizes = sizes.data(),
                 };
                 VkDescriptorPool pool = VK_NULL_HANDLE;
-                if (const VkResult result = vk.vkCreateDescriptorPool(m_Device, &info, nullptr, &pool); result != VK_SUCCESS)
+                if (const VkResult result = vk.vkCreateDescriptorPool(device, &info, nullptr, &pool); result != VK_SUCCESS)
                 {
-                    fail("vkCreateDescriptorPool", result);
+                    Fail("vkCreateDescriptorPool", result);
                     return VK_NULL_HANDLE;
                 }
                 slot.DescriptorPools.push_back(pool);
@@ -92,7 +92,7 @@ namespace runner::render
                 .descriptorSetCount = 1,
                 .pSetLayouts = &layout,
             };
-            if (vk.vkAllocateDescriptorSets(m_Device, &allocate, &set) != VK_SUCCESS)
+            if (vk.vkAllocateDescriptorSets(device, &allocate, &set) != VK_SUCCESS)
             {
                 // The pool is full: move to the next one.
                 set = VK_NULL_HANDLE;
@@ -102,33 +102,33 @@ namespace runner::render
         return set;
     }
 
-    VkDescriptorSet VulkanRenderer::descriptorSet(const DescriptorKey& key)
+    VkDescriptorSet VulkanRenderer::DescriptorSet(const DescriptorKey& key)
     {
-        FrameSlot& slot = *m_Frame;
+        FrameSlot& slot = *frame;
         if (const auto it = slot.DescriptorSets.find(key); it != slot.DescriptorSets.end())
         {
             return it->second;
         }
-        const VkDescriptorSet set = allocateSet(m_SetLayout);
+        const VkDescriptorSet set = AllocateSet(setLayout);
         if (!set)
         {
             return VK_NULL_HANDLE;
         }
         DescriptorWrites writes;
-        describe(key, set, writes);
-        m_Vulkan->vkUpdateDescriptorSets(m_Device, 1, &writes.Write, 0, nullptr);
+        Describe(key, set, writes);
+        vulkan->vkUpdateDescriptorSets(device, 1, &writes.Write, 0, nullptr);
         slot.DescriptorSets.emplace(key, set);
         return set;
     }
 
-    VkDescriptorSet VulkanRenderer::uniformSet(const UniformKey& key)
+    VkDescriptorSet VulkanRenderer::UniformSet(const UniformKey& key)
     {
         // Draws in a row mostly stream into the same buffers with the same sizes.
-        if (m_LastUniformSet && key == m_LastUniformKey)
+        if (lastUniformSet && key == lastUniformKey)
         {
-            return m_LastUniformSet;
+            return lastUniformSet;
         }
-        FrameSlot& slot = *m_Frame;
+        FrameSlot& slot = *frame;
         VkDescriptorSet set = VK_NULL_HANDLE;
         if (const auto it = slot.UniformSets.find(key); it != slot.UniformSets.end())
         {
@@ -136,12 +136,12 @@ namespace runner::render
         }
         else
         {
-            set = allocateSet(m_UniformSetLayout);
+            set = AllocateSet(uniformSetLayout);
             if (!set)
             {
                 return VK_NULL_HANDLE;
             }
-            const std::array<VkDescriptorBufferInfo, 2> buffers{ {
+            const std::array<VkDescriptorBufferInfo, 2> bufferInfos{ {
                 { key.VertexUniforms, 0, key.VertexRange },
                 { key.FragmentUniforms, 0, key.FragmentRange },
             } };
@@ -152,7 +152,7 @@ namespace runner::render
                     .dstBinding = binding::VertexUniforms,
                     .descriptorCount = 1,
                     .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-                    .pBufferInfo = &buffers[0],
+                    .pBufferInfo = &bufferInfos[0],
                 },
                 {
                     .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
@@ -160,30 +160,30 @@ namespace runner::render
                     .dstBinding = binding::FragmentUniforms,
                     .descriptorCount = 1,
                     .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-                    .pBufferInfo = &buffers[1],
+                    .pBufferInfo = &bufferInfos[1],
                 },
             } };
-            m_Vulkan->vkUpdateDescriptorSets(m_Device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
+            vulkan->vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
             slot.UniformSets.emplace(key, set);
         }
-        m_LastUniformKey = key;
-        m_LastUniformSet = set;
+        lastUniformKey = key;
+        lastUniformSet = set;
         return set;
     }
 
-    void VulkanRenderer::pushDescriptors(const DescriptorKey& key)
+    void VulkanRenderer::PushDescriptors(const DescriptorKey& key)
     {
-        if (m_Pushed == key)
+        if (pushed == key)
         {
             return;
         }
         DescriptorWrites writes;
-        describe(key, VK_NULL_HANDLE, writes);
-        m_Vulkan->vkCmdPushDescriptorSetKHR(m_Frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, binding::TextureSet, 1, &writes.Write);
-        m_Pushed = key;
+        Describe(key, VK_NULL_HANDLE, writes);
+        vulkan->vkCmdPushDescriptorSetKHR(frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::TextureSet, 1, &writes.Write);
+        pushed = key;
     }
 
-    void VulkanRenderer::describe(const DescriptorKey& key, VkDescriptorSet set, DescriptorWrites& writes) const
+    void VulkanRenderer::Describe(const DescriptorKey& key, VkDescriptorSet set, DescriptorWrites& writes) const
     {
         for (std::uint32_t i = 0; i < binding::TextureSlots; i++)
         {
@@ -200,13 +200,13 @@ namespace runner::render
         };
     }
 
-    void VulkanRenderer::draw(const PassInfo& pass, const DrawCall& call)
+    void VulkanRenderer::Draw(const PassInfo& drawPass, const DrawCall& call)
     {
-        if (m_Lost || !m_Frame || !m_Rendering || call.State.Viewport.Width == 0 || call.State.Viewport.Height == 0)
+        if (lost || !frame || !rendering || call.State.Viewport.Width == 0 || call.State.Viewport.Height == 0)
         {
             return;
         }
-        const VulkanLoader& vk = *m_Vulkan;
+        const VulkanLoader& vk = *vulkan;
 
         // Textures, and targets earlier passes drew, which must leave their attachment
         // layout outside the pass's rendering before they are read.
@@ -223,22 +223,22 @@ namespace runner::render
             VkImageView view = VK_NULL_HANDLE;
             if (slot.Texture)
             {
-                if (const auto it = m_Textures.find(slot.Texture.Value); it != m_Textures.end() && it->second.Description.Type == slot.Type)
+                if (const auto it = textures.find(slot.Texture.Value); it != textures.end() && it->second.Description.Type == slot.Type)
                 {
                     view = it->second.View;
-                    it->second.SampledFrame = frameIndex();
+                    it->second.SampledFrame = GetFrameIndex();
                 }
             }
             else if (slot.Target && slot.Type == TextureType::Texture2D)
             {
-                if (const auto it = m_Targets.find(slot.Target.Value); it != m_Targets.end())
+                if (const auto it = targets.find(slot.Target.Value); it != targets.end())
                 {
                     Target* read = &it->second;
-                    if (slot.Target == pass.Color || slot.Target == pass.Depth)
+                    if (slot.Target == drawPass.Color || slot.Target == drawPass.Depth)
                     {
                         if (copiedAttachment != slot.Target)
                         {
-                            attachmentCopy = copyOf(it->second);
+                            attachmentCopy = CopyOf(it->second);
                             copiedAttachment = slot.Target;
                             barriers = true;
                         }
@@ -254,31 +254,31 @@ namespace runner::render
             }
             if (!view)
             {
-                view = m_Textures.at(m_EmptyTextures[static_cast<std::size_t>(slot.Type)].Value).View;
+                view = textures.at(emptyTextures[static_cast<std::size_t>(slot.Type)].Value).View;
             }
             key.Views[i] = view;
-            key.Samplers[i] = sampler(slot.Sampler);
+            key.Samplers[i] = Sampler(slot.Sampler);
         }
         if (barriers)
         {
-            suspendRendering();
+            SuspendRendering();
             for (Target* target : readTargets)
             {
                 if (target && target->Layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
                 {
-                    transition(*target, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    Transition(*target, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
                 }
             }
-            resumeRendering();
+            ResumeRendering();
         }
 
         // The draw's pipeline, or while it is being built, its fallback's.
-        const bool fallbackGiven = m_Pipelines->libraries() && call.Fallback.VertexShader && call.Fallback.FragmentShader;
-        VkPipeline drawPipeline = fallbackGiven && m_FallbackAlways ? VK_NULL_HANDLE : m_Pipelines->pipeline(call.Pipeline, !fallbackGiven);
+        const bool fallbackGiven = pipelines->HasLibraries() && call.Fallback.VertexShader && call.Fallback.FragmentShader;
+        VkPipeline drawPipeline = fallbackGiven && fallbackAlways ? VK_NULL_HANDLE : pipelines->Pipeline(call.Pipeline, !fallbackGiven);
         const bool fallback = !drawPipeline && fallbackGiven;
         if (fallback)
         {
-            drawPipeline = m_Pipelines->linked(call.Fallback);
+            drawPipeline = pipelines->Linked(call.Fallback);
         }
         if (!drawPipeline)
         {
@@ -293,9 +293,9 @@ namespace runner::render
         {
             if (const VertexBufferRange& range = call.VertexBuffers[i]; range.Buffer)
             {
-                if (const auto it = m_Buffers.find(range.Buffer.Value); it != m_Buffers.end() && range.Offset < it->second.Size)
+                if (const auto it = buffers.find(range.Buffer.Value); it != buffers.end() && range.Offset < it->second.Size)
                 {
-                    it->second.ReadFrame = frameIndex();
+                    it->second.ReadFrame = GetFrameIndex();
                     vertexBuffers[i] = it->second.Handle;
                     vertexOffsets[i] = range.Offset;
                     continue;
@@ -304,7 +304,7 @@ namespace runner::render
             const std::span<const std::byte> vertices = call.Vertices[i];
             // A binding without data reads zeros.
             const VkDeviceSize size = vertices.empty() ? 16 : vertices.size();
-            const StreamAllocation allocation = stream(size, 16);
+            const StreamAllocation allocation = Stream(size, 16);
             if (!allocation.Buffer)
             {
                 return;
@@ -323,7 +323,7 @@ namespace runner::render
         StreamAllocation indices;
         if (!call.Indices.empty())
         {
-            indices = stream(call.Indices.size(), 4);
+            indices = Stream(call.Indices.size(), 4);
             if (!indices.Buffer)
             {
                 return;
@@ -339,7 +339,7 @@ namespace runner::render
             {
                 return true;
             }
-            const StreamAllocation allocation = stream(size, m_UniformAlignment);
+            const StreamAllocation allocation = Stream(size, uniformAlignment);
             if (!allocation.Buffer)
             {
                 return false;
@@ -360,45 +360,45 @@ namespace runner::render
         };
         const std::span<const std::byte> vertexExtra = fallback ? call.FallbackVertexData : std::span<const std::byte>();
         const std::span<const std::byte> fragmentExtra = fallback ? call.FallbackFragmentData : std::span<const std::byte>();
-        if (!streamUniforms(call.VertexUniforms, vertexExtra, m_VertexUniforms) || !streamUniforms(call.FragmentUniforms, fragmentExtra, m_FragmentUniforms))
+        if (!streamUniforms(call.VertexUniforms, vertexExtra, vertexUniforms) || !streamUniforms(call.FragmentUniforms, fragmentExtra, fragmentUniforms))
         {
             return;
         }
         const UniformKey uniformKey{
-            .VertexUniforms = m_VertexUniforms.Buffer,
-            .FragmentUniforms = m_FragmentUniforms.Buffer,
-            .VertexRange = m_VertexUniforms.Size,
-            .FragmentRange = m_FragmentUniforms.Size,
+            .VertexUniforms = vertexUniforms.Buffer,
+            .FragmentUniforms = fragmentUniforms.Buffer,
+            .VertexRange = vertexUniforms.Size,
+            .FragmentRange = fragmentUniforms.Size,
         };
-        const std::array<std::uint32_t, 2> uniformOffsets{ static_cast<std::uint32_t>(m_VertexUniforms.Offset), static_cast<std::uint32_t>(m_FragmentUniforms.Offset) };
-        const VkDescriptorSet uniforms = uniformSet(uniformKey);
-        VkDescriptorSet textures = VK_NULL_HANDLE;
-        if (!uniforms || (!m_PushDescriptors && !(textures = descriptorSet(key))))
+        const std::array<std::uint32_t, 2> uniformOffsets{ static_cast<std::uint32_t>(vertexUniforms.Offset), static_cast<std::uint32_t>(fragmentUniforms.Offset) };
+        const VkDescriptorSet uniforms = UniformSet(uniformKey);
+        VkDescriptorSet textureSet = VK_NULL_HANDLE;
+        if (!uniforms || (!pushDescriptors && !(textureSet = DescriptorSet(key))))
         {
             return;
         }
 
-        const VkCommandBuffer commands = m_Frame->Commands;
-        if (drawPipeline != m_BoundPipeline)
+        const VkCommandBuffer commands = frame->Commands;
+        if (drawPipeline != boundPipeline)
         {
             vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, drawPipeline);
-            m_BoundPipeline = drawPipeline;
+            boundPipeline = drawPipeline;
         }
-        if (m_PushDescriptors)
+        if (pushDescriptors)
         {
-            pushDescriptors(key);
+            PushDescriptors(key);
         }
-        else if (textures != m_BoundTextureSet)
+        else if (textureSet != boundTextureSet)
         {
-            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, binding::TextureSet, 1, &textures, 0, nullptr);
-            m_BoundTextureSet = textures;
+            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::TextureSet, 1, &textureSet, 0, nullptr);
+            boundTextureSet = textureSet;
         }
         // Again where the uniforms' offsets moved: draws that reuse their uniforms keep them.
-        if (uniforms != m_BoundUniformSet || uniformOffsets != m_BoundUniformOffsets)
+        if (uniforms != boundUniformSet || uniformOffsets != boundUniformOffsets)
         {
-            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_PipelineLayout, binding::UniformSet, 1, &uniforms, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
-            m_BoundUniformSet = uniforms;
-            m_BoundUniformOffsets = uniformOffsets;
+            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::UniformSet, 1, &uniforms, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
+            boundUniformSet = uniforms;
+            boundUniformOffsets = uniformOffsets;
         }
         if (description.BindingCount)
         {
@@ -425,16 +425,16 @@ namespace runner::render
             { static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) },
         };
         vk.vkCmdSetScissor(commands, 0, 1, &scissor);
-        vk.vkCmdSetCullMode(commands, vulkanCull(state.Cull));
+        vk.vkCmdSetCullMode(commands, VulkanCull(state.Cull));
         vk.vkCmdSetFrontFace(commands, state.Front == FrontFace::Clockwise ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
         vk.vkCmdSetDepthTestEnable(commands, state.DepthTest ? VK_TRUE : VK_FALSE);
         vk.vkCmdSetDepthWriteEnable(commands, state.DepthWrite ? VK_TRUE : VK_FALSE);
-        vk.vkCmdSetDepthCompareOp(commands, vulkanCompare(state.DepthCompare));
+        vk.vkCmdSetDepthCompareOp(commands, VulkanCompare(state.DepthCompare));
         vk.vkCmdSetDepthBiasEnable(commands, state.DepthBias ? VK_TRUE : VK_FALSE);
         vk.vkCmdSetDepthBias(commands, state.DepthBiasConstant, 0.0f, state.DepthBiasSlope);
         const StencilState& stencil = state.Stencil;
         vk.vkCmdSetStencilTestEnable(commands, stencil.Enable ? VK_TRUE : VK_FALSE);
-        vk.vkCmdSetStencilOp(commands, VK_STENCIL_FACE_FRONT_AND_BACK, vulkanStencil(stencil.Fail), vulkanStencil(stencil.Pass), vulkanStencil(stencil.DepthFail), vulkanCompare(stencil.Compare));
+        vk.vkCmdSetStencilOp(commands, VK_STENCIL_FACE_FRONT_AND_BACK, VulkanStencil(stencil.Fail), VulkanStencil(stencil.Pass), VulkanStencil(stencil.DepthFail), VulkanCompare(stencil.Compare));
         vk.vkCmdSetStencilCompareMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.CompareMask);
         vk.vkCmdSetStencilWriteMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.WriteMask);
         vk.vkCmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.Reference);

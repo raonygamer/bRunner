@@ -49,7 +49,7 @@ namespace runner::platform
         std::uint16_t LeftTrigger = 0;
         std::uint16_t RightTrigger = 0;
 
-        bool held(GamepadButton button) const noexcept
+        bool Held(GamepadButton button) const noexcept
         {
             return (Buttons & static_cast<std::uint32_t>(button)) != 0;
         }
@@ -68,36 +68,36 @@ namespace runner::platform
         static constexpr std::uint32_t PortCount = 4;
 
         // Fails with nullptr where the system offers no game controller support.
-        static std::unique_ptr<Gamepads> open();
+        static std::unique_ptr<Gamepads> Open();
         ~Gamepads();
         Gamepads(const Gamepads&) = delete;
         Gamepads& operator=(const Gamepads&) = delete;
 
         // Takes in controllers connected and gives up those gone. Returns the ports with a
         // controller, bit n for port n.
-        std::uint32_t refresh();
+        std::uint32_t Refresh();
 
         // The state of the controller on port, if one is there.
-        std::optional<GamepadState> state(std::uint32_t port);
+        std::optional<GamepadState> State(std::uint32_t port);
 
         // Runs the controller's low and high frequency motors at these speeds until told
         // otherwise.
-        void setRumble(std::uint32_t port, std::uint16_t low, std::uint16_t high);
+        void SetRumble(std::uint32_t port, std::uint16_t low, std::uint16_t high);
 
         // The controller on port, or none, with device 0.
-        ControllerInfo info(std::uint32_t port);
+        ControllerInfo Info(std::uint32_t port);
 
         // While on, the controllers' gyroscopes and accelerometers report, as events.
-        void setMotionSensors(bool on);
+        void SetMotionSensors(bool on);
 
-        // Takes the oldest events gathered, at most events.size(), and returns how many.
-        std::size_t takeEvents(std::span<ControllerEvent> events);
+        // Takes the oldest events gathered, at most buffer.size(), and returns how many.
+        std::size_t TakeEvents(std::span<ControllerEvent> buffer);
 
         // The number the device's driver publishes under key, or 0.
-        std::int64_t property(std::uint32_t device, const char* key);
+        std::int64_t Property(std::uint32_t device, const char* key);
 
         // Sends the device's driver an effect report, as its kind of controller takes them.
-        bool sendEffect(std::uint32_t device, std::span<const std::uint8_t> report);
+        bool SendEffect(std::uint32_t device, std::span<const std::uint8_t> report);
 
     private:
         struct Port
@@ -117,24 +117,24 @@ namespace runner::platform
         static constexpr std::size_t EventCapacity = 1024;
 
         Gamepads() = default;
-        void close(Port& port);
-        void renewRumble(Port& port);
-        // Enables or disables the port's sensors as m_MotionSensors says. Needs the lock.
-        void applySensors(Port& port);
-        Port* find(std::uint32_t device);
+        void Close(Port& port);
+        void RenewRumble(Port& port);
+        // Enables or disables the port's sensors as motionSensors says. Needs the lock.
+        void ApplySensors(Port& port);
+        Port* Find(std::uint32_t device);
         // Gathers what the event says, on the thread SDL raises it on, which may hold SDL's
         // controller lock: takes no lock but the queue's.
-        static bool watch(void* gamepads, SDL_Event* event);
-        void push(const ControllerEvent& event);
+        static bool Watch(void* gamepads, SDL_Event* event);
+        void Push(const ControllerEvent& event);
 
-        std::mutex m_Mutex;
-        std::array<Port, PortCount> m_Ports;
-        bool m_MotionSensors = false;
-        bool m_Watching = false;
+        std::mutex mutex;
+        std::array<Port, PortCount> ports;
+        bool motionSensors = false;
+        bool watching = false;
 
-        std::mutex m_EventMutex;
-        std::array<ControllerEvent, EventCapacity> m_Events;
-        std::size_t m_EventFirst = 0;
-        std::size_t m_EventCount = 0;
+        std::mutex eventMutex;
+        std::array<ControllerEvent, EventCapacity> events;
+        std::size_t eventFirst = 0;
+        std::size_t eventCount = 0;
     };
 }

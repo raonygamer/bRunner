@@ -8,27 +8,32 @@
 
 namespace runner::nv2a
 {
-    // Receives the methods a push buffer holds, one value at a time.
+    /// Receives the methods a push buffer holds, one value at a time.
     class MethodSink
     {
     public:
-        virtual void method(std::uint32_t subchannel, std::uint32_t method, std::uint32_t value) = 0;
+        /// Applies a single method in push-buffer order.
+        /// @param subchannel Subchannel selected by the packet.
+        /// @param method Byte offset in method space.
+        /// @param value Data word to write.
+        virtual void Method(std::uint32_t subchannel, std::uint32_t method, std::uint32_t value) = 0;
 
     protected:
         ~MethodSink() = default;
     };
 
+    /// How much of a push buffer could be processed.
     struct DecodeResult
     {
-        // Words decoded; a command whose data the words do not hold whole is left.
+        /// Number of words consumed, excluding an incomplete trailing packet.
         std::size_t Consumed = 0;
-        // A word that is no method header: a jump, a call, or one the NV2A would reject.
-        // Decoding stops at it.
+        /// True if decoding stopped at an unsupported header, including a jump or call.
         bool Unsupported = false;
     };
 
-    // Decodes the method headers of a push buffer the title's Direct3D library wrote, and
-    // hands each method and value to sink: increasing methods step through the method
-    // space, non-increasing ones repeat one method.
-    RUNNER_API DecodeResult decodeMethods(std::span<const std::uint32_t> words, MethodSink& sink);
+    /// Delivers successive or repeated methods to a scalar consumer.
+    /// @param words Push-buffer headers and data in submission order.
+    /// @param sink Consumer receiving each method in every complete packet.
+    /// @return The consumed prefix and whether an unsupported header followed it.
+    RUNNER_API DecodeResult DecodeMethods(std::span<const std::uint32_t> words, MethodSink& sink);
 }

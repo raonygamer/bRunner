@@ -28,6 +28,34 @@ namespace runner::nv2a
         std::uint32_t ImageRect = 0;
         std::uint32_t Palette = 0;
 
+        /// Decodes the target selected by NV097_SET_TEXTURE_FORMAT.
+        /// @return Cube for a cube map, Volume for three dimensions, or Texture2D.
+        render::TextureType GetType() const noexcept
+        {
+            if (Format & 0x4)
+            {
+                return render::TextureType::Cube;
+            }
+            return (Format >> 4 & 0xF) == 3 ? render::TextureType::Volume : render::TextureType::Texture2D;
+        }
+
+        /// Selects the coordinates the fragment program uses for this stage.
+        /// @param linear Whether 2D coordinates are measured in texels.
+        /// @return The shader's sampler kind for cached textures and surface aliases.
+        shader::nv2a::TextureKind GetKind(bool linear) const noexcept
+        {
+            using shader::nv2a::TextureKind;
+            switch (GetType())
+            {
+            case render::TextureType::Cube:
+                return TextureKind::Cube;
+            case render::TextureType::Volume:
+                return TextureKind::Volume;
+            default:
+                return linear ? TextureKind::Texel2D : TextureKind::Normalized2D;
+            }
+        }
+
         friend bool operator==(const TextureStageState&, const TextureStageState&) = default;
     };
 
@@ -46,17 +74,17 @@ namespace runner::nv2a
     class RUNNER_API TextureCache
     {
     public:
-        TextureCache(render::Renderer& renderer, MemoryWatch& watch);
+        TextureCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch);
         ~TextureCache();
         TextureCache(const TextureCache&) = delete;
         TextureCache& operator=(const TextureCache&) = delete;
 
         // The texture a stage samples, or one with no Texture where its format is not
         // supported.
-        CachedTexture texture(const TextureStageState& stage, std::uint64_t frame);
+        CachedTexture Texture(const TextureStageState& stage, std::uint64_t frame);
 
         // Destroys textures unused for a while; called once a frame.
-        void sweep(std::uint64_t frame);
+        void Sweep(std::uint64_t frame);
 
     private:
         struct RUNNER_API StageHash
@@ -91,17 +119,17 @@ namespace runner::nv2a
             std::size_t TotalBytes;
         };
 
-        static std::optional<Shape> shapeOf(const TextureStageState& stage);
-        std::uint64_t hashContents(const TextureStageState& stage, const Shape& shape) const;
+        static std::optional<Shape> ShapeOf(const TextureStageState& stage);
+        std::uint64_t HashContents(const TextureStageState& stage, const Shape& shape) const;
         // Whether the watch saw the texels or palette change since last asked; always
         // without tracking.
-        bool changed(const TextureStageState& stage, const Shape& shape, Entry& entry);
-        void upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture);
+        bool IsChanged(const TextureStageState& stage, const Shape& shape, Entry& entry);
+        void Upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture);
 
-        render::Renderer& m_Renderer;
-        MemoryWatch& m_Watch;
-        std::unordered_map<TextureStageState, Entry, StageHash> m_Entries;
-        std::vector<std::uint32_t> m_Decoded;
-        std::vector<std::uint32_t> m_Palette;
+        render::Renderer& renderer;
+        MemoryWatch& watch;
+        std::unordered_map<TextureStageState, Entry, StageHash> entries;
+        std::vector<std::uint32_t> decoded;
+        std::vector<std::uint32_t> palette;
     };
 }

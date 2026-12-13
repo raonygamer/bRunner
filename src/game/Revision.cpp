@@ -16,7 +16,7 @@ namespace runner::game
         constexpr std::uint32_t EuropeTime = 0x43C2A843;
     }
 
-    std::optional<Revision> identify(const bjit::xbe::File& image)
+    std::optional<Revision> Identify(const bjit::xbe::File& image)
     {
         const auto header = image.GetHeaderData();
         if (header.size() < TimeDate + sizeof(std::uint32_t))
@@ -38,6 +38,6 @@ namespace runner::game
 
     Address::operator bjit::guest::Address() const noexcept
     {
-        return runner().address(Value);
+        return GetRunner().Address(Value);
     }
 }

@@ -6,7 +6,7 @@
 
 namespace runner::platform
 {
-    bool supportsColor(std::FILE* stream)
+    bool SupportsColor(std::FILE* stream)
     {
         if (const char* noColor = std::getenv("NO_COLOR"); noColor && *noColor)
         {

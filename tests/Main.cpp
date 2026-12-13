@@ -15,42 +15,42 @@ namespace runner::tests
             std::function<void()> Body;
         };
 
-        std::vector<Registered>& registry()
+        std::vector<Registered>& GetRegistry()
         {
-            static std::vector<Registered> s_Registry;
-            return s_Registry;
+            static std::vector<Registered> Registry;
+            return Registry;
         }
 
-        int s_Failures = 0;
+        int Failures = 0;
     }
 
-    int failures() noexcept
+    int GetFailures() noexcept
     {
-        return s_Failures;
+        return Failures;
     }
 
-    void check(bool condition, std::string_view expression, std::source_location location)
+    void Check(bool condition, std::string_view expression, std::source_location location)
     {
         if (!condition)
         {
-            s_Failures++;
+            Failures++;
             std::println(stderr, "{}:{}: check failed: {}", location.file_name(), location.line(), expression);
         }
     }
 
     TestCase::TestCase(std::string_view name, std::function<void()> body)
     {
-        registry().push_back({ std::string(name), std::move(body) });
+        GetRegistry().push_back({ std::string(name), std::move(body) });
     }
 }
 
 int main()
 {
-    for (const auto& test : runner::tests::registry())
+    for (const auto& test : runner::tests::GetRegistry())
     {
-        const int before = runner::tests::failures();
+        const int before = runner::tests::GetFailures();
         test.Body();
-        std::println("{} {}", runner::tests::failures() == before ? "pass" : "FAIL", test.Name);
+        std::println("{} {}", runner::tests::GetFailures() == before ? "pass" : "FAIL", test.Name);
     }
-    return runner::tests::failures() == 0 ? 0 : 1;
+    return runner::tests::GetFailures() == 0 ? 0 : 1;
 }

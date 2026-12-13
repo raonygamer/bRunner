@@ -29,15 +29,15 @@ namespace runner::xinput
     class RUNNER_API XInput
     {
     public:
-        // gamepads may be null, where the system has none: no controller is ever connected.
-        XInput(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, platform::Gamepads* gamepads);
+        // hostGamepads may be null, where the system has none: no controller is ever connected.
+        XInput(bjit::guest::Machine& guestMachine, bkrnl::Kernel& guestKernel, platform::Gamepads* hostGamepads);
         // Stops the title first, so that no title thread is inside a replacement.
         ~XInput();
         XInput(const XInput&) = delete;
         XInput& operator=(const XInput&) = delete;
 
-        // As Input::setControllerFilter.
-        void setFilter(ControllerFilter* filter) noexcept;
+        // As Input::SetControllerFilter.
+        void SetFilter(ControllerFilter* controllerFilter) noexcept;
 
     private:
         struct Device
@@ -47,25 +47,25 @@ namespace runner::xinput
             layout::Gamepad Last{};
         };
 
-        void bind(bjit::guest::Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function);
+        void Bind(bjit::guest::Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function);
         // Whether the title sees a controller on port, where controller says whether the
         // host has one there. Needs the lock.
-        bool connected(std::uint32_t port, bool controller) const noexcept;
+        bool IsConnected(std::uint32_t port, bool controller) const noexcept;
         // The ports the title sees a controller on now, kept in the library's table as the
         // library keeps it. Needs the lock.
-        std::uint32_t refreshGamepads();
-        std::uint32_t getState(bjit::guest::Address handle, bjit::guest::Address state);
-        std::uint32_t setState(bjit::guest::Address handle, bjit::guest::Address feedback);
+        std::uint32_t RefreshGamepads();
+        std::uint32_t GetState(bjit::guest::Address handle, bjit::guest::Address state);
+        std::uint32_t SetState(bjit::guest::Address handle, bjit::guest::Address feedback);
 
-        bjit::guest::Machine& m_Recompiler;
-        bkrnl::Kernel& m_Kernel;
-        platform::Gamepads* m_Gamepads;
-        std::vector<bjit::guest::Address> m_Bound;
+        bjit::guest::Machine& machine;
+        bkrnl::Kernel& kernel;
+        platform::Gamepads* gamepads;
+        std::vector<bjit::guest::Address> bound;
 
-        std::mutex m_Mutex;
-        bool m_Initialized = false;
-        ControllerFilter* m_Filter = nullptr;
+        std::mutex mutex;
+        bool initialized = false;
+        ControllerFilter* filter = nullptr;
         // Handles are pool blocks, so that each is a distinct title address; keyed by it.
-        std::unordered_map<bjit::guest::Address, Device> m_Devices;
+        std::unordered_map<bjit::guest::Address, Device> devices;
     };
 }

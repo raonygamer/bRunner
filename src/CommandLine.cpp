@@ -29,26 +29,26 @@ namespace runner
             Setter Set;
         };
 
-        std::optional<bool> readSwitch(std::string_view value)
+        std::optional<bool> ReadSwitch(std::string_view value)
         {
-            constexpr std::array<std::string_view, 4> on{ "1", "on", "true", "yes" };
-            constexpr std::array<std::string_view, 4> off{ "0", "off", "false", "no" };
-            if (std::ranges::find(on, value) != on.end())
+            constexpr std::array<std::string_view, 4> On{ "1", "on", "true", "yes" };
+            constexpr std::array<std::string_view, 4> Off{ "0", "off", "false", "no" };
+            if (std::ranges::find(On, value) != On.end())
             {
                 return true;
             }
-            if (std::ranges::find(off, value) != off.end())
+            if (std::ranges::find(Off, value) != Off.end())
             {
                 return false;
             }
             return std::nullopt;
         }
 
-        Setter switchOf(bool RunnerOptions::* field)
+        Setter SwitchOf(bool RunnerOptions::* field)
         {
             return [field](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
-                const std::optional<bool> on = readSwitch(value);
+                const std::optional<bool> on = ReadSwitch(value);
                 if (!on)
                 {
                     return std::format("is on or off, not {}", value);
@@ -58,7 +58,7 @@ namespace runner
             };
         }
 
-        Setter pathOf(std::filesystem::path RunnerOptions::* field)
+        Setter PathOf(std::filesystem::path RunnerOptions::* field)
         {
             return [field](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
@@ -71,7 +71,7 @@ namespace runner
             };
         }
 
-        Setter choiceOf(std::string RunnerOptions::* field, std::span<const std::string_view> choices)
+        Setter ChoiceOf(std::string RunnerOptions::* field, std::span<const std::string_view> choices)
         {
             return [field, choices](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
@@ -92,18 +92,18 @@ namespace runner
         constexpr std::array<std::string_view, 2> MagnumModes{ "off", "translation" };
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
-        const std::array<Option, 18>& options()
+        const std::array<Option, 18>& GetOptions()
         {
-            static const std::array<Option, 18> s_Options{ {
-                { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", pathOf(&RunnerOptions::Game) },
-                { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", pathOf(&RunnerOptions::HardDisk) },
-                { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", pathOf(&RunnerOptions::Mods) },
-                { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", switchOf(&RunnerOptions::ConsoleTiming) },
-                { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", switchOf(&RunnerOptions::Uncapped) },
-                { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux, perf-<pid>.map in the app's cache folder on Android.", switchOf(&RunnerOptions::PerfMap) },
-                { "dump-translation", "<folder>", "Writes each block bJIT translates to a folder of its own in the folder: the game's code and the host's code, linked to each other by line; and linkings.json, what links to what. Written on a thread of its own; blocks are dropped rather than wait for the disk.", pathOf(&RunnerOptions::TranslationDump) },
-                { "write-tracking", "", "Tracks the game's writes to its memory, so that textures and vertices are checked only when written. On by default.", switchOf(&RunnerOptions::WriteTracking) },
-                { "translation-rules", "", "Lets the runtime translate the game's instructions its own way where that is faster. On by default; off for comparing.", switchOf(&RunnerOptions::TranslationRules) },
+            static const std::array<Option, 18> Options{ {
+                { "game", "<disc image, folder or default.xbe>", "The game's disc: an image of it, or its files extracted. Default: game.iso beside bRunner, or else game.", PathOf(&RunnerOptions::Game) },
+                { "hdd", "<folder>", "The console's hard disk. Default: storage beside bRunner.", PathOf(&RunnerOptions::HardDisk) },
+                { "mods", "<folder>", "Where mods are installed, the runtime among them. Default: RUNNER_MODS_DIR where it is set, else mods beside bRunner.", PathOf(&RunnerOptions::Mods) },
+                { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", SwitchOf(&RunnerOptions::ConsoleTiming) },
+                { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", SwitchOf(&RunnerOptions::Uncapped) },
+                { "perf-map", "", "Writes a map of the translated code for profilers: /tmp/perf-<pid>.map on Linux, perf-<pid>.map in the app's cache folder on Android.", SwitchOf(&RunnerOptions::PerfMap) },
+                { "dump-translation", "<folder>", "Writes each block bJIT translates to a folder of its own in the folder: the game's code and the host's code, linked to each other by line; and linkings.json, what links to what. Written on a thread of its own; blocks are dropped rather than wait for the disk.", PathOf(&RunnerOptions::TranslationDump) },
+                { "write-tracking", "", "Tracks the game's writes to its memory, so that textures and vertices are checked only when written. On by default.", SwitchOf(&RunnerOptions::WriteTracking) },
+                { "translation-rules", "", "Lets the runtime translate the game's instructions its own way where that is faster. On by default; off for comparing.", SwitchOf(&RunnerOptions::TranslationRules) },
                 { "gpu-threads", "<0, 1 or 2>", "Threads for the NV2A layer and the renderer apart from the game's: one each, one for both, or none. Default: 2 on processors that run six threads or more at once, else 1.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
                 std::uint32_t threads = 0;
@@ -120,24 +120,24 @@ namespace runner
                 line.Options.Log = value;
                 return std::nullopt;
             } },
-                { "magnum", "<off or translation>", "bJIT's optimizer: off, or rewriting blocks as they are translated. Default: translation.", choiceOf(&RunnerOptions::Magnum, MagnumModes) },
-                { "title-addressing", "<automatic, based or identity>", "Where the game's memory goes: at its own addresses where they are free, in a 4 GB block of its own, or at its own addresses only.", choiceOf(&RunnerOptions::TitleAddressing, Addressings) },
+                { "magnum", "<off or translation>", "bJIT's optimizer: off, or rewriting blocks as they are translated. Default: translation.", ChoiceOf(&RunnerOptions::Magnum, MagnumModes) },
+                { "title-addressing", "<automatic, based or identity>", "Where the game's memory goes: at its own addresses where they are free, in a 4 GB block of its own, or at its own addresses only.", ChoiceOf(&RunnerOptions::TitleAddressing, Addressings) },
                 { "version", "", "Prints bRunner's, bJIT's and bKRNL's versions.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
-                line.ShowVersion = readSwitch(value).value_or(true);
+                line.ShowVersion = ReadSwitch(value).value_or(true);
                 return std::nullopt;
             } },
                 { "help", "", "Prints this.", [](CommandLine& line, std::string_view value) -> std::optional<std::string>
             {
-                line.ShowHelp = readSwitch(value).value_or(true);
+                line.ShowHelp = ReadSwitch(value).value_or(true);
                 return std::nullopt;
             } },
             } };
-            return s_Options;
+            return Options;
         }
     }
 
-    std::expected<CommandLine, std::string> CommandLine::parse(std::span<const char* const> arguments)
+    std::expected<CommandLine, std::string> CommandLine::Parse(std::span<const char* const> arguments)
     {
         CommandLine line;
         line.Options.Magnum = "translation";
@@ -160,8 +160,8 @@ namespace runner
             const std::string_view body = argument.substr(2);
             const std::size_t equals = body.find('=');
             const std::string_view name = body.substr(0, equals);
-            const auto option = std::ranges::find(options(), name, &Option::Name);
-            if (option == options().end())
+            const auto option = std::ranges::find(GetOptions(), name, &Option::Name);
+            if (option == GetOptions().end())
             {
                 return std::unexpected(std::format("no option --{}", name));
             }
@@ -176,7 +176,7 @@ namespace runner
             }
             gameGiven |= name == "game";
         }
-        const std::filesystem::path beside = platform::executableDirectory();
+        const std::filesystem::path beside = platform::GetExecutableDirectory();
         if (line.Options.Game.empty())
         {
             // An image takes priority over a folder beside it.
@@ -195,10 +195,10 @@ namespace runner
         return line;
     }
 
-    std::string CommandLine::usage()
+    std::string CommandLine::GetUsage()
     {
         std::string text = "usage: brunner [--option=value ...] [game]\n\n";
-        for (const Option& option : options())
+        for (const Option& option : GetOptions())
         {
             const std::string spelling = option.Value.empty() ? std::format("--{}", option.Name) : std::format("--{}={}", option.Name, option.Value);
             text += std::format("  {}\n      {}\n", spelling, option.Description);

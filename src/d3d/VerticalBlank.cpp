@@ -15,77 +15,77 @@ namespace runner::d3d
         constexpr std::chrono::milliseconds LongestWait{ 100 };
     }
 
-    VerticalBlank::VerticalBlank(bkrnl::Kernel& kernel) :
-        m_Kernel(kernel)
+    VerticalBlank::VerticalBlank(bkrnl::Kernel& guestKernel) :
+        kernel(guestKernel)
     {
     }
 
     VerticalBlank::~VerticalBlank()
     {
-        m_Clock = {};
+        clock = {};
     }
 
-    void VerticalBlank::startClock(std::chrono::nanoseconds period)
+    void VerticalBlank::StartClock(std::chrono::nanoseconds period)
     {
-        m_Clock = std::jthread([this, period](std::stop_token stop)
+        clock = std::jthread([this, period](std::stop_token stop)
         {
-            platform::nameThisThread("VBlank Thread");
-            runClock(stop, period);
+            platform::NameThisThread("VBlank Thread");
+            RunClock(stop, period);
         });
     }
 
-    void VerticalBlank::signal()
+    void VerticalBlank::Signal()
     {
         auto& device = *bjit::guest::ToPointer<layout::Device>(layout::Device::Instance);
         std::atomic_ref(device.VerticalBlankCount).fetch_add(1, std::memory_order_relaxed);
-        m_Kernel.setEventObject(layout::Device::Instance + offsetof(layout::Device, VerticalBlankEvent));
+        kernel.SetEventObject(layout::Device::Instance + offsetof(layout::Device, VerticalBlankEvent));
         bool reportCallback = false;
         {
-            std::scoped_lock lock(m_Mutex);
-            m_Count++;
+            std::scoped_lock lock(mutex);
+            count++;
             // The callback is title code, which only a title thread can run; BLACK never
             // sets one.
-            if (!m_ReportedCallback && std::atomic_ref(device.VerticalBlankCallback).load(std::memory_order_relaxed))
+            if (!reportedCallback && std::atomic_ref(device.VerticalBlankCallback).load(std::memory_order_relaxed))
             {
-                m_ReportedCallback = reportCallback = true;
+                reportedCallback = reportCallback = true;
             }
         }
-        m_Signalled.notify_all();
+        signalled.notify_all();
         if (reportCallback)
         {
-            logLine("d3d: vertical blank callback set, not called");
+            LogLine("d3d: vertical blank callback set, not called");
         }
     }
 
-    std::uint64_t VerticalBlank::count() const
+    std::uint64_t VerticalBlank::GetCount() const
     {
-        std::scoped_lock lock(m_Mutex);
-        return m_Count;
+        std::scoped_lock lock(mutex);
+        return count;
     }
 
-    std::uint64_t VerticalBlank::waitPast(std::uint64_t target)
+    std::uint64_t VerticalBlank::WaitPast(std::uint64_t target)
     {
-        std::unique_lock lock(m_Mutex);
-        if (!m_Signalled.wait_for(lock, LongestWait, [&]
+        std::unique_lock lock(mutex);
+        if (!signalled.wait_for(lock, LongestWait, [&]
         {
-            return m_Count > target;
+            return count > target;
         }) &&
-            !m_ReportedLateWait)
+            !reportedLateWait)
         {
-            m_ReportedLateWait = true;
-            logLine("d3d: no vertical blank for {} ms, swapping without", LongestWait.count());
+            reportedLateWait = true;
+            LogLine("d3d: no vertical blank for {} ms, swapping without", LongestWait.count());
         }
-        return m_Count;
+        return count;
     }
 
-    void VerticalBlank::runClock(std::stop_token stop, std::chrono::nanoseconds period)
+    void VerticalBlank::RunClock(std::stop_token stop, std::chrono::nanoseconds period)
     {
         using Clock = std::chrono::steady_clock;
         auto next = Clock::now() + period;
         while (!stop.stop_requested())
         {
             std::this_thread::sleep_until(next);
-            signal();
+            Signal();
             next += period;
             // After a stall, such as the process being stopped, the display goes on from
             // now rather than catching up with blanks that never were.

@@ -75,14 +75,14 @@ namespace runner::shader::nv2a
         friend bool operator==(const GeneralFragmentVariant&, const GeneralFragmentVariant&) = default;
     };
 
-    RUNNER_API GeneralVertexVariant generalVariant(const VertexShaderKey& key) noexcept;
-    RUNNER_API GeneralFragmentVariant generalVariant(const FragmentShaderKey& key) noexcept;
+    RUNNER_API GeneralVertexVariant GeneralVariant(const VertexShaderKey& key) noexcept;
+    RUNNER_API GeneralFragmentVariant GeneralVariant(const FragmentShaderKey& key) noexcept;
     // The variant's number, for keeping one shader per variant.
-    RUNNER_API std::uint32_t variantIndex(const GeneralFragmentVariant& variant) noexcept;
+    RUNNER_API std::uint32_t VariantIndex(const GeneralFragmentVariant& variant) noexcept;
 
-    RUNNER_API void fillGeneralData(const VertexShaderKey& key, GeneralVertexData& data) noexcept;
-    RUNNER_API void fillGeneralData(const FragmentShaderKey& key, GeneralFragmentData& data) noexcept;
+    RUNNER_API void FillGeneralData(const VertexShaderKey& key, GeneralVertexData& data) noexcept;
+    RUNNER_API void FillGeneralData(const FragmentShaderKey& key, GeneralFragmentData& data) noexcept;
 
-    RUNNER_API std::vector<std::uint32_t> writeGeneralVertexShader(const GeneralVertexVariant& variant);
-    RUNNER_API std::vector<std::uint32_t> writeGeneralFragmentShader(const GeneralFragmentVariant& variant);
+    RUNNER_API std::vector<std::uint32_t> WriteGeneralVertexShader(const GeneralVertexVariant& variant);
+    RUNNER_API std::vector<std::uint32_t> WriteGeneralFragmentShader(const GeneralFragmentVariant& variant);
 }

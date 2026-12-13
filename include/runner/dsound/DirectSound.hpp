@@ -27,7 +27,7 @@ namespace runner::dsound
     class RUNNER_API DirectSound final : private apu::PacketListener
     {
     public:
-        DirectSound(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, apu::Mixer& mixer);
+        DirectSound(bjit::guest::Machine& guestMachine, bkrnl::Kernel& guestKernel, apu::Mixer& audioMixer);
         // Stops the title first, so that no title thread is inside a replacement.
         ~DirectSound();
         DirectSound(const DirectSound&) = delete;
@@ -61,35 +61,35 @@ namespace runner::dsound
             std::uint32_t Status;
         };
 
-        void bind(bjit::guest::Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function);
-        void bindDevice();
-        void bindBuffers();
-        void bindStreams();
+        void Bind(bjit::guest::Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function);
+        void BindDevice();
+        void BindBuffers();
+        void BindStreams();
 
         // Each of these needs the mixer's lock.
-        void readFormat(apu::Voice& voice, bjit::guest::Address format);
-        void setFilter(apu::Voice& voice, bjit::guest::Address description);
-        void setMixBins(apu::Voice& voice, bjit::guest::Address mixBins);
-        void setMixBinVolumes(apu::Voice& voice, bjit::guest::Address mixBins);
-        void completePacket(bjit::guest::Address id, const Stream& stream, const layout::MediaPacket& packet, std::uint32_t completed, std::uint32_t status, std::vector<Completion>& callbacks);
+        void ReadFormat(apu::Voice& voice, bjit::guest::Address format);
+        void SetFilter(apu::Voice& voice, bjit::guest::Address description);
+        void SetMixBins(apu::Voice& voice, bjit::guest::Address mixBins);
+        void SetMixBinVolumes(apu::Voice& voice, bjit::guest::Address mixBins);
+        void CompletePacket(bjit::guest::Address id, const Stream& stream, const layout::MediaPacket& packet, std::uint32_t completed, std::uint32_t status, std::vector<Completion>& callbacks);
         // Completes the stream's packets as flushed, and moves its callbacks still to run,
         // in order, to callbacks.
-        void flushStream(bjit::guest::Address id, Stream& stream, apu::Voice& voice, std::vector<Completion>& callbacks);
-        bjit::guest::Address describeEffectsImage(bjit::guest::Address image, std::uint32_t size);
+        void FlushStream(bjit::guest::Address id, Stream& stream, apu::Voice& voice, std::vector<Completion>& callbacks);
+        bjit::guest::Address DescribeEffectsImage(bjit::guest::Address image, std::uint32_t size);
 
-        void packetPlayed(apu::VoiceID voice) override;
+        void PacketPlayed(apu::VoiceID voice) override;
         // Runs callbacks on the calling title thread; the lock must not be held.
-        static void runCallbacks(bjit::guest::CallFrame& frame, std::span<const Completion> callbacks);
+        static void RunCallbacks(bjit::guest::CallFrame& frame, std::span<const Completion> callbacks);
 
-        bjit::guest::Machine& m_Recompiler;
-        bkrnl::Kernel& m_Kernel;
-        apu::Mixer& m_Mixer;
-        std::vector<bjit::guest::Address> m_Bound;
+        bjit::guest::Machine& machine;
+        bkrnl::Kernel& kernel;
+        apu::Mixer& mixer;
+        std::vector<bjit::guest::Address> bound;
 
-        bjit::guest::Address m_Device = 0;
-        std::unordered_map<bjit::guest::Address, Buffer> m_Buffers;
-        std::unordered_map<bjit::guest::Address, Stream> m_Streams;
-        std::vector<Completion> m_Completions;
-        std::vector<bjit::guest::Address> m_EffectsMemory;
+        bjit::guest::Address device = 0;
+        std::unordered_map<bjit::guest::Address, Buffer> buffers;
+        std::unordered_map<bjit::guest::Address, Stream> streams;
+        std::vector<Completion> completions;
+        std::vector<bjit::guest::Address> effectsMemory;
     };
 }

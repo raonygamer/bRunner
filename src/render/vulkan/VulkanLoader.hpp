@@ -141,19 +141,19 @@ namespace runner::render
     {
     public:
         // Fails with nullptr where the system has no Vulkan loader.
-        static std::unique_ptr<VulkanLoader> load();
+        static std::unique_ptr<VulkanLoader> Load();
 
         ~VulkanLoader();
         VulkanLoader(const VulkanLoader&) = delete;
         VulkanLoader& operator=(const VulkanLoader&) = delete;
 
         // Each fails where a function the renderer needs is missing.
-        bool loadInstanceFunctions(VkInstance instance);
-        void loadDebugFunctions(VkInstance instance);
-        bool loadDeviceFunctions(VkDevice device);
-        bool loadSurfaceFunctions(VkInstance instance);
-        bool loadSwapchainFunctions(VkDevice device);
-        bool loadPushDescriptorFunctions(VkDevice device);
+        bool LoadInstanceFunctions(VkInstance instance);
+        void LoadDebugFunctions(VkInstance instance);
+        bool LoadDeviceFunctions(VkDevice device);
+        bool LoadSurfaceFunctions(VkInstance instance);
+        bool LoadSwapchainFunctions(VkDevice device);
+        bool LoadPushDescriptorFunctions(VkDevice device);
 
         PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 #define RUNNER_VULKAN_MEMBER(name) PFN_##name name = nullptr;
@@ -170,8 +170,8 @@ namespace runner::render
 #undef RUNNER_VULKAN_MEMBER
 
     private:
-        explicit VulkanLoader(platform::SharedLibrary library) noexcept;
+        explicit VulkanLoader(platform::SharedLibrary loaded) noexcept;
 
-        platform::SharedLibrary m_Library;
+        platform::SharedLibrary library;
     };
 }

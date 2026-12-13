@@ -17,19 +17,19 @@ namespace runner::shader::nv2a
 
     // Draws a triangle covering the target from three vertices without attributes,
     // passing texture coordinates from 0 to 1 across it.
-    RUNNER_API std::vector<std::uint32_t> writeDisplayVertexShader();
+    RUNNER_API std::vector<std::uint32_t> WriteDisplayVertexShader();
     // Looks each channel of the source up in the ramp.
-    RUNNER_API std::vector<std::uint32_t> writeGammaFragmentShader();
+    RUNNER_API std::vector<std::uint32_t> WriteGammaFragmentShader();
     // Writes the source's colour, at DisplaySourceBinding, as it is: for the surfaces bRunner
     // resamples into targets of other sizes.
-    RUNNER_API std::vector<std::uint32_t> writeCopyFragmentShader();
+    RUNNER_API std::vector<std::uint32_t> WriteCopyFragmentShader();
     // Multiplies the source's colour, at DisplaySourceBinding, by a matrix whose red,
     // green and blue rows are three vec4 at FragmentConstantsBinding, for the renderer's
     // colour filter: not the console's, but what bRunner shows its frames through.
-    RUNNER_API std::vector<std::uint32_t> writeColourMatrixFragmentShader();
+    RUNNER_API std::vector<std::uint32_t> WriteColourMatrixFragmentShader();
     // Encodes the source's colour, at DisplaySourceBinding, taken as SDR at gamma 2.2, as
     // HDR10: PQ over BT.2020's primaries, its white at the paper white's nits and nothing
     // past the peak's, its highlights lifted toward the peak where asked; for the
     // renderer's HDR output (render::HDROutputConstants).
-    RUNNER_API std::vector<std::uint32_t> writeHDR10FragmentShader();
+    RUNNER_API std::vector<std::uint32_t> WriteHDR10FragmentShader();
 }

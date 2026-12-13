@@ -15,39 +15,39 @@ namespace runner::nv2a
         constexpr std::uint64_t Lifetime = 600;
     }
 
-    VertexCache::VertexCache(render::Renderer& renderer, MemoryWatch& watch) :
-        m_Renderer(renderer),
-        m_Watch(watch)
+    VertexCache::VertexCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch) :
+        renderer(hostRenderer),
+        watch(writeWatch)
     {
     }
 
     VertexCache::~VertexCache()
     {
-        for (auto& [array, entry] : m_Entries)
+        for (auto& [array, entry] : entries)
         {
-            release(entry);
+            Release(entry);
         }
     }
 
-    void VertexCache::release(Entry& entry)
+    void VertexCache::Release(Entry& entry)
     {
         if (entry.Buffer)
         {
-            m_Renderer.destroyBuffer(entry.Buffer);
+            renderer.DestroyBuffer(entry.Buffer);
             entry.Buffer = {};
             entry.BufferSize = 0;
         }
         entry.Current = false;
     }
 
-    std::optional<render::VertexBufferRange> VertexCache::buffer(bjit::guest::Address array, bjit::guest::Address address, std::size_t size, std::uint64_t frame)
+    std::optional<render::VertexBufferRange> VertexCache::Buffer(bjit::guest::Address array, bjit::guest::Address address, std::size_t size, std::uint64_t frame)
     {
         // Without tracking, checking an array would cost what streaming it does.
-        if (!m_Watch.tracking() || !m_Buffers || address < array)
+        if (!watch.IsTracking() || !buffers || address < array)
         {
             return std::nullopt;
         }
-        Entry& entry = m_Entries[array];
+        Entry& entry = entries[array];
         entry.UsedFrame = frame;
         if (frame < entry.StreamedUntil)
         {
@@ -55,11 +55,7 @@ namespace runner::nv2a
         }
         const std::size_t extent = address - array + size;
         const std::size_t covered = std::max(entry.Size, extent);
-        if (covered != entry.Size)
-        {
-            entry.Memory = {};
-        }
-        if (m_Watch.changed(array, covered, entry.Memory) || covered != entry.Size)
+        if (watch.IsChanged(array, covered, entry.Memory))
         {
             // Counted once a frame, in a row.
             if (entry.ChangedFrame != frame)
@@ -72,7 +68,7 @@ namespace runner::nv2a
             if (entry.Changes >= VolatileChanges)
             {
                 // Not checked meanwhile, so that its pages stay writable without faults.
-                release(entry);
+                Release(entry);
                 entry.StreamedUntil = frame + StreamedFrames;
                 entry.Changes = 0;
             }
@@ -87,31 +83,31 @@ namespace runner::nv2a
             }
             if (entry.BufferSize < entry.Size)
             {
-                release(entry);
-                entry.Buffer = m_Renderer.createBuffer(entry.Size);
+                Release(entry);
+                entry.Buffer = renderer.CreateBuffer(entry.Size);
                 if (!entry.Buffer)
                 {
-                    m_Buffers = false;
+                    buffers = false;
                     return std::nullopt;
                 }
                 entry.BufferSize = entry.Size;
             }
-            m_Renderer.updateBuffer(entry.Buffer, 0, std::span(bjit::guest::ToPointer<const std::byte>(array), entry.Size));
+            renderer.UpdateBuffer(entry.Buffer, 0, std::span(bjit::guest::ToPointer<const std::byte>(array), entry.Size));
             entry.Current = true;
         }
         return render::VertexBufferRange{ entry.Buffer, address - array };
     }
 
-    void VertexCache::sweep(std::uint64_t frame)
+    void VertexCache::Sweep(std::uint64_t frame)
     {
-        std::erase_if(m_Entries, [&](auto& item)
+        std::erase_if(entries, [&](auto& item)
         {
             Entry& entry = item.second;
             if (frame - entry.UsedFrame < Lifetime)
             {
                 return false;
             }
-            release(entry);
+            Release(entry);
             return true;
         });
     }

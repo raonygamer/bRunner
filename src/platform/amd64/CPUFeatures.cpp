@@ -12,8 +12,12 @@ namespace runner::platform
 {
     namespace
     {
-        // Whether the processor has AVX512BW: CPUID leaf 7's EBX bit 30. SDL does not ask.
-        bool processorHasAVX512BW() noexcept
+        /// Whether the processor has AVX512BW: CPUID leaf 7's EBX bit 30. SDL does not ask.
+        ///
+        /// @return False also where the processor has no leaf 7.
+        /// @note Says nothing of whether the system saves the registers; GetCPUFeatures checks
+        /// that through AVX512F.
+        bool ProcessorHasAVX512BW() noexcept
         {
             constexpr unsigned AVX512BWBit = 1u << 30;
 #ifdef _MSC_VER
@@ -35,19 +39,19 @@ namespace runner::platform
         }
     }
 
-    const CPUFeatures& cpuFeatures() noexcept
+    const CPUFeatures& GetCPUFeatures() noexcept
     {
         // SDL checks the system's support as well as the processor's; it needs no
         // initialization. The system saves AVX-512's state for all of its instructions, so
         // AVX512BW stands where AVX512F does.
-        static const CPUFeatures s_Features = []
+        static const CPUFeatures Features = []
         {
             CPUFeatures features;
             features.AVX2 = SDL_HasAVX2();
             features.AVX512F = SDL_HasAVX512F();
-            features.AVX512BW = features.AVX512F && processorHasAVX512BW();
+            features.AVX512BW = features.AVX512F && ProcessorHasAVX512BW();
             return features;
         }();
-        return s_Features;
+        return Features;
     }
 }

@@ -77,25 +77,25 @@ namespace runner::shader::nv2a
     };
 
     // A stage's mode, from StageProgram.
-    constexpr std::uint32_t stageMode(std::uint32_t stageProgram, std::uint32_t stage) noexcept
+    constexpr std::uint32_t GetStageMode(std::uint32_t stageProgram, std::uint32_t stage) noexcept
     {
         return stageProgram >> (stage * 5) & 0x1F;
     }
 
     // Whether a stage mode samples its stage's texture.
-    RUNNER_API bool stageSamples(std::uint32_t mode) noexcept;
+    RUNNER_API bool StageSamples(std::uint32_t mode) noexcept;
 
     // The mean of a box of taps of a 2D sampler around coordinates, as spread, a stage's
     // TextureSpread, lays them out.
-    RUNNER_API ShaderValue sampleBox(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue spread);
+    RUNNER_API ShaderValue SampleBox(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue spread);
 
     // Translates the combiners and texture stages to a SPIR-V fragment shader that reads
     // the varyings of ShaderInterface.hpp and writes one color.
     // Stages whose material materials does not know read as transparent black.
-    RUNNER_API std::vector<std::uint32_t> translateFragmentShader(const FragmentShaderKey& key, const MaterialLookup& materials = {});
+    RUNNER_API std::vector<std::uint32_t> TranslateFragmentShader(const FragmentShaderKey& key, const MaterialLookup& materials = {});
 
     // Whether a key samples through a texture material.
-    constexpr bool usesMaterials(const FragmentShaderKey& key) noexcept
+    constexpr bool UsesMaterials(const FragmentShaderKey& key) noexcept
     {
         for (const std::uint32_t material : key.Materials)
         {

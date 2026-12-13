@@ -10,7 +10,7 @@
 
 namespace runner::tests
 {
-    bool valid(const std::vector<std::uint32_t>& module, std::string_view name)
+    bool IsValid(const std::vector<std::uint32_t>& module, std::string_view name)
     {
 #ifdef RUNNER_SPIRV_VAL
         const std::filesystem::path path = std::filesystem::temp_directory_path() / std::format("brunner-test-{}.spv", name);

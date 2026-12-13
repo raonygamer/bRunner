@@ -176,7 +176,12 @@ namespace runner::d3d::layout
         std::int32_t UPSkip;
         std::array<UPSpan, UPSpan::Limit> UPSpans;
         std::uint32_t UPSpanCount;
-        std::array<std::uint8_t, 0x1A04 - 0xC58> UnknownC58;
+        std::array<std::uint8_t, 0xF88 - 0xC58> UnknownC58;
+        /// Texture bound at each stage, zero where unbound.
+        /// @note D3DDevice_SetTexture reads and replaces the stage's address at
+        ///       0x26B380 and 0x26B3B7 in the USA release, 0x26B3A0 and 0x26B3D7 in Europe.
+        std::array<Address, 4> Textures;
+        std::array<std::uint8_t, 0x1A04 - 0xF98> UnknownF98;
         // The surfaces D3DDevice_GetRenderTarget2 (0x26AA65) and
         // D3DDevice_GetDepthStencilSurface2 (0x26AAA5) return.
         Address RenderTarget;
@@ -238,6 +243,7 @@ namespace runner::d3d::layout
     static_assert(offsetof(Device, UPVertexWords) == 0xBC8);
     static_assert(offsetof(Device, UPSpans) == 0xBD4);
     static_assert(offsetof(Device, UPSpanCount) == 0xC54);
+    static_assert(offsetof(Device, Textures) == 0xF88);
     static_assert(offsetof(Device, RenderTarget) == 0x1A04);
     static_assert(offsetof(Device, DepthStencil) == 0x1A08);
     static_assert(offsetof(Device, SurfaceFormat) == 0x1A0C);

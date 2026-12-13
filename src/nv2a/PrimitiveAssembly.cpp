@@ -2,7 +2,7 @@
 
 namespace runner::nv2a
 {
-    std::optional<render::Topology> topologyOf(Primitive primitive) noexcept
+    std::optional<render::Topology> TopologyOf(Primitive primitive) noexcept
     {
         switch (primitive)
         {
@@ -28,12 +28,12 @@ namespace runner::nv2a
         return std::nullopt;
     }
 
-    bool needsRewrite(Primitive primitive) noexcept
+    bool NeedsRewrite(Primitive primitive) noexcept
     {
         return primitive == Primitive::LineLoop || primitive == Primitive::Quads || primitive == Primitive::QuadStrip;
     }
 
-    void rewritePrimitive(Primitive primitive, std::span<const std::uint32_t> vertices, std::vector<std::uint32_t>& out)
+    void RewritePrimitive(Primitive primitive, std::span<const std::uint32_t> vertices, std::vector<std::uint32_t>& out)
     {
         out.clear();
         switch (primitive)

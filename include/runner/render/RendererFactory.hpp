@@ -14,5 +14,5 @@ namespace runner::render
     // there is one and the backend can present to it. window must outlive the renderer.
     // Unpaced, presenting does not wait for the display where the backend can avoid it.
     // Threaded, the backend works on a render thread of its own.
-    RUNNER_API std::unique_ptr<Renderer> createRenderer(platform::Window* window, bool paced, bool threaded);
+    RUNNER_API std::unique_ptr<Renderer> CreateRenderer(platform::Window* window, bool paced, bool threaded);
 }

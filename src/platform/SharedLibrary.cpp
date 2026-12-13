@@ -8,7 +8,7 @@
 
 namespace runner::platform
 {
-    std::expected<SharedLibrary, std::string> SharedLibrary::open(const std::filesystem::path& path)
+    std::expected<SharedLibrary, std::string> SharedLibrary::Open(const std::filesystem::path& path)
     {
         const std::u8string name = path.u8string();
         SDL_SharedObject* handle = SDL_LoadObject(reinterpret_cast<const char*>(name.c_str()));
@@ -20,7 +20,7 @@ namespace runner::platform
     }
 
     SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept :
-        m_Handle(std::exchange(other.m_Handle, nullptr))
+        handle(std::exchange(other.handle, nullptr))
     {
     }
 
@@ -28,31 +28,31 @@ namespace runner::platform
     {
         if (this != &other)
         {
-            if (m_Handle)
+            if (handle)
             {
-                SDL_UnloadObject(static_cast<SDL_SharedObject*>(m_Handle));
+                SDL_UnloadObject(static_cast<SDL_SharedObject*>(handle));
             }
-            m_Handle = std::exchange(other.m_Handle, nullptr);
+            handle = std::exchange(other.handle, nullptr);
         }
         return *this;
     }
 
     SharedLibrary::~SharedLibrary()
     {
-        if (m_Handle)
+        if (handle)
         {
-            SDL_UnloadObject(static_cast<SDL_SharedObject*>(m_Handle));
+            SDL_UnloadObject(static_cast<SDL_SharedObject*>(handle));
         }
     }
 
-    void SharedLibrary::keep() noexcept
+    void SharedLibrary::Keep() noexcept
     {
-        m_Handle = nullptr;
+        handle = nullptr;
     }
 
-    SharedLibrary::Address SharedLibrary::address(std::string_view name) const
+    SharedLibrary::Address SharedLibrary::FindAddress(std::string_view name) const
     {
         const std::string symbol(name);
-        return m_Handle ? SDL_LoadFunction(static_cast<SDL_SharedObject*>(m_Handle), symbol.c_str()) : nullptr;
+        return handle ? SDL_LoadFunction(static_cast<SDL_SharedObject*>(handle), symbol.c_str()) : nullptr;
     }
 }

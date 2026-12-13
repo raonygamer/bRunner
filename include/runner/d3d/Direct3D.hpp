@@ -24,7 +24,7 @@ namespace runner::d3d
     {
     public:
         // Unpaced, the title's frames do not wait for the display; see Device.
-        Direct3D(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
+        Direct3D(bjit::guest::Machine& guestMachine, bkrnl::Kernel& kernel, nv2a::GPUThread& gpu, bool paced);
         // Stops the title first, so that no title thread is inside a replacement.
         ~Direct3D();
         Direct3D(const Direct3D&) = delete;
@@ -32,51 +32,51 @@ namespace runner::d3d
 
         // Whether swaps wait for the presentation interval's vertical blanks; see Device.
         // Before the title runs.
-        void setPaced(bool paced) noexcept
+        void SetPaced(bool paced) noexcept
         {
-            m_Device.setPaced(paced);
+            device.SetPaced(paced);
         }
 
         // See Device.
-        void setFrameLimit(std::uint32_t framesPerSecond) noexcept
+        void SetFrameLimit(std::uint32_t framesPerSecond) noexcept
         {
-            m_Device.setFrameLimit(framesPerSecond);
+            device.SetFrameLimit(framesPerSecond);
         }
 
         // See Device.
-        void hold(bool held) noexcept
+        void Hold(bool held) noexcept
         {
-            m_Device.hold(held);
+            device.Hold(held);
         }
 
         // See Device. On the thread that draws, in order with its drawing.
-        void setInterface(bool drawing);
+        void SetInterface(bool drawing);
 
         // See Device. On the thread that draws, in order with its drawing.
-        void repeatFrame();
+        void RepeatFrame();
 
         // See Device. On the thread that draws, in order with its drawing.
-        std::uint32_t createNativeImage(render::Extent size);
+        std::uint32_t CreateNativeImage(render::Extent size);
 
-        void updateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
+        void UpdateNativeImage(std::uint32_t image, std::span<const std::byte> texels, std::uint32_t rowPitch);
 
-        void destroyNativeImage(std::uint32_t image);
+        void DestroyNativeImage(std::uint32_t image);
 
-        void drawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip);
+        void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip);
 
-        std::uint64_t swaps() const noexcept
+        std::uint64_t GetSwaps() const noexcept
         {
-            return m_Device.swaps();
+            return device.GetSwaps();
         }
 
     private:
         template <typename Function>
-        void bind(bjit::guest::Address address, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, Function function);
+        void Bind(bjit::guest::Address address, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, Function function);
 
-        bjit::guest::Machine& m_Recompiler;
-        Device m_Device;
+        bjit::guest::Machine& machine;
+        Device device;
         // Recursive, for replacements that call title code which calls another.
-        std::recursive_mutex m_Mutex;
-        std::vector<bjit::guest::Address> m_Bound;
+        std::recursive_mutex mutex;
+        std::vector<bjit::guest::Address> bound;
     };
 }

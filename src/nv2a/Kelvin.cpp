@@ -1,17 +1,18 @@
 #include <runner/nv2a/Kelvin.hpp>
 
 #include <bit>
+#include <cstring>
 
 namespace runner::nv2a
 {
     namespace
     {
-        bool inRange(std::uint32_t method, std::uint32_t first, std::uint32_t words) noexcept
+        bool InRange(std::uint32_t method, std::uint32_t first, std::uint32_t words) noexcept
         {
             return method >= first && method < first + words * 4;
         }
 
-        float signedShort(std::uint32_t bits) noexcept
+        float SignedShort(std::uint32_t bits) noexcept
         {
             return static_cast<float>(static_cast<std::int16_t>(bits & 0xFFFF));
         }
@@ -20,172 +21,234 @@ namespace runner::nv2a
     Kelvin::Kelvin()
     {
         // Attributes without a value read as (0, 0, 0, 1).
-        for (Vector& attribute : m_InlineAttributes)
+        for (Vector& attribute : inlineAttributes)
         {
             attribute = { 0.0f, 0.0f, 0.0f, 1.0f };
         }
     }
 
-    float Kelvin::floatValue(std::uint32_t method) const noexcept
+    float Kelvin::FloatValue(std::uint32_t method) const noexcept
     {
-        return std::bit_cast<float>(value(method));
+        return std::bit_cast<float>(Value(method));
     }
 
-    void Kelvin::storeConstant(std::uint32_t row, std::uint32_t component, std::uint32_t value)
+    void Kelvin::StoreConstant(std::uint32_t row, std::uint32_t component, std::uint32_t value)
     {
-        if (row < kelvin::ConstantRegisters)
+        if (row < kelvin::ConstantRegisters && std::bit_cast<std::uint32_t>(constants[row][component]) != value)
         {
-            m_Constants[row][component] = std::bit_cast<float>(value);
-            m_VertexUniformGeneration++;
+            constants[row][component] = std::bit_cast<float>(value);
+            vertexUniformGeneration++;
         }
     }
 
-    void Kelvin::storeMatrix(std::uint32_t method, std::uint32_t base, std::uint32_t firstRow, std::uint32_t rowsApart)
+    void Kelvin::StoreMatrix(std::uint32_t method, std::uint32_t base, std::uint32_t firstRow, std::uint32_t rowsApart)
     {
         // Matrices of 16 floats, each row a constant register.
         const std::uint32_t word = (method - base) / 4;
         const std::uint32_t matrix = word / 16;
         const std::uint32_t entry = word % 16;
-        storeConstant(firstRow + matrix * rowsApart + entry / 4, entry % 4, value(method));
+        StoreConstant(firstRow + matrix * rowsApart + entry / 4, entry % 4, Value(method));
     }
 
-    void Kelvin::setAttribute(std::uint32_t attribute, std::uint32_t component, float value)
+    void Kelvin::SetAttribute(std::uint32_t attribute, std::uint32_t component, float value)
     {
-        m_InlineAttributes[attribute][component] = value;
-        m_VertexUniformGeneration++;
+        float& current = inlineAttributes[attribute][component];
+        if (std::bit_cast<std::uint32_t>(current) != std::bit_cast<std::uint32_t>(value))
+        {
+            current = value;
+            vertexUniformGeneration++;
+        }
     }
 
-    Kelvin::Effect Kelvin::store(std::uint32_t method, std::uint32_t value)
+    void Kelvin::SetAttribute(std::uint32_t attribute, const Vector& value)
+    {
+        Vector& current = inlineAttributes[attribute];
+        if (std::memcmp(&current, &value, sizeof(value)) != 0)
+        {
+            current = value;
+            vertexUniformGeneration++;
+        }
+    }
+
+    bool Kelvin::StoreRange(std::uint32_t method, std::span<const std::uint32_t> values)
+    {
+        using namespace kelvin;
+        if (values.empty())
+        {
+            return false;
+        }
+        const auto words = values.size();
+        if (method == SetTransformConstant && words <= SetTransformConstantWords && words % 4 == 0)
+        {
+            const auto rows = static_cast<std::uint32_t>(words / 4);
+            if (constantLoad > ConstantRegisters - rows)
+            {
+                return false;
+            }
+            static_assert(sizeof(Vector) == 4 * sizeof(std::uint32_t));
+            auto* destination = &constants[constantLoad];
+            if (std::memcmp(destination, values.data(), values.size_bytes()) != 0)
+            {
+                std::memcpy(destination, values.data(), values.size_bytes());
+                ++vertexUniformGeneration;
+            }
+            constantLoad += rows;
+        }
+        else if (method == SetTransformProgram && words <= SetTransformProgramWords && words % 4 == 0)
+        {
+            const auto rows = static_cast<std::uint32_t>(words / 4);
+            if (programLoad > ProgramSlots - rows)
+            {
+                return false;
+            }
+            static_assert(sizeof(Instruction) == 4 * sizeof(std::uint32_t));
+            std::memcpy(&program[programLoad], values.data(), values.size_bytes());
+            programLoad += rows;
+        }
+        // These consecutive banks only update method values. Packets reaching
+        // another bank, a cursor or a draw must go through Store in order.
+        else if (!((method == SetCombinerFactor0 && words <= 32) ||
+                   (method == SetCombinerAlphaInput && words <= 8) ||
+                   (method == SetCombinerColorOutput && words <= 9) ||
+                   (method == SetVertexDataArrayFormat && words <= Attributes)))
+        {
+            return false;
+        }
+        std::memcpy(&methods[method / 4], values.data(), values.size_bytes());
+        return true;
+    }
+
+    Kelvin::Effect Kelvin::Store(std::uint32_t method, std::uint32_t value)
     {
         method &= kelvin::MethodSpace - 4;
-        m_Methods[method / 4] = value;
+        const std::uint32_t previous = methods[method / 4];
+        methods[method / 4] = value;
         using namespace kelvin;
-        if (inRange(method, SetTransformProgram, SetTransformProgramWords))
+        if (InRange(method, SetTransformProgram, SetTransformProgramWords))
         {
             const std::uint32_t word = (method - SetTransformProgram) / 4 % 4;
-            if (m_ProgramLoad < ProgramSlots)
+            if (programLoad < ProgramSlots)
             {
-                m_Program[m_ProgramLoad][word] = value;
+                program[programLoad][word] = value;
             }
-            m_ProgramLoad += word == 3;
+            programLoad += word == 3;
         }
-        else if (inRange(method, SetTransformConstant, SetTransformConstantWords))
+        else if (InRange(method, SetTransformConstant, SetTransformConstantWords))
         {
             const std::uint32_t word = (method - SetTransformConstant) / 4 % 4;
-            storeConstant(m_ConstantLoad, word, value);
-            m_ConstantLoad += word == 3;
+            StoreConstant(constantLoad, word, value);
+            constantLoad += word == 3;
         }
         else if (method == SetTransformProgramLoad)
         {
-            m_ProgramLoad = value;
+            programLoad = value;
         }
         else if (method == SetTransformConstantLoad)
         {
-            m_ConstantLoad = value;
+            constantLoad = value;
         }
-        else if (inRange(method, SetCompositeMatrix, 16))
+        else if (InRange(method, SetCompositeMatrix, 16))
         {
-            storeMatrix(method, SetCompositeMatrix, CompositeMatrixRow, 8);
+            StoreMatrix(method, SetCompositeMatrix, CompositeMatrixRow, 8);
         }
-        else if (inRange(method, SetProjectionMatrix, 16))
+        else if (InRange(method, SetProjectionMatrix, 16))
         {
-            storeMatrix(method, SetProjectionMatrix, ProjectionMatrixRow, 8);
+            StoreMatrix(method, SetProjectionMatrix, ProjectionMatrixRow, 8);
         }
-        else if (inRange(method, SetModelViewMatrix, 64))
+        else if (InRange(method, SetModelViewMatrix, 64))
         {
-            storeMatrix(method, SetModelViewMatrix, ModelViewMatrixRow, 8);
+            StoreMatrix(method, SetModelViewMatrix, ModelViewMatrixRow, 8);
         }
-        else if (inRange(method, SetInverseModelViewMatrix, 64))
+        else if (InRange(method, SetInverseModelViewMatrix, 64))
         {
-            storeMatrix(method, SetInverseModelViewMatrix, InverseModelViewMatrixRow, 8);
+            StoreMatrix(method, SetInverseModelViewMatrix, InverseModelViewMatrixRow, 8);
         }
-        else if (inRange(method, SetTextureMatrix, 64))
+        else if (InRange(method, SetTextureMatrix, 64))
         {
-            storeMatrix(method, SetTextureMatrix, TextureMatrixRow, 8);
+            StoreMatrix(method, SetTextureMatrix, TextureMatrixRow, 8);
         }
-        else if (inRange(method, SetFogPlane, 4))
+        else if (InRange(method, SetFogPlane, 4))
         {
-            storeConstant(FogPlaneRow, (method - SetFogPlane) / 4, value);
+            StoreConstant(FogPlaneRow, (method - SetFogPlane) / 4, value);
         }
-        else if (inRange(method, SetViewportScale, 4))
+        else if (InRange(method, SetViewportScale, 4))
         {
-            storeConstant(ViewportScaleRow, (method - SetViewportScale) / 4, value);
+            StoreConstant(ViewportScaleRow, (method - SetViewportScale) / 4, value);
         }
-        else if (inRange(method, SetViewportOffset, 4))
+        else if (InRange(method, SetViewportOffset, 4))
         {
-            storeConstant(ViewportOffsetRow, (method - SetViewportOffset) / 4, value);
+            StoreConstant(ViewportOffsetRow, (method - SetViewportOffset) / 4, value);
         }
-        else if (inRange(method, SetFogParams, 3))
+        else if (InRange(method, SetFogParams, 2) && previous != value)
         {
-            m_VertexUniformGeneration++;
+            vertexUniformGeneration++;
         }
-        else if (inRange(method, SetVertexData2F, 32))
+        else if (InRange(method, SetVertexData2F, 32))
         {
             const std::uint32_t word = (method - SetVertexData2F) / 4;
-            setAttribute(word / 2, word % 2, std::bit_cast<float>(value));
+            SetAttribute(word / 2, word % 2, std::bit_cast<float>(value));
             if (word % 2 == 1)
             {
-                setAttribute(word / 2, 2, 0.0f);
-                setAttribute(word / 2, 3, 1.0f);
+                SetAttribute(word / 2, 2, 0.0f);
+                SetAttribute(word / 2, 3, 1.0f);
                 return word / 2 == PositionAttribute ? Effect::Vertex : Effect::None;
             }
         }
-        else if (inRange(method, SetVertexData2S, 16))
+        else if (InRange(method, SetVertexData2S, 16))
         {
             const std::uint32_t attribute = (method - SetVertexData2S) / 4;
-            m_InlineAttributes[attribute] = { signedShort(value), signedShort(value >> 16), 0.0f, 1.0f };
-            m_VertexUniformGeneration++;
+            SetAttribute(attribute, { SignedShort(value), SignedShort(value >> 16), 0.0f, 1.0f });
             return attribute == PositionAttribute ? Effect::Vertex : Effect::None;
         }
-        else if (inRange(method, SetVertexData4UB, 16))
+        else if (InRange(method, SetVertexData4UB, 16))
         {
             const std::uint32_t attribute = (method - SetVertexData4UB) / 4;
+            Vector components;
             for (std::uint32_t i = 0; i < 4; i++)
             {
-                m_InlineAttributes[attribute][i] = static_cast<float>(value >> (i * 8) & 0xFF) / 255.0f;
+                components[i] = static_cast<float>(value >> (i * 8) & 0xFF) / 255.0f;
             }
-            m_VertexUniformGeneration++;
+            SetAttribute(attribute, components);
             return attribute == PositionAttribute ? Effect::Vertex : Effect::None;
         }
-        else if (inRange(method, SetVertexData4S, 32))
+        else if (InRange(method, SetVertexData4S, 32))
         {
             const std::uint32_t word = (method - SetVertexData4S) / 4;
-            setAttribute(word / 2, word % 2 * 2, signedShort(value));
-            setAttribute(word / 2, word % 2 * 2 + 1, signedShort(value >> 16));
+            SetAttribute(word / 2, word % 2 * 2, SignedShort(value));
+            SetAttribute(word / 2, word % 2 * 2 + 1, SignedShort(value >> 16));
             return word % 2 == 1 && word / 2 == PositionAttribute ? Effect::Vertex : Effect::None;
         }
-        else if (inRange(method, SetVertexData4F, 64))
+        else if (InRange(method, SetVertexData4F, 64))
         {
             const std::uint32_t word = (method - SetVertexData4F) / 4;
-            setAttribute(word / 4, word % 4, std::bit_cast<float>(value));
+            SetAttribute(word / 4, word % 4, std::bit_cast<float>(value));
             return word % 4 == 3 && word / 4 == PositionAttribute ? Effect::Vertex : Effect::None;
         }
-        else if (inRange(method, SetVertex3F, 3))
+        else if (InRange(method, SetVertex3F, 3))
         {
             const std::uint32_t component = (method - SetVertex3F) / 4;
-            setAttribute(PositionAttribute, component, std::bit_cast<float>(value));
+            SetAttribute(PositionAttribute, component, std::bit_cast<float>(value));
             if (component == 2)
             {
-                setAttribute(PositionAttribute, 3, 1.0f);
+                SetAttribute(PositionAttribute, 3, 1.0f);
                 return Effect::Vertex;
             }
         }
-        else if (inRange(method, SetVertex4F, 4))
+        else if (InRange(method, SetVertex4F, 4))
         {
             const std::uint32_t component = (method - SetVertex4F) / 4;
-            setAttribute(PositionAttribute, component, std::bit_cast<float>(value));
+            SetAttribute(PositionAttribute, component, std::bit_cast<float>(value));
             return component == 3 ? Effect::Vertex : Effect::None;
         }
         else if (method == SetDiffuseColor4UB)
         {
             // Stored as D3DCOLOR: blue in the low byte.
-            m_InlineAttributes[DiffuseAttribute] = {
-                static_cast<float>(value >> 16 & 0xFF) / 255.0f,
-                static_cast<float>(value >> 8 & 0xFF) / 255.0f,
-                static_cast<float>(value & 0xFF) / 255.0f,
-                static_cast<float>(value >> 24) / 255.0f,
-            };
-            m_VertexUniformGeneration++;
+            SetAttribute(DiffuseAttribute, {
+                                               static_cast<float>(value >> 16 & 0xFF) / 255.0f,
+                                               static_cast<float>(value >> 8 & 0xFF) / 255.0f,
+                                               static_cast<float>(value & 0xFF) / 255.0f,
+                                               static_cast<float>(value >> 24) / 255.0f,
+                                           });
         }
         return Effect::None;
     }

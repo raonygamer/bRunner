@@ -7,354 +7,359 @@ namespace runner::shader
 {
     namespace
     {
+        /// The size of a vec4 of 32-bit components, the array stride of uniform block members.
         constexpr std::uint32_t Vec4Bytes = 16;
 
+        /// An enumerator of the SPIR-V headers as an operand word.
+        /// @tparam Enum The enumeration.
+        /// @param value The enumerator.
+        /// @return Its value.
         template <typename Enum>
-        constexpr std::uint32_t word(Enum value) noexcept
+        constexpr std::uint32_t Word(Enum value) noexcept
         {
             return static_cast<std::uint32_t>(value);
         }
     }
 
-    ShaderWriter::ShaderWriter(spv::ExecutionModel model) :
-        m_Model(model)
+    ShaderWriter::ShaderWriter(spv::ExecutionModel executionModel) :
+        model(executionModel)
     {
-        m_Builder.capability(spv::Capability::Shader);
-        const ID voidType = m_Builder.typeVoid();
-        m_Main = m_Builder.beginFunction(voidType, m_Builder.typeFunction(voidType));
+        builder.Capability(spv::Capability::Shader);
+        const ID voidType = builder.TypeVoid();
+        main = builder.BeginFunction(voidType, builder.TypeFunction(voidType));
     }
 
-    ShaderWriter::ID ShaderWriter::type(ScalarKind kind, std::uint32_t components)
+    ShaderWriter::ID ShaderWriter::Type(ScalarKind kind, std::uint32_t components)
     {
         ID scalar = 0;
         switch (kind)
         {
         case ScalarKind::Float:
-            scalar = m_Builder.typeFloat();
+            scalar = builder.TypeFloat();
             break;
         case ScalarKind::Int:
-            scalar = m_Builder.typeInt(32, true);
+            scalar = builder.TypeInt(32, true);
             break;
         case ScalarKind::UInt:
-            scalar = m_Builder.typeInt(32, false);
+            scalar = builder.TypeInt(32, false);
             break;
         case ScalarKind::Bool:
-            scalar = m_Builder.typeBool();
+            scalar = builder.TypeBool();
             break;
         }
-        return components == 1 ? scalar : m_Builder.typeVector(scalar, components);
+        return components == 1 ? scalar : builder.TypeVector(scalar, components);
     }
 
-    ShaderWriter::ID ShaderWriter::pointerType(spv::StorageClass storage, ID pointee)
+    ShaderWriter::ID ShaderWriter::PointerType(spv::StorageClass storage, ID pointee)
     {
-        return m_Builder.typePointer(storage, pointee);
+        return builder.TypePointer(storage, pointee);
     }
 
-    ShaderValue ShaderWriter::constant(float number)
+    ShaderValue ShaderWriter::Constant(float number)
     {
-        return value(m_Builder.constantFloat(number), ScalarKind::Float, 1);
+        return Value(builder.ConstantFloat(number), ScalarKind::Float, 1);
     }
 
-    ShaderValue ShaderWriter::constant(std::initializer_list<float> numbers)
+    ShaderValue ShaderWriter::Constant(std::initializer_list<float> numbers)
     {
         assert(numbers.size() >= 1 && numbers.size() <= 4);
         if (numbers.size() == 1)
         {
-            return constant(*numbers.begin());
+            return Constant(*numbers.begin());
         }
         std::vector<ID> parts;
         for (const float number : numbers)
         {
-            parts.push_back(m_Builder.constantFloat(number));
+            parts.push_back(builder.ConstantFloat(number));
         }
         const auto count = static_cast<std::uint32_t>(numbers.size());
-        return value(m_Builder.constantComposite(type(ScalarKind::Float, count), parts), ScalarKind::Float, count);
+        return Value(builder.ConstantComposite(Type(ScalarKind::Float, count), parts), ScalarKind::Float, count);
     }
 
-    ShaderValue ShaderWriter::constantInt(std::int32_t number)
+    ShaderValue ShaderWriter::ConstantInt(std::int32_t number)
     {
-        return value(m_Builder.constantInt(number), ScalarKind::Int, 1);
+        return Value(builder.ConstantInt(number), ScalarKind::Int, 1);
     }
 
-    ShaderValue ShaderWriter::constantUInt(std::uint32_t number)
+    ShaderValue ShaderWriter::ConstantUInt(std::uint32_t number)
     {
-        return value(m_Builder.constantUInt(number), ScalarKind::UInt, 1);
+        return Value(builder.ConstantUInt(number), ScalarKind::UInt, 1);
     }
 
-    ShaderValue ShaderWriter::constantBool(bool truth)
+    ShaderValue ShaderWriter::ConstantBool(bool truth)
     {
-        return value(m_Builder.constantBool(truth), ScalarKind::Bool, 1);
+        return Value(builder.ConstantBool(truth), ScalarKind::Bool, 1);
     }
 
-    ShaderWriter::ID ShaderWriter::interfaceVariable(spv::StorageClass storage, ScalarKind kind, std::uint32_t components)
+    ShaderWriter::ID ShaderWriter::InterfaceVariable(spv::StorageClass storage, ScalarKind kind, std::uint32_t components)
     {
-        const ID variable = m_Builder.globalVariable(pointerType(storage, type(kind, components)), storage);
-        m_Interface.push_back(variable);
+        const ID variable = builder.GlobalVariable(PointerType(storage, Type(kind, components)), storage);
+        interface.push_back(variable);
         return variable;
     }
 
-    ShaderWriter::ID ShaderWriter::input(ScalarKind kind, std::uint32_t components, std::uint32_t location, bool flat)
+    ShaderWriter::ID ShaderWriter::Input(ScalarKind kind, std::uint32_t components, std::uint32_t location, bool flat)
     {
-        const ID variable = interfaceVariable(spv::StorageClass::Input, kind, components);
-        m_Builder.decorate(variable, spv::Decoration::Location, { location });
+        const ID variable = InterfaceVariable(spv::StorageClass::Input, kind, components);
+        builder.Decorate(variable, spv::Decoration::Location, { location });
         if (flat)
         {
-            m_Builder.decorate(variable, spv::Decoration::Flat);
+            builder.Decorate(variable, spv::Decoration::Flat);
         }
         return variable;
     }
 
-    ShaderWriter::ID ShaderWriter::output(ScalarKind kind, std::uint32_t components, std::uint32_t location, bool flat)
+    ShaderWriter::ID ShaderWriter::Output(ScalarKind kind, std::uint32_t components, std::uint32_t location, bool flat)
     {
-        const ID variable = interfaceVariable(spv::StorageClass::Output, kind, components);
-        m_Builder.decorate(variable, spv::Decoration::Location, { location });
+        const ID variable = InterfaceVariable(spv::StorageClass::Output, kind, components);
+        builder.Decorate(variable, spv::Decoration::Location, { location });
         if (flat)
         {
-            m_Builder.decorate(variable, spv::Decoration::Flat);
+            builder.Decorate(variable, spv::Decoration::Flat);
         }
         return variable;
     }
 
-    ShaderWriter::ID ShaderWriter::builtInInput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components)
+    ShaderWriter::ID ShaderWriter::BuiltInInput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components)
     {
-        const ID variable = interfaceVariable(spv::StorageClass::Input, kind, components);
-        m_Builder.decorate(variable, spv::Decoration::BuiltIn, { word(builtIn) });
+        const ID variable = InterfaceVariable(spv::StorageClass::Input, kind, components);
+        builder.Decorate(variable, spv::Decoration::BuiltIn, { Word(builtIn) });
         return variable;
     }
 
-    ShaderWriter::ID ShaderWriter::builtInOutput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components)
+    ShaderWriter::ID ShaderWriter::BuiltInOutput(spv::BuiltIn builtIn, ScalarKind kind, std::uint32_t components)
     {
-        const ID variable = interfaceVariable(spv::StorageClass::Output, kind, components);
-        m_Builder.decorate(variable, spv::Decoration::BuiltIn, { word(builtIn) });
-        m_ReplacesDepth |= builtIn == spv::BuiltIn::FragDepth;
+        const ID variable = InterfaceVariable(spv::StorageClass::Output, kind, components);
+        builder.Decorate(variable, spv::Decoration::BuiltIn, { Word(builtIn) });
+        replacesDepth |= builtIn == spv::BuiltIn::FragDepth;
         return variable;
     }
 
-    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name)
+    ShaderWriter::ID ShaderWriter::UniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::string_view name)
     {
-        return uniformBlock(set, binding, vec4ArrayLengths, {}, name);
+        return UniformBlock(set, binding, vec4ArrayLengths, {}, name);
     }
 
-    ShaderWriter::ID ShaderWriter::uniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name)
+    ShaderWriter::ID ShaderWriter::UniformBlock(std::uint32_t set, std::uint32_t binding, std::span<const std::uint32_t> vec4ArrayLengths, std::span<const ScalarKind> kinds, std::string_view name)
     {
         std::vector<ID> members;
         for (std::size_t i = 0; i < vec4ArrayLengths.size(); i++)
         {
             const std::uint32_t length = vec4ArrayLengths[i];
-            const ID vec4 = type(i < kinds.size() ? kinds[i] : ScalarKind::Float, 4);
+            const ID vec4 = Type(i < kinds.size() ? kinds[i] : ScalarKind::Float, 4);
             // Arrays of one type and length are one type, whose stride is decorated once.
-            const ID array = m_Builder.typeArray(vec4, m_Builder.constantUInt(length));
-            if (std::ranges::find(m_StridedArrays, array) == m_StridedArrays.end())
+            const ID array = builder.TypeArray(vec4, builder.ConstantUInt(length));
+            if (std::ranges::find(stridedArrays, array) == stridedArrays.end())
             {
-                m_Builder.decorate(array, spv::Decoration::ArrayStride, { Vec4Bytes });
-                m_StridedArrays.push_back(array);
+                builder.Decorate(array, spv::Decoration::ArrayStride, { Vec4Bytes });
+                stridedArrays.push_back(array);
             }
             members.push_back(array);
         }
-        const ID structure = m_Builder.typeStruct(members);
-        m_Builder.decorate(structure, spv::Decoration::Block);
+        const ID structure = builder.TypeStruct(members);
+        builder.Decorate(structure, spv::Decoration::Block);
         std::uint32_t offset = 0;
         for (std::uint32_t i = 0; i < vec4ArrayLengths.size(); i++)
         {
-            m_Builder.decorateMember(structure, i, spv::Decoration::Offset, { offset });
+            builder.DecorateMember(structure, i, spv::Decoration::Offset, { offset });
             offset += vec4ArrayLengths[i] * Vec4Bytes;
         }
-        const ID variable = m_Builder.globalVariable(pointerType(spv::StorageClass::Uniform, structure), spv::StorageClass::Uniform);
-        m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { set });
-        m_Builder.decorate(variable, spv::Decoration::Binding, { binding });
-        m_Builder.name(variable, name);
+        const ID variable = builder.GlobalVariable(PointerType(spv::StorageClass::Uniform, structure), spv::StorageClass::Uniform);
+        builder.Decorate(variable, spv::Decoration::DescriptorSet, { set });
+        builder.Decorate(variable, spv::Decoration::Binding, { binding });
+        builder.Name(variable, name);
         if (!kinds.empty())
         {
-            m_BlockKinds.emplace_back(variable, std::vector<ScalarKind>(kinds.begin(), kinds.end()));
+            blockKinds.emplace_back(variable, std::vector<ScalarKind>(kinds.begin(), kinds.end()));
         }
         return variable;
     }
 
-    ShaderValue ShaderWriter::member(ID block, std::uint32_t memberIndex, ShaderValue index)
+    ShaderValue ShaderWriter::Member(ID block, std::uint32_t memberIndex, ShaderValue index)
     {
         ScalarKind kind = ScalarKind::Float;
-        for (const auto& [variable, kinds] : m_BlockKinds)
+        for (const auto& [variable, kinds] : blockKinds)
         {
             if (variable == block && memberIndex < kinds.size())
             {
                 kind = kinds[memberIndex];
             }
         }
-        const ID vec4 = type(kind, 4);
-        const ID pointer = m_Builder.op(spv::Op::OpAccessChain, pointerType(spv::StorageClass::Uniform, vec4), { block, m_Builder.constantInt(static_cast<std::int32_t>(memberIndex)), index.ID });
-        return value(m_Builder.op(spv::Op::OpLoad, vec4, { pointer }), kind, 4);
+        const ID vec4 = Type(kind, 4);
+        const ID pointer = builder.Op(spv::Op::OpAccessChain, PointerType(spv::StorageClass::Uniform, vec4), { block, builder.ConstantInt(static_cast<std::int32_t>(memberIndex)), index.ID });
+        return Value(builder.Op(spv::Op::OpLoad, vec4, { pointer }), kind, 4);
     }
 
-    ShaderValue ShaderWriter::member(ID block, std::uint32_t memberIndex, std::uint32_t index)
+    ShaderValue ShaderWriter::Member(ID block, std::uint32_t memberIndex, std::uint32_t index)
     {
-        return member(block, memberIndex, constantInt(static_cast<std::int32_t>(index)));
+        return Member(block, memberIndex, ConstantInt(static_cast<std::int32_t>(index)));
     }
 
-    ShaderWriter::ID ShaderWriter::sampler(std::uint32_t set, std::uint32_t binding, spv::Dim dimension)
+    ShaderWriter::ID ShaderWriter::Sampler(std::uint32_t set, std::uint32_t binding, spv::Dim dimension)
     {
-        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
-        const ID sampled = m_Builder.typeSampledImage(image);
-        const ID variable = m_Builder.globalVariable(pointerType(spv::StorageClass::UniformConstant, sampled), spv::StorageClass::UniformConstant);
-        m_Builder.decorate(variable, spv::Decoration::DescriptorSet, { set });
-        m_Builder.decorate(variable, spv::Decoration::Binding, { binding });
+        const ID image = builder.TypeImage(builder.TypeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID sampled = builder.TypeSampledImage(image);
+        const ID variable = builder.GlobalVariable(PointerType(spv::StorageClass::UniformConstant, sampled), spv::StorageClass::UniformConstant);
+        builder.Decorate(variable, spv::Decoration::DescriptorSet, { set });
+        builder.Decorate(variable, spv::Decoration::Binding, { binding });
         return variable;
     }
 
-    ShaderValue ShaderWriter::sample(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates)
+    ShaderValue ShaderWriter::Sample(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates)
     {
-        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
-        const ID sampled = m_Builder.typeSampledImage(image);
-        const ID loaded = m_Builder.op(spv::Op::OpLoad, sampled, { samplerVariable });
-        const ID vec4 = type(ScalarKind::Float, 4);
-        return value(m_Builder.op(spv::Op::OpImageSampleImplicitLod, vec4, { loaded, coordinates.ID }), ScalarKind::Float, 4);
+        const ID image = builder.TypeImage(builder.TypeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID sampled = builder.TypeSampledImage(image);
+        const ID loaded = builder.Op(spv::Op::OpLoad, sampled, { samplerVariable });
+        const ID vec4 = Type(ScalarKind::Float, 4);
+        return Value(builder.Op(spv::Op::OpImageSampleImplicitLod, vec4, { loaded, coordinates.ID }), ScalarKind::Float, 4);
     }
 
-    ShaderValue ShaderWriter::sampleProjected(ID samplerVariable, ShaderValue coordinates)
+    ShaderValue ShaderWriter::SampleProjected(ID samplerVariable, ShaderValue coordinates)
     {
         const spv::Dim dimension = coordinates.Components == 3 ? spv::Dim::Dim2D : spv::Dim::Dim3D;
-        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
-        const ID sampled = m_Builder.typeSampledImage(image);
-        const ID loaded = m_Builder.op(spv::Op::OpLoad, sampled, { samplerVariable });
-        const ID vec4 = type(ScalarKind::Float, 4);
-        return value(m_Builder.op(spv::Op::OpImageSampleProjImplicitLod, vec4, { loaded, coordinates.ID }), ScalarKind::Float, 4);
+        const ID image = builder.TypeImage(builder.TypeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID sampled = builder.TypeSampledImage(image);
+        const ID loaded = builder.Op(spv::Op::OpLoad, sampled, { samplerVariable });
+        const ID vec4 = Type(ScalarKind::Float, 4);
+        return Value(builder.Op(spv::Op::OpImageSampleProjImplicitLod, vec4, { loaded, coordinates.ID }), ScalarKind::Float, 4);
     }
 
-    ShaderValue ShaderWriter::sampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, float level)
+    ShaderValue ShaderWriter::SampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, float level)
     {
-        return sampleLevel(samplerVariable, dimension, coordinates, constant(level));
+        return SampleLevel(samplerVariable, dimension, coordinates, Constant(level));
     }
 
-    ShaderValue ShaderWriter::sampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, ShaderValue level)
+    ShaderValue ShaderWriter::SampleLevel(ID samplerVariable, spv::Dim dimension, ShaderValue coordinates, ShaderValue level)
     {
-        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
-        const ID sampled = m_Builder.typeSampledImage(image);
-        const ID loaded = m_Builder.op(spv::Op::OpLoad, sampled, { samplerVariable });
-        const ID vec4 = type(ScalarKind::Float, 4);
-        return value(m_Builder.op(spv::Op::OpImageSampleExplicitLod, vec4, { loaded, coordinates.ID, word(spv::ImageOperandsMask::Lod), level.ID }), ScalarKind::Float, 4);
+        const ID image = builder.TypeImage(builder.TypeFloat(), dimension, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID sampled = builder.TypeSampledImage(image);
+        const ID loaded = builder.Op(spv::Op::OpLoad, sampled, { samplerVariable });
+        const ID vec4 = Type(ScalarKind::Float, 4);
+        return Value(builder.Op(spv::Op::OpImageSampleExplicitLod, vec4, { loaded, coordinates.ID, Word(spv::ImageOperandsMask::Lod), level.ID }), ScalarKind::Float, 4);
     }
 
-    ShaderValue ShaderWriter::fetch(ID samplerVariable, ShaderValue texel)
+    ShaderValue ShaderWriter::Fetch(ID samplerVariable, ShaderValue texel)
     {
-        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), spv::Dim::Dim2D, false, false, false, 1, spv::ImageFormat::Unknown);
-        const ID loaded = m_Builder.op(spv::Op::OpLoad, m_Builder.typeSampledImage(image), { samplerVariable });
-        const ID bare = m_Builder.op(spv::Op::OpImage, image, { loaded });
-        const ID vec4 = type(ScalarKind::Float, 4);
-        return value(m_Builder.op(spv::Op::OpImageFetch, vec4, { bare, texel.ID, word(spv::ImageOperandsMask::Lod), constantInt(0).ID }), ScalarKind::Float, 4);
+        const ID image = builder.TypeImage(builder.TypeFloat(), spv::Dim::Dim2D, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID loaded = builder.Op(spv::Op::OpLoad, builder.TypeSampledImage(image), { samplerVariable });
+        const ID bare = builder.Op(spv::Op::OpImage, image, { loaded });
+        const ID vec4 = Type(ScalarKind::Float, 4);
+        return Value(builder.Op(spv::Op::OpImageFetch, vec4, { bare, texel.ID, Word(spv::ImageOperandsMask::Lod), ConstantInt(0).ID }), ScalarKind::Float, 4);
     }
 
-    ShaderValue ShaderWriter::size(ID samplerVariable)
+    ShaderValue ShaderWriter::QuerySize(ID samplerVariable)
     {
-        m_Builder.capability(spv::Capability::ImageQuery);
-        const ID image = m_Builder.typeImage(m_Builder.typeFloat(), spv::Dim::Dim2D, false, false, false, 1, spv::ImageFormat::Unknown);
-        const ID loaded = m_Builder.op(spv::Op::OpLoad, m_Builder.typeSampledImage(image), { samplerVariable });
-        const ID bare = m_Builder.op(spv::Op::OpImage, image, { loaded });
-        return value(m_Builder.op(spv::Op::OpImageQuerySizeLod, type(ScalarKind::Int, 2), { bare, constantInt(0).ID }), ScalarKind::Int, 2);
+        builder.Capability(spv::Capability::ImageQuery);
+        const ID image = builder.TypeImage(builder.TypeFloat(), spv::Dim::Dim2D, false, false, false, 1, spv::ImageFormat::Unknown);
+        const ID loaded = builder.Op(spv::Op::OpLoad, builder.TypeSampledImage(image), { samplerVariable });
+        const ID bare = builder.Op(spv::Op::OpImage, image, { loaded });
+        return Value(builder.Op(spv::Op::OpImageQuerySizeLod, Type(ScalarKind::Int, 2), { bare, ConstantInt(0).ID }), ScalarKind::Int, 2);
     }
 
-    ShaderWriter::ID ShaderWriter::variable(ScalarKind kind, std::uint32_t components, ShaderValue initial)
+    ShaderWriter::ID ShaderWriter::Variable(ScalarKind kind, std::uint32_t components, ShaderValue initial)
     {
-        const ID pointer = m_Builder.functionVariable(pointerType(spv::StorageClass::Function, type(kind, components)));
-        store(pointer, initial);
+        const ID pointer = builder.FunctionVariable(PointerType(spv::StorageClass::Function, Type(kind, components)));
+        Store(pointer, initial);
         return pointer;
     }
 
-    ShaderWriter::ID ShaderWriter::arrayVariable(std::uint32_t count, ShaderValue initial)
+    ShaderWriter::ID ShaderWriter::ArrayVariable(std::uint32_t count, ShaderValue initial)
     {
-        const ID vec4 = type(ScalarKind::Float, 4);
-        const ID arrayType = m_Builder.typeArray(vec4, m_Builder.constantUInt(count));
-        const ID pointer = m_Builder.functionVariable(pointerType(spv::StorageClass::Function, arrayType));
+        const ID vec4 = Type(ScalarKind::Float, 4);
+        const ID arrayType = builder.TypeArray(vec4, builder.ConstantUInt(count));
+        const ID pointer = builder.FunctionVariable(PointerType(spv::StorageClass::Function, arrayType));
         const std::vector<std::uint32_t> elements(count, initial.ID);
-        m_Builder.opVoid(spv::Op::OpStore, { pointer, m_Builder.op(spv::Op::OpCompositeConstruct, arrayType, elements) });
+        builder.OpVoid(spv::Op::OpStore, { pointer, builder.Op(spv::Op::OpCompositeConstruct, arrayType, elements) });
         return pointer;
     }
 
-    ShaderWriter::ID ShaderWriter::element(ID array, ShaderValue index)
+    ShaderWriter::ID ShaderWriter::Element(ID array, ShaderValue index)
     {
-        return m_Builder.op(spv::Op::OpAccessChain, pointerType(spv::StorageClass::Function, type(ScalarKind::Float, 4)), { array, index.ID });
+        return builder.Op(spv::Op::OpAccessChain, PointerType(spv::StorageClass::Function, Type(ScalarKind::Float, 4)), { array, index.ID });
     }
 
-    ShaderValue ShaderWriter::load(ID pointer, ScalarKind kind, std::uint32_t components)
+    ShaderValue ShaderWriter::Load(ID pointer, ScalarKind kind, std::uint32_t components)
     {
-        return value(m_Builder.op(spv::Op::OpLoad, type(kind, components), { pointer }), kind, components);
+        return Value(builder.Op(spv::Op::OpLoad, Type(kind, components), { pointer }), kind, components);
     }
 
-    void ShaderWriter::store(ID pointer, ShaderValue stored)
+    void ShaderWriter::Store(ID pointer, ShaderValue stored)
     {
-        m_Builder.opVoid(spv::Op::OpStore, { pointer, stored.ID });
+        builder.OpVoid(spv::Op::OpStore, { pointer, stored.ID });
     }
 
-    void ShaderWriter::storeMasked(ID pointer, ShaderValue stored, std::uint32_t mask)
+    void ShaderWriter::StoreMasked(ID pointer, ShaderValue stored, std::uint32_t mask)
     {
         mask &= 0xF;
         if (mask == 0)
         {
             return;
         }
-        stored = resize(stored, 4);
+        stored = Resize(stored, 4);
         if (mask == 0xF)
         {
-            store(pointer, stored);
+            Store(pointer, stored);
             return;
         }
-        const ShaderValue old = load(pointer, ScalarKind::Float, 4);
+        const ShaderValue old = Load(pointer, ScalarKind::Float, 4);
         std::array<std::uint32_t, 6> operands{ stored.ID, old.ID };
         for (std::uint32_t i = 0; i < 4; i++)
         {
             operands[2 + i] = (mask >> (3 - i) & 1) ? i : 4 + i;
         }
-        store(pointer, value(m_Builder.op(spv::Op::OpVectorShuffle, type(ScalarKind::Float, 4), operands), ScalarKind::Float, 4));
+        Store(pointer, Value(builder.Op(spv::Op::OpVectorShuffle, Type(ScalarKind::Float, 4), operands), ScalarKind::Float, 4));
     }
 
-    ShaderValue ShaderWriter::componentAt(ShaderValue source, ShaderValue index)
+    ShaderValue ShaderWriter::ComponentAt(ShaderValue source, ShaderValue index)
     {
         if (source.Components == 1)
         {
             return source;
         }
-        return value(m_Builder.op(spv::Op::OpVectorExtractDynamic, type(source.Kind, 1), { source.ID, index.ID }), source.Kind, 1);
+        return Value(builder.Op(spv::Op::OpVectorExtractDynamic, Type(source.Kind, 1), { source.ID, index.ID }), source.Kind, 1);
     }
 
-    ShaderValue ShaderWriter::swizzle(ShaderValue source, std::span<const std::uint32_t> components)
+    ShaderValue ShaderWriter::Swizzle(ShaderValue source, std::span<const std::uint32_t> components)
     {
         const auto count = static_cast<std::uint32_t>(components.size());
         if (source.Components == 1)
         {
-            return splat(source, count);
+            return Splat(source, count);
         }
         if (count == 1)
         {
-            return component(source, components[0]);
+            return Component(source, components[0]);
         }
         std::vector<std::uint32_t> operands{ source.ID, source.ID };
         operands.insert(operands.end(), components.begin(), components.end());
-        return value(m_Builder.op(spv::Op::OpVectorShuffle, type(source.Kind, count), operands), source.Kind, count);
+        return Value(builder.Op(spv::Op::OpVectorShuffle, Type(source.Kind, count), operands), source.Kind, count);
     }
 
-    ShaderValue ShaderWriter::swizzle(ShaderValue source, std::initializer_list<std::uint32_t> components)
+    ShaderValue ShaderWriter::Swizzle(ShaderValue source, std::initializer_list<std::uint32_t> components)
     {
-        return swizzle(source, std::span<const std::uint32_t>(components.begin(), components.size()));
+        return Swizzle(source, std::span<const std::uint32_t>(components.begin(), components.size()));
     }
 
-    ShaderValue ShaderWriter::component(ShaderValue source, std::uint32_t index)
+    ShaderValue ShaderWriter::Component(ShaderValue source, std::uint32_t index)
     {
         if (source.Components == 1)
         {
             return source;
         }
-        return value(m_Builder.op(spv::Op::OpCompositeExtract, type(source.Kind, 1), { source.ID, index }), source.Kind, 1);
+        return Value(builder.Op(spv::Op::OpCompositeExtract, Type(source.Kind, 1), { source.ID, index }), source.Kind, 1);
     }
 
-    ShaderValue ShaderWriter::splat(ShaderValue scalar, std::uint32_t components)
+    ShaderValue ShaderWriter::Splat(ShaderValue scalar, std::uint32_t components)
     {
         if (components == 1)
         {
             return scalar;
         }
         std::vector<std::uint32_t> operands(components, scalar.ID);
-        return value(m_Builder.op(spv::Op::OpCompositeConstruct, type(scalar.Kind, components), operands), scalar.Kind, components);
+        return Value(builder.Op(spv::Op::OpCompositeConstruct, Type(scalar.Kind, components), operands), scalar.Kind, components);
     }
 
-    ShaderValue ShaderWriter::compose(std::span<const ShaderValue> parts)
+    ShaderValue ShaderWriter::Compose(std::span<const ShaderValue> parts)
     {
         std::uint32_t count = 0;
         std::vector<std::uint32_t> operands;
@@ -364,15 +369,15 @@ namespace runner::shader
             operands.push_back(part.ID);
         }
         assert(count >= 2 && count <= 4);
-        return value(m_Builder.op(spv::Op::OpCompositeConstruct, type(parts[0].Kind, count), operands), parts[0].Kind, count);
+        return Value(builder.Op(spv::Op::OpCompositeConstruct, Type(parts[0].Kind, count), operands), parts[0].Kind, count);
     }
 
-    ShaderValue ShaderWriter::compose(std::initializer_list<ShaderValue> parts)
+    ShaderValue ShaderWriter::Compose(std::initializer_list<ShaderValue> parts)
     {
-        return compose(std::span<const ShaderValue>(parts.begin(), parts.size()));
+        return Compose(std::span<const ShaderValue>(parts.begin(), parts.size()));
     }
 
-    ShaderValue ShaderWriter::resize(ShaderValue source, std::uint32_t components)
+    ShaderValue ShaderWriter::Resize(ShaderValue source, std::uint32_t components)
     {
         if (source.Components == components)
         {
@@ -380,308 +385,308 @@ namespace runner::shader
         }
         if (source.Components == 1)
         {
-            return splat(source, components);
+            return Splat(source, components);
         }
         if (source.Components > components)
         {
-            static constexpr std::array<std::uint32_t, 4> first = { 0, 1, 2, 3 };
-            return swizzle(source, std::span(first.data(), components));
+            static constexpr std::array<std::uint32_t, 4> First = { 0, 1, 2, 3 };
+            return Swizzle(source, std::span(First.data(), components));
         }
         std::vector<ShaderValue> parts{ source };
-        const ShaderValue zero = source.Kind == ScalarKind::Float ? constant(0.0f) : constantInt(0);
+        const ShaderValue zero = source.Kind == ScalarKind::Float ? Constant(0.0f) : ConstantInt(0);
         for (std::uint32_t i = source.Components; i < components; i++)
         {
             parts.push_back(zero);
         }
-        return compose(parts);
+        return Compose(parts);
     }
 
-    std::pair<ShaderValue, ShaderValue> ShaderWriter::match(ShaderValue a, ShaderValue b)
+    std::pair<ShaderValue, ShaderValue> ShaderWriter::Match(ShaderValue a, ShaderValue b)
     {
         const std::uint32_t count = std::max(a.Components, b.Components);
-        return { resize(a, count), resize(b, count) };
+        return { Resize(a, count), Resize(b, count) };
     }
 
-    ShaderValue ShaderWriter::binary(spv::Op opcode, ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Binary(spv::Op opcode, ShaderValue a, ShaderValue b)
     {
-        const auto [left, right] = match(a, b);
-        return value(m_Builder.op(opcode, type(left.Kind, left.Components), { left.ID, right.ID }), left.Kind, left.Components);
+        const auto [left, right] = Match(a, b);
+        return Value(builder.Op(opcode, Type(left.Kind, left.Components), { left.ID, right.ID }), left.Kind, left.Components);
     }
 
-    ShaderValue ShaderWriter::add(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Add(ShaderValue a, ShaderValue b)
     {
-        return binary(a.Kind == ScalarKind::Float ? spv::Op::OpFAdd : spv::Op::OpIAdd, a, b);
+        return Binary(a.Kind == ScalarKind::Float ? spv::Op::OpFAdd : spv::Op::OpIAdd, a, b);
     }
 
-    ShaderValue ShaderWriter::subtract(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Subtract(ShaderValue a, ShaderValue b)
     {
-        return binary(a.Kind == ScalarKind::Float ? spv::Op::OpFSub : spv::Op::OpISub, a, b);
+        return Binary(a.Kind == ScalarKind::Float ? spv::Op::OpFSub : spv::Op::OpISub, a, b);
     }
 
-    ShaderValue ShaderWriter::multiply(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Multiply(ShaderValue a, ShaderValue b)
     {
-        return binary(a.Kind == ScalarKind::Float ? spv::Op::OpFMul : spv::Op::OpIMul, a, b);
+        return Binary(a.Kind == ScalarKind::Float ? spv::Op::OpFMul : spv::Op::OpIMul, a, b);
     }
 
-    ShaderValue ShaderWriter::divide(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Divide(ShaderValue a, ShaderValue b)
     {
-        return binary(spv::Op::OpFDiv, a, b);
+        return Binary(spv::Op::OpFDiv, a, b);
     }
 
-    ShaderValue ShaderWriter::negate(ShaderValue a)
+    ShaderValue ShaderWriter::Negate(ShaderValue a)
     {
-        return value(m_Builder.op(spv::Op::OpFNegate, type(a.Kind, a.Components), { a.ID }), a.Kind, a.Components);
+        return Value(builder.Op(spv::Op::OpFNegate, Type(a.Kind, a.Components), { a.ID }), a.Kind, a.Components);
     }
 
-    ShaderValue ShaderWriter::dot(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Dot(ShaderValue a, ShaderValue b)
     {
-        const auto [left, right] = match(a, b);
+        const auto [left, right] = Match(a, b);
         if (left.Components == 1)
         {
-            return multiply(left, right);
+            return Multiply(left, right);
         }
-        return value(m_Builder.op(spv::Op::OpDot, type(ScalarKind::Float, 1), { left.ID, right.ID }), ScalarKind::Float, 1);
+        return Value(builder.Op(spv::Op::OpDot, Type(ScalarKind::Float, 1), { left.ID, right.ID }), ScalarKind::Float, 1);
     }
 
-    ShaderValue ShaderWriter::minimum(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Minimum(ShaderValue a, ShaderValue b)
     {
-        const auto [left, right] = match(a, b);
-        return value(m_Builder.glsl(type(ScalarKind::Float, left.Components), GLSLstd450FMin, { left.ID, right.ID }), ScalarKind::Float, left.Components);
+        const auto [left, right] = Match(a, b);
+        return Value(builder.GLSL(Type(ScalarKind::Float, left.Components), GLSLstd450FMin, { left.ID, right.ID }), ScalarKind::Float, left.Components);
     }
 
-    ShaderValue ShaderWriter::maximum(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Maximum(ShaderValue a, ShaderValue b)
     {
-        const auto [left, right] = match(a, b);
-        return value(m_Builder.glsl(type(ScalarKind::Float, left.Components), GLSLstd450FMax, { left.ID, right.ID }), ScalarKind::Float, left.Components);
+        const auto [left, right] = Match(a, b);
+        return Value(builder.GLSL(Type(ScalarKind::Float, left.Components), GLSLstd450FMax, { left.ID, right.ID }), ScalarKind::Float, left.Components);
     }
 
-    ShaderValue ShaderWriter::power(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Power(ShaderValue a, ShaderValue b)
     {
-        const auto [left, right] = match(a, b);
-        return value(m_Builder.glsl(type(ScalarKind::Float, left.Components), GLSLstd450Pow, { left.ID, right.ID }), ScalarKind::Float, left.Components);
+        const auto [left, right] = Match(a, b);
+        return Value(builder.GLSL(Type(ScalarKind::Float, left.Components), GLSLstd450Pow, { left.ID, right.ID }), ScalarKind::Float, left.Components);
     }
 
-    ShaderValue ShaderWriter::clamp(ShaderValue source, float low, float high)
+    ShaderValue ShaderWriter::Clamp(ShaderValue source, float low, float high)
     {
-        const ShaderValue lowValue = splat(constant(low), source.Components);
-        const ShaderValue highValue = splat(constant(high), source.Components);
-        return value(m_Builder.glsl(type(ScalarKind::Float, source.Components), GLSLstd450FClamp, { source.ID, lowValue.ID, highValue.ID }), ScalarKind::Float, source.Components);
+        const ShaderValue lowValue = Splat(Constant(low), source.Components);
+        const ShaderValue highValue = Splat(Constant(high), source.Components);
+        return Value(builder.GLSL(Type(ScalarKind::Float, source.Components), GLSLstd450FClamp, { source.ID, lowValue.ID, highValue.ID }), ScalarKind::Float, source.Components);
     }
 
-    ShaderValue ShaderWriter::mix(ShaderValue a, ShaderValue b, ShaderValue weight)
+    ShaderValue ShaderWriter::Mix(ShaderValue a, ShaderValue b, ShaderValue weight)
     {
         const std::uint32_t count = std::max({ a.Components, b.Components, weight.Components });
-        a = resize(a, count);
-        b = resize(b, count);
-        weight = resize(weight, count);
-        return value(m_Builder.glsl(type(ScalarKind::Float, count), GLSLstd450FMix, { a.ID, b.ID, weight.ID }), ScalarKind::Float, count);
+        a = Resize(a, count);
+        b = Resize(b, count);
+        weight = Resize(weight, count);
+        return Value(builder.GLSL(Type(ScalarKind::Float, count), GLSLstd450FMix, { a.ID, b.ID, weight.ID }), ScalarKind::Float, count);
     }
 
-    ShaderValue ShaderWriter::extended(GLSLstd450 instruction, ShaderValue source)
+    ShaderValue ShaderWriter::Extended(GLSLstd450 instruction, ShaderValue source)
     {
-        return value(m_Builder.glsl(type(source.Kind, source.Components), instruction, { source.ID }), source.Kind, source.Components);
+        return Value(builder.GLSL(Type(source.Kind, source.Components), instruction, { source.ID }), source.Kind, source.Components);
     }
 
-    ShaderValue ShaderWriter::squareRoot(ShaderValue source)
+    ShaderValue ShaderWriter::SquareRoot(ShaderValue source)
     {
-        return extended(GLSLstd450Sqrt, source);
+        return Extended(GLSLstd450Sqrt, source);
     }
 
-    ShaderValue ShaderWriter::round(ShaderValue source)
+    ShaderValue ShaderWriter::Round(ShaderValue source)
     {
-        return extended(GLSLstd450Round, source);
+        return Extended(GLSLstd450Round, source);
     }
 
-    ShaderValue ShaderWriter::sign(ShaderValue source)
+    ShaderValue ShaderWriter::Sign(ShaderValue source)
     {
-        return extended(GLSLstd450FSign, source);
+        return Extended(GLSLstd450FSign, source);
     }
 
-    ShaderValue ShaderWriter::smoothStep(ShaderValue low, ShaderValue high, ShaderValue source)
+    ShaderValue ShaderWriter::SmoothStep(ShaderValue low, ShaderValue high, ShaderValue source)
     {
         const std::uint32_t count = source.Components;
-        return value(m_Builder.glsl(type(ScalarKind::Float, count), GLSLstd450SmoothStep, { resize(low, count).ID, resize(high, count).ID, source.ID }), ScalarKind::Float, count);
+        return Value(builder.GLSL(Type(ScalarKind::Float, count), GLSLstd450SmoothStep, { Resize(low, count).ID, Resize(high, count).ID, source.ID }), ScalarKind::Float, count);
     }
 
-    ShaderValue ShaderWriter::derivativeX(ShaderValue source)
+    ShaderValue ShaderWriter::DerivativeX(ShaderValue source)
     {
-        return value(m_Builder.op(spv::Op::OpDPdx, type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
+        return Value(builder.Op(spv::Op::OpDPdx, Type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
     }
 
-    ShaderValue ShaderWriter::derivativeY(ShaderValue source)
+    ShaderValue ShaderWriter::DerivativeY(ShaderValue source)
     {
-        return value(m_Builder.op(spv::Op::OpDPdy, type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
+        return Value(builder.Op(spv::Op::OpDPdy, Type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
     }
 
-    ShaderValue ShaderWriter::floor(ShaderValue source)
+    ShaderValue ShaderWriter::Floor(ShaderValue source)
     {
-        return extended(GLSLstd450Floor, source);
+        return Extended(GLSLstd450Floor, source);
     }
 
-    ShaderValue ShaderWriter::absolute(ShaderValue source)
+    ShaderValue ShaderWriter::Absolute(ShaderValue source)
     {
-        return extended(GLSLstd450FAbs, source);
+        return Extended(GLSLstd450FAbs, source);
     }
 
-    ShaderValue ShaderWriter::exp2(ShaderValue source)
+    ShaderValue ShaderWriter::Exp2(ShaderValue source)
     {
-        return extended(GLSLstd450Exp2, source);
+        return Extended(GLSLstd450Exp2, source);
     }
 
-    ShaderValue ShaderWriter::log2(ShaderValue source)
+    ShaderValue ShaderWriter::Log2(ShaderValue source)
     {
-        return extended(GLSLstd450Log2, source);
+        return Extended(GLSLstd450Log2, source);
     }
 
-    ShaderValue ShaderWriter::compare(spv::Op opcode, ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Compare(spv::Op opcode, ShaderValue a, ShaderValue b)
     {
-        const auto [left, right] = match(a, b);
-        return value(m_Builder.op(opcode, type(ScalarKind::Bool, left.Components), { left.ID, right.ID }), ScalarKind::Bool, left.Components);
+        const auto [left, right] = Match(a, b);
+        return Value(builder.Op(opcode, Type(ScalarKind::Bool, left.Components), { left.ID, right.ID }), ScalarKind::Bool, left.Components);
     }
 
-    ShaderValue ShaderWriter::logicalAnd(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::LogicalAnd(ShaderValue a, ShaderValue b)
     {
-        return binary(spv::Op::OpLogicalAnd, a, b);
+        return Binary(spv::Op::OpLogicalAnd, a, b);
     }
 
-    ShaderValue ShaderWriter::logicalOr(ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::LogicalOr(ShaderValue a, ShaderValue b)
     {
-        return binary(spv::Op::OpLogicalOr, a, b);
+        return Binary(spv::Op::OpLogicalOr, a, b);
     }
 
-    ShaderValue ShaderWriter::logicalNot(ShaderValue a)
+    ShaderValue ShaderWriter::LogicalNot(ShaderValue a)
     {
-        return value(m_Builder.op(spv::Op::OpLogicalNot, type(ScalarKind::Bool, a.Components), { a.ID }), ScalarKind::Bool, a.Components);
+        return Value(builder.Op(spv::Op::OpLogicalNot, Type(ScalarKind::Bool, a.Components), { a.ID }), ScalarKind::Bool, a.Components);
     }
 
-    ShaderValue ShaderWriter::isNaN(ShaderValue source)
+    ShaderValue ShaderWriter::IsNaN(ShaderValue source)
     {
-        return value(m_Builder.op(spv::Op::OpIsNan, type(ScalarKind::Bool, source.Components), { source.ID }), ScalarKind::Bool, source.Components);
+        return Value(builder.Op(spv::Op::OpIsNan, Type(ScalarKind::Bool, source.Components), { source.ID }), ScalarKind::Bool, source.Components);
     }
 
-    ShaderValue ShaderWriter::isInfinite(ShaderValue source)
+    ShaderValue ShaderWriter::IsInfinite(ShaderValue source)
     {
-        return value(m_Builder.op(spv::Op::OpIsInf, type(ScalarKind::Bool, source.Components), { source.ID }), ScalarKind::Bool, source.Components);
+        return Value(builder.Op(spv::Op::OpIsInf, Type(ScalarKind::Bool, source.Components), { source.ID }), ScalarKind::Bool, source.Components);
     }
 
-    ShaderValue ShaderWriter::select(ShaderValue condition, ShaderValue whenTrue, ShaderValue whenFalse)
+    ShaderValue ShaderWriter::Select(ShaderValue condition, ShaderValue whenTrue, ShaderValue whenFalse)
     {
-        auto [left, right] = match(whenTrue, whenFalse);
+        auto [left, right] = Match(whenTrue, whenFalse);
         // Before SPIR-V 1.4 a vector is chosen with a condition of as many components.
-        condition = resize(condition, left.Components);
-        return value(m_Builder.op(spv::Op::OpSelect, type(left.Kind, left.Components), { condition.ID, left.ID, right.ID }), left.Kind, left.Components);
+        condition = Resize(condition, left.Components);
+        return Value(builder.Op(spv::Op::OpSelect, Type(left.Kind, left.Components), { condition.ID, left.ID, right.ID }), left.Kind, left.Components);
     }
 
-    ShaderValue ShaderWriter::toFloat(ShaderValue condition)
+    ShaderValue ShaderWriter::ToFloat(ShaderValue condition)
     {
-        return select(condition, splat(constant(1.0f), condition.Components), splat(constant(0.0f), condition.Components));
+        return Select(condition, Splat(Constant(1.0f), condition.Components), Splat(Constant(0.0f), condition.Components));
     }
 
-    ShaderValue ShaderWriter::convertToInt(ShaderValue source)
+    ShaderValue ShaderWriter::ConvertToInt(ShaderValue source)
     {
-        return value(m_Builder.op(spv::Op::OpConvertFToS, type(ScalarKind::Int, source.Components), { source.ID }), ScalarKind::Int, source.Components);
+        return Value(builder.Op(spv::Op::OpConvertFToS, Type(ScalarKind::Int, source.Components), { source.ID }), ScalarKind::Int, source.Components);
     }
 
-    ShaderValue ShaderWriter::convertToFloat(ShaderValue source)
+    ShaderValue ShaderWriter::ConvertToFloat(ShaderValue source)
     {
         const spv::Op opcode = source.Kind == ScalarKind::UInt ? spv::Op::OpConvertUToF : spv::Op::OpConvertSToF;
-        return value(m_Builder.op(opcode, type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
+        return Value(builder.Op(opcode, Type(ScalarKind::Float, source.Components), { source.ID }), ScalarKind::Float, source.Components);
     }
 
-    ShaderValue ShaderWriter::bitcast(ShaderValue source, ScalarKind kind)
+    ShaderValue ShaderWriter::Bitcast(ShaderValue source, ScalarKind kind)
     {
-        return value(m_Builder.op(spv::Op::OpBitcast, type(kind, source.Components), { source.ID }), kind, source.Components);
+        return Value(builder.Op(spv::Op::OpBitcast, Type(kind, source.Components), { source.ID }), kind, source.Components);
     }
 
-    ShaderValue ShaderWriter::integer(spv::Op opcode, ShaderValue a, ShaderValue b)
+    ShaderValue ShaderWriter::Integer(spv::Op opcode, ShaderValue a, ShaderValue b)
     {
-        return binary(opcode, a, b);
+        return Binary(opcode, a, b);
     }
 
-    ShaderValue ShaderWriter::bits(ShaderValue source, std::uint32_t bit, std::uint32_t length)
+    ShaderValue ShaderWriter::Bits(ShaderValue source, std::uint32_t bit, std::uint32_t length)
     {
-        return bits(source, constantUInt(bit), length);
+        return Bits(source, ConstantUInt(bit), length);
     }
 
-    ShaderValue ShaderWriter::bits(ShaderValue source, ShaderValue bit, std::uint32_t length)
+    ShaderValue ShaderWriter::Bits(ShaderValue source, ShaderValue bit, std::uint32_t length)
     {
-        const ShaderValue count = source.Kind == ScalarKind::Int ? constantInt(static_cast<std::int32_t>(length)) : constantUInt(length);
+        const ShaderValue count = source.Kind == ScalarKind::Int ? ConstantInt(static_cast<std::int32_t>(length)) : ConstantUInt(length);
         const spv::Op opcode = source.Kind == ScalarKind::Int ? spv::Op::OpBitFieldSExtract : spv::Op::OpBitFieldUExtract;
-        return value(m_Builder.op(opcode, type(source.Kind, source.Components), { source.ID, bit.ID, count.ID }), source.Kind, source.Components);
+        return Value(builder.Op(opcode, Type(source.Kind, source.Components), { source.ID, bit.ID, count.ID }), source.Kind, source.Components);
     }
 
-    ShaderValue ShaderWriter::bitSet(ShaderValue source, std::uint32_t bit)
+    ShaderValue ShaderWriter::BitSet(ShaderValue source, std::uint32_t bit)
     {
-        const ShaderValue one = source.Kind == ScalarKind::Int ? constantInt(1) : constantUInt(1);
-        return compare(spv::Op::OpIEqual, bits(source, bit, 1), one);
+        const ShaderValue one = source.Kind == ScalarKind::Int ? ConstantInt(1) : ConstantUInt(1);
+        return Compare(spv::Op::OpIEqual, Bits(source, bit, 1), one);
     }
 
-    ShaderValue ShaderWriter::equals(ShaderValue source, std::uint32_t number)
+    ShaderValue ShaderWriter::Equals(ShaderValue source, std::uint32_t number)
     {
-        const ShaderValue other = source.Kind == ScalarKind::Int ? constantInt(static_cast<std::int32_t>(number)) : constantUInt(number);
-        return compare(spv::Op::OpIEqual, source, other);
+        const ShaderValue other = source.Kind == ScalarKind::Int ? ConstantInt(static_cast<std::int32_t>(number)) : ConstantUInt(number);
+        return Compare(spv::Op::OpIEqual, source, other);
     }
 
-    ShaderWriter::ID ShaderWriter::beginSelection(ShaderValue condition, ID body)
+    ShaderWriter::ID ShaderWriter::BeginSelection(ShaderValue condition, ID body)
     {
-        const ID merge = m_Builder.reserve();
-        m_Builder.opVoid(spv::Op::OpSelectionMerge, { merge, word(spv::SelectionControlMask::MaskNone) });
-        m_Builder.opVoid(spv::Op::OpBranchConditional, { condition.ID, body, merge });
+        const ID merge = builder.Reserve();
+        builder.OpVoid(spv::Op::OpSelectionMerge, { merge, Word(spv::SelectionControlMask::MaskNone) });
+        builder.OpVoid(spv::Op::OpBranchConditional, { condition.ID, body, merge });
         return merge;
     }
 
-    void ShaderWriter::endSelection(ID merge)
+    void ShaderWriter::EndSelection(ID merge)
     {
-        m_Builder.opVoid(spv::Op::OpBranch, { merge });
-        m_Builder.block(merge);
+        builder.OpVoid(spv::Op::OpBranch, { merge });
+        builder.Block(merge);
     }
 
-    ShaderWriter::Loop ShaderWriter::beginLoop(ID counter, ShaderValue count)
+    ShaderWriter::LoopBlocks ShaderWriter::BeginLoop(ID counter, ShaderValue count)
     {
-        const Loop blocks{ m_Builder.reserve(), m_Builder.reserve(), m_Builder.reserve() };
-        const ID body = m_Builder.reserve();
-        m_Builder.opVoid(spv::Op::OpBranch, { blocks.Header });
-        m_Builder.block(blocks.Header);
-        const ShaderValue running = compare(spv::Op::OpSLessThan, load(counter, ScalarKind::Int, 1), count);
-        m_Builder.opVoid(spv::Op::OpLoopMerge, { blocks.Merge, blocks.Continue, word(spv::LoopControlMask::MaskNone) });
-        m_Builder.opVoid(spv::Op::OpBranchConditional, { running.ID, body, blocks.Merge });
-        m_Builder.block(body);
+        const LoopBlocks blocks{ builder.Reserve(), builder.Reserve(), builder.Reserve() };
+        const ID body = builder.Reserve();
+        builder.OpVoid(spv::Op::OpBranch, { blocks.Header });
+        builder.Block(blocks.Header);
+        const ShaderValue running = Compare(spv::Op::OpSLessThan, Load(counter, ScalarKind::Int, 1), count);
+        builder.OpVoid(spv::Op::OpLoopMerge, { blocks.Merge, blocks.Continue, Word(spv::LoopControlMask::MaskNone) });
+        builder.OpVoid(spv::Op::OpBranchConditional, { running.ID, body, blocks.Merge });
+        builder.Block(body);
         return blocks;
     }
 
-    void ShaderWriter::endLoop(const Loop& blocks, ID counter)
+    void ShaderWriter::EndLoop(const LoopBlocks& blocks, ID counter)
     {
-        m_Builder.opVoid(spv::Op::OpBranch, { blocks.Continue });
-        m_Builder.block(blocks.Continue);
-        store(counter, add(load(counter, ScalarKind::Int, 1), constantInt(1)));
-        m_Builder.opVoid(spv::Op::OpBranch, { blocks.Header });
-        m_Builder.block(blocks.Merge);
+        builder.OpVoid(spv::Op::OpBranch, { blocks.Continue });
+        builder.Block(blocks.Continue);
+        Store(counter, Add(Load(counter, ScalarKind::Int, 1), ConstantInt(1)));
+        builder.OpVoid(spv::Op::OpBranch, { blocks.Header });
+        builder.Block(blocks.Merge);
     }
 
-    void ShaderWriter::discardIf(ShaderValue condition)
+    void ShaderWriter::DiscardIf(ShaderValue condition)
     {
-        const ID kill = m_Builder.reserve();
-        const ID merge = m_Builder.reserve();
-        m_Builder.opVoid(spv::Op::OpSelectionMerge, { merge, word(spv::SelectionControlMask::MaskNone) });
-        m_Builder.opVoid(spv::Op::OpBranchConditional, { condition.ID, kill, merge });
-        m_Builder.block(kill);
-        m_Builder.opVoid(spv::Op::OpKill);
-        m_Builder.block(merge);
+        const ID kill = builder.Reserve();
+        const ID merge = builder.Reserve();
+        builder.OpVoid(spv::Op::OpSelectionMerge, { merge, Word(spv::SelectionControlMask::MaskNone) });
+        builder.OpVoid(spv::Op::OpBranchConditional, { condition.ID, kill, merge });
+        builder.Block(kill);
+        builder.OpVoid(spv::Op::OpKill);
+        builder.Block(merge);
     }
 
-    std::vector<std::uint32_t> ShaderWriter::finish()
+    std::vector<std::uint32_t> ShaderWriter::Finish()
     {
-        m_Builder.opVoid(spv::Op::OpReturn);
-        m_Builder.endFunction();
-        m_Builder.entryPoint(m_Model, m_Main, "main", m_Interface);
-        if (m_Model == spv::ExecutionModel::Fragment)
+        builder.OpVoid(spv::Op::OpReturn);
+        builder.EndFunction();
+        builder.EntryPoint(model, main, "main", interface);
+        if (model == spv::ExecutionModel::Fragment)
         {
-            m_Builder.executionMode(m_Main, spv::ExecutionMode::OriginUpperLeft);
-            if (m_ReplacesDepth)
+            builder.ExecutionMode(main, spv::ExecutionMode::OriginUpperLeft);
+            if (replacesDepth)
             {
-                m_Builder.executionMode(m_Main, spv::ExecutionMode::DepthReplacing);
+                builder.ExecutionMode(main, spv::ExecutionMode::DepthReplacing);
             }
         }
-        return m_Builder.finish();
+        return builder.Finish();
     }
 }

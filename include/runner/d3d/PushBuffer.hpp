@@ -20,39 +20,39 @@ namespace runner::d3d
         // Room the inlined calls may write past the threshold before they check it again.
         static constexpr std::uint32_t Slack = 0x1000;
 
-        PushBuffer(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu);
+        PushBuffer(bkrnl::Kernel& guestKernel, nv2a::GPUThread& gpuThread);
         ~PushBuffer();
         PushBuffer(const PushBuffer&) = delete;
         PushBuffer& operator=(const PushBuffer&) = delete;
 
-        bool allocate(std::uint32_t size);
+        bool Allocate(std::uint32_t requested);
 
-        bjit::guest::Address base() const noexcept
+        bjit::guest::Address GetBase() const noexcept
         {
-            return m_Base;
+            return base;
         }
 
-        bjit::guest::Address limit() const noexcept
+        bjit::guest::Address GetLimit() const noexcept
         {
-            return m_Base + m_Size;
+            return base + size;
         }
 
-        bjit::guest::Address threshold() const noexcept
+        bjit::guest::Address GetThreshold() const noexcept
         {
-            return limit() - Slack;
+            return GetLimit() - Slack;
         }
 
         // Hands the NV2A layer the methods written up to push.
-        void execute(bjit::guest::Address push);
+        void Execute(bjit::guest::Address push);
         // Hands them over, then returns where to write next with at least bytes of room.
-        bjit::guest::Address makeSpace(bjit::guest::Address push, std::uint32_t bytes);
+        bjit::guest::Address MakeSpace(bjit::guest::Address push, std::uint32_t bytes);
 
     private:
-        bkrnl::Kernel& m_Kernel;
-        nv2a::GPUThread& m_GPU;
-        bjit::guest::Address m_Base = 0;
-        std::uint32_t m_Size = 0;
+        bkrnl::Kernel& kernel;
+        nv2a::GPUThread& gpu;
+        bjit::guest::Address base = 0;
+        std::uint32_t size = 0;
         // The first word not handed over yet.
-        bjit::guest::Address m_Read = 0;
+        bjit::guest::Address read = 0;
     };
 }

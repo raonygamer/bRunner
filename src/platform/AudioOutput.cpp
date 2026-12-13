@@ -12,13 +12,14 @@ namespace runner::platform
 {
     namespace
     {
-        constexpr std::uint32_t StereoChannels = 2;
-        constexpr std::uint32_t SurroundChannels = 6;
-        // About 10 ms a block: low latency for the title's sound without waking too often.
+        constexpr std::uint32_t StereoChannels = 2;   ///< The channels of a stereo mix.
+        constexpr std::uint32_t SurroundChannels = 6; ///< The channels of a 5.1 mix.
+        /// The frames the output renders at a time, about 10 ms: low latency for the title's
+        /// sound without waking too often.
         constexpr std::uint32_t BlockFrames = 480;
     }
 
-    std::unique_ptr<AudioOutput> AudioOutput::open(AudioSource& source)
+    std::unique_ptr<AudioOutput> AudioOutput::Open(AudioSource& source)
     {
         std::uint32_t channels = StereoChannels;
         const bool initialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
@@ -31,134 +32,134 @@ namespace runner::platform
             }
         }
         std::unique_ptr<AudioOutput> output(new AudioOutput(source, channels));
-        if (initialized && output->openDevice())
+        if (initialized && output->OpenDevice())
         {
-            logLine("audio: {}, driver {}", channels == SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
+            LogLine("audio: {}, driver {}", channels == SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
             return output;
         }
-        logLine("audio: no output device{}{}, mixing silently", initialized ? ": " : "", initialized ? SDL_GetError() : "");
+        LogLine("audio: no output device{}{}, mixing silently", initialized ? ": " : "", initialized ? SDL_GetError() : "");
         if (initialized)
         {
-            quitSubsystem(SDL_INIT_AUDIO);
+            QuitSubsystem(SDL_INIT_AUDIO);
         }
-        output->m_Frames.resize(std::size_t(BlockFrames) * SurroundChannels);
-        output->m_SilentThread = std::jthread([output = output.get()](std::stop_token stop)
+        output->frames.resize(std::size_t(BlockFrames) * SurroundChannels);
+        output->silentThread = std::jthread([output = output.get()](std::stop_token stop)
         {
-            nameThisThread("Audio Thread");
-            output->runSilently(stop);
+            NameThisThread("Audio Thread");
+            output->RunSilently(stop);
         });
         return output;
     }
 
-    AudioOutput::AudioOutput(AudioSource& source, std::uint32_t channels) noexcept :
-        m_Source(source),
-        m_DeviceChannels(channels),
-        m_Channels(channels)
+    AudioOutput::AudioOutput(AudioSource& audioSource, std::uint32_t channelCount) noexcept :
+        source(audioSource),
+        deviceChannels(channelCount),
+        channels(channelCount)
     {
     }
 
     AudioOutput::~AudioOutput()
     {
-        if (m_Stream)
+        if (stream)
         {
-            SDL_DestroyAudioStream(m_Stream);
-            quitSubsystem(SDL_INIT_AUDIO);
+            SDL_DestroyAudioStream(stream);
+            QuitSubsystem(SDL_INIT_AUDIO);
         }
         // The silent thread stops as the jthread goes.
     }
 
-    bool AudioOutput::openDevice()
+    bool AudioOutput::OpenDevice()
     {
         SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480");
-        const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(channels()), static_cast<int>(Rate) };
+        const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(GetChannels()), static_cast<int>(Rate) };
         // Room for a large device block at the most channels, so that the callback does not
         // allocate.
-        m_Frames.resize(std::size_t(BlockFrames) * 8 * SurroundChannels);
-        m_Stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, [](void* output, SDL_AudioStream* stream, int additional, int)
+        frames.resize(std::size_t(BlockFrames) * 8 * SurroundChannels);
+        stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, [](void* output, SDL_AudioStream* deviceStream, int additional, int)
         {
-            static_cast<AudioOutput*>(output)->pull(stream, additional);
+            static_cast<AudioOutput*>(output)->Pull(deviceStream, additional);
         }, this);
-        if (!m_Stream)
+        if (!stream)
         {
             return false;
         }
-        if (!SDL_ResumeAudioStreamDevice(m_Stream))
+        if (!SDL_ResumeAudioStreamDevice(stream))
         {
-            SDL_DestroyAudioStream(m_Stream);
-            m_Stream = nullptr;
+            SDL_DestroyAudioStream(stream);
+            stream = nullptr;
             return false;
         }
         return true;
     }
 
-    void AudioOutput::pull(SDL_AudioStream* stream, int bytes)
+    void AudioOutput::Pull(SDL_AudioStream* deviceStream, int bytes)
     {
-        // SDL holds the stream's lock through the callback, which setChannels takes.
-        const std::uint32_t channels = this->channels();
-        const std::size_t frameBytes = sizeof(float) * channels;
-        std::size_t frames = (static_cast<std::size_t>(bytes) + frameBytes - 1) / frameBytes;
-        while (frames > 0)
+        // SDL holds the stream's lock through the callback, which SetChannels takes.
+        const std::uint32_t channelCount = this->GetChannels();
+        const std::size_t frameBytes = sizeof(float) * channelCount;
+        std::size_t remaining = (static_cast<std::size_t>(bytes) + frameBytes - 1) / frameBytes;
+        while (remaining > 0)
         {
-            const std::size_t block = std::min(frames, m_Frames.size() / channels);
-            const std::span<float> samples(m_Frames.data(), block * channels);
-            m_Source.render(samples, channels);
-            SDL_PutAudioStreamData(stream, samples.data(), static_cast<int>(samples.size_bytes()));
-            frames -= block;
+            const std::size_t block = std::min(remaining, frames.size() / channelCount);
+            const std::span<float> samples(frames.data(), block * channelCount);
+            source.Render(samples, channelCount);
+            SDL_PutAudioStreamData(deviceStream, samples.data(), static_cast<int>(samples.size_bytes()));
+            remaining -= block;
         }
     }
 
-    void AudioOutput::setChannels(std::uint32_t channels)
+    void AudioOutput::SetChannels(std::uint32_t channelCount)
     {
-        channels = channels >= SurroundChannels ? SurroundChannels : StereoChannels;
-        if (!m_Stream)
+        channelCount = channelCount >= SurroundChannels ? SurroundChannels : StereoChannels;
+        if (!stream)
         {
-            m_Channels = channels;
+            channels = channelCount;
             return;
         }
-        SDL_LockAudioStream(m_Stream);
-        if (channels != m_Channels)
+        SDL_LockAudioStream(stream);
+        if (channelCount != channels)
         {
-            const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(channels), static_cast<int>(Rate) };
-            if (SDL_SetAudioStreamFormat(m_Stream, &spec, nullptr))
+            const SDL_AudioSpec spec{ SDL_AUDIO_F32, static_cast<int>(channelCount), static_cast<int>(Rate) };
+            if (SDL_SetAudioStreamFormat(stream, &spec, nullptr))
             {
-                m_Channels = channels;
-                logLine("audio: mix {}", channels == SurroundChannels ? "5.1" : "stereo");
+                channels = channelCount;
+                LogLine("audio: mix {}", channelCount == SurroundChannels ? "5.1" : "stereo");
             }
         }
-        SDL_UnlockAudioStream(m_Stream);
+        SDL_UnlockAudioStream(stream);
     }
 
-    void AudioOutput::setPaused(bool paused)
+    void AudioOutput::SetPaused(bool enabled)
     {
-        if (m_Paused.exchange(paused) == paused)
+        if (paused.exchange(enabled) == enabled)
         {
             return;
         }
-        if (m_Stream)
+        if (stream)
         {
             // The device stops asking, rather than playing what the source no longer feeds.
-            if (paused)
+            if (enabled)
             {
-                SDL_PauseAudioStreamDevice(m_Stream);
+                SDL_PauseAudioStreamDevice(stream);
             }
             else
             {
-                SDL_ResumeAudioStreamDevice(m_Stream);
+                SDL_ResumeAudioStreamDevice(stream);
             }
         }
     }
 
-    void AudioOutput::runSilently(std::stop_token stop)
+    void AudioOutput::RunSilently(std::stop_token stop)
     {
         using Clock = std::chrono::steady_clock;
         const auto block = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(BlockFrames) / Rate));
         auto next = Clock::now();
         while (!stop.stop_requested())
         {
-            if (!m_Paused.load(std::memory_order_relaxed))
+            if (!paused.load(std::memory_order_relaxed))
             {
-                const std::uint32_t channels = this->channels();
-                m_Source.render(std::span(m_Frames.data(), std::size_t(BlockFrames) * channels), channels);
+                const std::uint32_t channelCount = this->GetChannels();
+                source.Render(std::span(frames.data(), std::size_t(BlockFrames) * channelCount), channelCount);
             }
             next += block;
             std::this_thread::sleep_until(next);

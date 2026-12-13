@@ -2,10 +2,10 @@
 
 namespace runner::platform
 {
-    const CPUFeatures& cpuFeatures() noexcept
+    const CPUFeatures& GetCPUFeatures() noexcept
     {
         // The features it describes are amd64's; this processor has none of them.
-        static const CPUFeatures s_Features;
-        return s_Features;
+        static const CPUFeatures Features;
+        return Features;
     }
 }

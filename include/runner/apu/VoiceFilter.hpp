@@ -23,10 +23,10 @@ namespace runner::apu
 
         // Fails for the parametric EQ, which is not reproduced; the filter keeps the last
         // one accepted.
-        bool set(std::uint32_t mode, const std::uint32_t coefficients[4], bool is3D, std::uint32_t channels);
-        void reset() noexcept;
+        bool Set(std::uint32_t mode, const std::uint32_t coefficients[4], bool is3D, std::uint32_t channelCount);
+        void Reset() noexcept;
         // Filters a frame of up to two channels in place.
-        void run(float samples[2], std::uint32_t channels) noexcept;
+        void Run(float samples[2], std::uint32_t channelCount) noexcept;
 
     private:
         struct RUNNER_API Channel
@@ -36,12 +36,12 @@ namespace runner::apu
             float Low = 0;
             float Band = 0;
 
-            void configure(std::uint32_t cutoff, std::uint32_t resonance) noexcept;
-            float run(float input) noexcept;
+            void Configure(std::uint32_t cutoff, std::uint32_t resonance) noexcept;
+            float Run(float input) noexcept;
         };
 
         // The second coefficient pair is a stereo voice's right channel.
-        Channel m_Channels[2];
-        bool m_Enabled = false;
+        Channel channels[2];
+        bool enabled = false;
     };
 }

@@ -7,11 +7,11 @@
 
 namespace runner::platform
 {
-    int restart([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+    int Restart([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
     {
         std::fflush(nullptr);
         // The process is the app's, started by the system, not one bRunner can start again.
-        logLine("bRunner: restart unavailable on Android; start bRunner again");
+        LogLine("bRunner: restart unavailable on Android; start bRunner again");
         return EXIT_SUCCESS;
     }
 }

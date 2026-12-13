@@ -55,9 +55,9 @@ namespace runner::nv2a
 
         // Fills layout in place: returned, it would be copied out of the stores that just
         // made it, wider than they wrote, which the processor cannot forward.
-        void attributeLayout(const Kelvin& kelvin, std::uint32_t attribute, AttributeLayout& layout)
+        void ReadAttributeLayout(const Kelvin& kelvin, std::uint32_t attribute, AttributeLayout& layout)
         {
-            const std::uint32_t format = kelvin.value(kelvin::SetVertexDataArrayFormat + attribute * 4);
+            const std::uint32_t format = kelvin.Value(kelvin::SetVertexDataArrayFormat + attribute * 4);
             const std::uint32_t components = format >> 4 & 0xF;
             layout = {};
             if (components == 0)
@@ -66,7 +66,7 @@ namespace runner::nv2a
             }
             layout.Enabled = true;
             layout.Stride = format >> 8;
-            layout.Address = PhysicalWindow + (kelvin.value(kelvin::SetVertexDataArrayOffset + attribute * 4) & 0x7FFFFFFF);
+            layout.Address = PhysicalWindow + (kelvin.Value(kelvin::SetVertexDataArrayOffset + attribute * 4) & 0x7FFFFFFF);
             // Three 8 or 16-bit components are read as four, with w forced to 1, as not
             // every device fetches three.
             const auto widen = [&](render::VertexComponent type, std::uint32_t componentBytes)
@@ -120,7 +120,7 @@ namespace runner::nv2a
 
         // The general shaders' pipeline for a draw: the draw's own, but for the shaders, and
         // for vertex inputs, which the general vertex shader reads all of, as floats.
-        void fillFallback(render::DrawCall& call, const ShaderCache::Shaders& vertex, const ShaderCache::Shaders& fragment)
+        void FillFallback(render::DrawCall& call, const ShaderCache::Shaders& vertex, const ShaderCache::Shaders& fragment)
         {
             render::PipelineDescription& fallback = call.Fallback;
             fallback = call.Pipeline;
@@ -155,7 +155,7 @@ namespace runner::nv2a
         }
 
         // Title memory in the physical window, where all of it is.
-        const std::byte* physical(bjit::guest::Address address, std::size_t bytes)
+        const std::byte* Physical(bjit::guest::Address address, std::size_t bytes)
         {
             if (address < PhysicalWindow || address - PhysicalWindow + bytes > PhysicalSize)
             {
@@ -164,7 +164,7 @@ namespace runner::nv2a
             return bjit::guest::ToPointer<const std::byte>(address);
         }
 
-        render::BlendFactor blendFactor(std::uint32_t value)
+        render::BlendFactor BlendFactor(std::uint32_t value)
         {
             using enum render::BlendFactor;
             switch (value)
@@ -204,7 +204,7 @@ namespace runner::nv2a
             }
         }
 
-        render::BlendOperation blendOperation(std::uint32_t value)
+        render::BlendOperation BlendOperation(std::uint32_t value)
         {
             switch (value)
             {
@@ -223,12 +223,12 @@ namespace runner::nv2a
         }
 
         // GL's comparisons, 0x200 (never) to 0x207 (always), in the abstraction's order.
-        render::CompareOperation compareOperation(std::uint32_t value)
+        render::CompareOperation CompareOperation(std::uint32_t value)
         {
             return static_cast<render::CompareOperation>(value & 7);
         }
 
-        render::StencilOperation stencilOperation(std::uint32_t value)
+        render::StencilOperation StencilOperation(std::uint32_t value)
         {
             using enum render::StencilOperation;
             switch (value)
@@ -253,7 +253,7 @@ namespace runner::nv2a
         }
 
         // A8R8G8B8 to red, green, blue and alpha from 0 to 1.
-        Vec4 colorOf(std::uint32_t value)
+        Vec4 ColorOf(std::uint32_t value)
         {
             return {
                 static_cast<float>(value >> 16 & 0xFF) / 255.0f,
@@ -263,7 +263,7 @@ namespace runner::nv2a
             };
         }
 
-        render::AddressMode addressMode(std::uint32_t value)
+        render::AddressMode AddressMode(std::uint32_t value)
         {
             switch (value)
             {
@@ -279,188 +279,200 @@ namespace runner::nv2a
             }
         }
 
-        render::SamplerDescription samplerOf(const Kelvin& kelvin, std::uint32_t stage, std::uint32_t levels)
+        render::SamplerDescription SamplerOf(const Kelvin& kelvin, std::uint32_t stage, std::uint32_t levels)
         {
             const std::uint32_t base = stage * kelvin::TextureStride;
-            const std::uint32_t address = kelvin.value(kelvin::SetTextureAddress + base);
-            const std::uint32_t filter = kelvin.value(kelvin::SetTextureFilter + base);
-            const std::uint32_t border = kelvin.value(kelvin::SetTextureBorderColor + base);
+            const std::uint32_t address = kelvin.Value(kelvin::SetTextureAddress + base);
+            const std::uint32_t filter = kelvin.Value(kelvin::SetTextureFilter + base);
+            const std::uint32_t border = kelvin.Value(kelvin::SetTextureBorderColor + base);
             const std::uint32_t minify = filter >> 16 & 0xFF;
             const std::uint32_t magnify = filter >> 24 & 0xF;
             render::SamplerDescription sampler{
                 .Minify = minify == 1 || minify == 3 || minify == 5 ? render::Filter::Nearest : render::Filter::Linear,
                 .Magnify = magnify == 1 ? render::Filter::Nearest : render::Filter::Linear,
-                .Mipmap = levels <= 1 || minify <= 2 || minify == 7 ? render::MipmapMode::None
-                          : minify <= 4                             ? render::MipmapMode::Nearest
-                                                                    : render::MipmapMode::Linear,
-                .U = addressMode(address & 0xF),
-                .V = addressMode(address >> 8 & 0xF),
-                .W = addressMode(address >> 16 & 0xF),
+                .U = AddressMode(address & 0xF),
+                .V = AddressMode(address >> 8 & 0xF),
+                .W = AddressMode(address >> 16 & 0xF),
                 // Signed 5.8 fixed point in bits 0 to 12.
                 .LevelBias = static_cast<float>(static_cast<std::int32_t>(filter << 19) >> 19) / 256.0f,
                 // The border can only be opaque white or transparent black.
                 .WhiteBorder = (border >> 24) >= 0x80 && (border >> 8 & 0xFF) >= 0x80,
             };
+            if (levels > 1 && minify > 2 && minify != 7)
+            {
+                sampler.Mipmap = minify <= 4 ? render::MipmapMode::Nearest : render::MipmapMode::Linear;
+            }
             return sampler;
         }
-
-        std::uint64_t mix(std::uint64_t hash, std::uint64_t value) noexcept
-        {
-            return hash ^ (value + 0x9E3779B97F4A7C15ull + (hash << 6) + (hash >> 2));
-        }
     }
 
-    void GPU::beginPrimitive(Primitive primitive)
+    void GPU::BeginPrimitive(Primitive topology)
     {
-        m_Primitive = primitive;
-        m_Source = VertexSource::None;
-        m_Ranges.clear();
-        m_Elements.clear();
-        m_ElementBounds = {};
-        m_InlineWords.clear();
-        m_ImmediateVertices.clear();
+        primitive = topology;
+        source = VertexSource::None;
+        ranges.clear();
+        elements.clear();
+        elementBounds = {};
+        inlineWords.clear();
+        immediateVertices.clear();
     }
 
-    void GPU::endPrimitive()
+    void GPU::EndPrimitive(std::span<const std::uint16_t> directIndices)
     {
-        draw();
-        m_Primitive = Primitive::None;
-        m_Source = VertexSource::None;
+        Draw(directIndices);
+        primitive = Primitive::None;
+        source = VertexSource::None;
     }
 
-    void GPU::drawArrays(Primitive primitive, std::uint32_t first, std::uint32_t count)
+    void GPU::DrawArrays(Primitive topology, std::uint32_t first, std::uint32_t count)
     {
         if (count == 0)
         {
             return;
         }
-        beginPrimitive(primitive);
-        m_Source = VertexSource::Arrays;
-        m_Ranges.push_back({ first, count });
-        endPrimitive();
+        BeginPrimitive(topology);
+        source = VertexSource::Arrays;
+        ranges.push_back({ first, count });
+        EndPrimitive();
     }
 
-    void GPU::drawElements(Primitive primitive, std::span<const std::uint16_t> elements)
+    void GPU::DrawElements(Primitive topology, std::span<const std::uint16_t> elementIndices)
     {
-        if (elements.empty())
+        if (elementIndices.empty())
         {
             return;
         }
-        beginPrimitive(primitive);
-        m_Source = VertexSource::Arrays;
-        m_ElementBounds = widenIndices(elements, m_Elements);
-        endPrimitive();
+        BeginPrimitive(topology);
+        source = VertexSource::Arrays;
+        if (!NeedsRewrite(topology))
+        {
+            EndPrimitive(elementIndices);
+            return;
+        }
+        elementBounds = WidenIndices(elementIndices, elements);
+        EndPrimitive();
     }
 
-    void GPU::drawInline(Primitive primitive, std::span<const std::byte> vertices)
+    void GPU::DrawInline(Primitive topology, std::span<const std::byte> inlineArray)
     {
-        if (vertices.empty())
+        if (inlineArray.empty())
         {
             return;
         }
-        beginPrimitive(primitive);
-        m_Source = VertexSource::Inline;
-        m_InlineVertices = vertices;
-        endPrimitive();
-        m_InlineVertices = {};
+        BeginPrimitive(topology);
+        source = VertexSource::Inline;
+        inlineVertices = inlineArray;
+        EndPrimitive();
+        inlineVertices = {};
     }
 
-    void GPU::addImmediateVertex()
+    void GPU::AddImmediateVertex()
     {
-        if (m_Primitive == Primitive::None || (m_Source != VertexSource::None && m_Source != VertexSource::Immediate))
+        if (primitive == Primitive::None || (source != VertexSource::None && source != VertexSource::Immediate))
         {
             return;
         }
-        m_Source = VertexSource::Immediate;
-        const auto& attributes = m_Kelvin.inlineAttributes();
-        m_ImmediateVertices.insert(m_ImmediateVertices.end(), attributes.begin(), attributes.end());
+        source = VertexSource::Immediate;
+        const auto& attributes = kelvin.GetInlineAttributes();
+        immediateVertices.insert(immediateVertices.end(), attributes.begin(), attributes.end());
     }
 
-    FragmentShaderKey GPU::fragmentKey() const
+    FragmentShaderKey GPU::GetFragmentKey() const
     {
         using namespace kelvin;
         FragmentShaderKey key;
-        key.CombinerControl = m_Kelvin.value(SetCombinerControl);
+        key.CombinerControl = kelvin.Value(SetCombinerControl);
         for (std::uint32_t i = 0; i < shader::nv2a::CombinerStages; i++)
         {
-            key.ColorInputs[i] = m_Kelvin.value(SetCombinerColorInput + i * 4);
-            key.ColorOutputs[i] = m_Kelvin.value(SetCombinerColorOutput + i * 4);
-            key.AlphaInputs[i] = m_Kelvin.value(SetCombinerAlphaInput + i * 4);
-            key.AlphaOutputs[i] = m_Kelvin.value(SetCombinerAlphaOutput + i * 4);
+            key.ColorInputs[i] = kelvin.Value(SetCombinerColorInput + i * 4);
+            key.ColorOutputs[i] = kelvin.Value(SetCombinerColorOutput + i * 4);
+            key.AlphaInputs[i] = kelvin.Value(SetCombinerAlphaInput + i * 4);
+            key.AlphaOutputs[i] = kelvin.Value(SetCombinerAlphaOutput + i * 4);
         }
         // Stages past the count change nothing.
         for (std::uint32_t i = std::min<std::uint32_t>(key.CombinerControl & 0xFF, shader::nv2a::CombinerStages); i < shader::nv2a::CombinerStages; i++)
         {
             key.ColorInputs[i] = key.ColorOutputs[i] = key.AlphaInputs[i] = key.AlphaOutputs[i] = 0;
         }
-        key.FinalInputs0 = m_Kelvin.value(SetCombinerSpecularFogCW0);
-        key.FinalInputs1 = m_Kelvin.value(SetCombinerSpecularFogCW1);
-        key.StageProgram = m_Kelvin.value(SetShaderStageProgram);
-        key.OtherStageInput = m_Kelvin.value(SetShaderOtherStageInput);
-        key.DotMapping = m_Kelvin.value(SetDotRGBMapping);
-        key.ClipPlaneMode = m_Kelvin.value(SetShaderClipPlaneMode);
-        key.AlphaTest = m_Kelvin.value(SetAlphaTestEnable) != 0;
-        key.AlphaFunction = static_cast<std::uint8_t>(key.AlphaTest ? m_Kelvin.value(SetAlphaFunc) & 7 : 7);
-        key.FlatShading = m_Kelvin.value(SetShadeMode) == 0x1D00;
-        key.TwoSidedLighting = m_Kelvin.value(SetTwoSideLightEnable) != 0;
+        key.FinalInputs0 = kelvin.Value(SetCombinerSpecularFogCW0);
+        key.FinalInputs1 = kelvin.Value(SetCombinerSpecularFogCW1);
+        key.StageProgram = kelvin.Value(SetShaderStageProgram);
+        key.OtherStageInput = kelvin.Value(SetShaderOtherStageInput);
+        key.DotMapping = kelvin.Value(SetDotRGBMapping);
+        key.ClipPlaneMode = kelvin.Value(SetShaderClipPlaneMode);
+        key.AlphaTest = kelvin.Value(SetAlphaTestEnable) != 0;
+        key.AlphaFunction = static_cast<std::uint8_t>(key.AlphaTest ? kelvin.Value(SetAlphaFunc) & 7 : 7);
+        key.FlatShading = kelvin.Value(SetShadeMode) == 0x1D00;
+        key.TwoSidedLighting = kelvin.Value(SetTwoSideLightEnable) != 0;
         return key;
     }
 
-    void GPU::fillFragmentConstants(shader::nv2a::FragmentConstants& constants) const
+    void GPU::FillFragmentConstants(shader::nv2a::FragmentConstants& constants) const
     {
         using namespace kelvin;
         for (std::uint32_t i = 0; i < shader::nv2a::CombinerStages; i++)
         {
-            constants.Factor0[i] = colorOf(m_Kelvin.value(SetCombinerFactor0 + i * 4));
-            constants.Factor1[i] = colorOf(m_Kelvin.value(SetCombinerFactor1 + i * 4));
+            constants.Factor0[i] = ColorOf(kelvin.Value(SetCombinerFactor0 + i * 4));
+            constants.Factor1[i] = ColorOf(kelvin.Value(SetCombinerFactor1 + i * 4));
         }
-        constants.FinalFactor[0] = colorOf(m_Kelvin.value(SetSpecularFogFactor));
-        constants.FinalFactor[1] = colorOf(m_Kelvin.value(SetSpecularFogFactor + 4));
+        constants.FinalFactor[0] = ColorOf(kelvin.Value(SetSpecularFogFactor));
+        constants.FinalFactor[1] = ColorOf(kelvin.Value(SetSpecularFogFactor + 4));
         // Red in the low byte.
-        const std::uint32_t fog = m_Kelvin.value(SetFogColor);
+        const std::uint32_t fog = kelvin.Value(SetFogColor);
         constants.FogColor = {
             static_cast<float>(fog & 0xFF) / 255.0f,
             static_cast<float>(fog >> 8 & 0xFF) / 255.0f,
             static_cast<float>(fog >> 16 & 0xFF) / 255.0f,
             static_cast<float>(fog >> 24) / 255.0f,
         };
-        constants.AlphaReference = { static_cast<float>(m_Kelvin.value(SetAlphaRef) & 0xFF), 0.0f, 0.0f, 0.0f };
+        constants.AlphaReference = { static_cast<float>(kelvin.Value(SetAlphaRef) & 0xFF), 0.0f, 0.0f, 0.0f };
         for (std::uint32_t i = 0; i < shader::nv2a::TextureStages; i++)
         {
             const std::uint32_t base = i * TextureStride;
             for (std::uint32_t j = 0; j < 4; j++)
             {
-                constants.BumpMatrix[i][j] = m_Kelvin.floatValue(SetTextureBumpEnvMatrix + base + j * 4);
+                constants.BumpMatrix[i][j] = kelvin.FloatValue(SetTextureBumpEnvMatrix + base + j * 4);
             }
-            constants.BumpLuminance[i] = { m_Kelvin.floatValue(SetTextureBumpEnvScale + base), m_Kelvin.floatValue(SetTextureBumpEnvOffset + base), 0.0f, 0.0f };
+            constants.BumpLuminance[i] = { kelvin.FloatValue(SetTextureBumpEnvScale + base), kelvin.FloatValue(SetTextureBumpEnvOffset + base), 0.0f, 0.0f };
         }
     }
 
-    void GPU::fillVertexConstants(shader::nv2a::VertexConstants& constants) const
+    void GPU::UpdateVertexConstants()
     {
-        constants.Constants = m_Kelvin.constants();
-        constants.InlineAttributes = m_Kelvin.inlineAttributes();
-        const float depthMaximum = m_Zeta.Format == ZetaFormat::Z16 ? 65535.0f : 16777215.0f;
-        constants.Surface = { static_cast<float>(m_PassSize.Width), static_cast<float>(m_PassSize.Height), 1.0f / depthMaximum, 0.0f };
-        constants.Fog = { m_Kelvin.floatValue(kelvin::SetFogParams), m_Kelvin.floatValue(kelvin::SetFogParams + 4), 0.0f, 0.0f };
-    }
-
-    void GPU::resampleTarget(std::uint32_t stage, render::Extent source, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants) const
-    {
-        const TargetResampling policy = m_TargetResampling.load(std::memory_order_relaxed);
-        if (!policy || m_Scale == 1.0f || m_Color.Format == ColorFormat::None || m_Color.Memory.Width == 0 || m_Color.Memory.Height == 0 || source.Width == 0 || source.Height == 0)
+        const float depthMaximum = zeta.Format == ZetaFormat::Z16 ? 65535.0f : 16777215.0f;
+        const Vec4 surface{ static_cast<float>(passSize.Width), static_cast<float>(passSize.Height), 1.0f / depthMaximum, 0.0f };
+        const std::uint64_t generation = kelvin.GetVertexUniformGeneration();
+        if (generation != vertexGeneration)
+        {
+            vertexConstants.Constants = kelvin.GetConstants();
+            vertexConstants.InlineAttributes = kelvin.GetInlineAttributes();
+            vertexConstants.Fog = { kelvin.FloatValue(kelvin::SetFogParams), kelvin.FloatValue(kelvin::SetFogParams + 4), 0.0f, 0.0f };
+            vertexGeneration = generation;
+        }
+        else if (vertexConstants.Surface == surface)
         {
             return;
         }
-        const float scale = static_cast<float>(scaled(source).Width) / static_cast<float>(source.Width);
+        vertexConstants.Surface = surface;
+        vertexConstantsVersion++;
+    }
+
+    void GPU::ResampleTarget(std::uint32_t stage, render::Extent sourceSize, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants) const
+    {
+        const TargetResampling policy = targetResampling.load(std::memory_order_relaxed);
+        if (!policy || scale == 1.0f || color.Format == ColorFormat::None || color.Memory.Width == 0 || color.Memory.Height == 0 || sourceSize.Width == 0 || sourceSize.Height == 0)
+        {
+            return;
+        }
+        const float targetScale = static_cast<float>(Scaled(sourceSize).Width) / static_cast<float>(sourceSize.Width);
         const TargetRead read{
-            .SourceWidth = source.Width,
-            .SourceHeight = source.Height,
-            .DestinationWidth = m_Color.Memory.Width,
-            .DestinationHeight = m_Color.Memory.Height,
-            .SceneWidth = m_BackBufferSize.Width,
-            .SceneHeight = m_BackBufferSize.Height,
-            .Scale = scale,
+            .SourceWidth = sourceSize.Width,
+            .SourceHeight = sourceSize.Height,
+            .DestinationWidth = color.Memory.Width,
+            .DestinationHeight = color.Memory.Height,
+            .SceneWidth = backBufferSize.Width,
+            .SceneHeight = backBufferSize.Height,
+            .Scale = targetScale,
         };
         ResampleKernel kernel;
         if (!policy(read, kernel) || !(kernel.Footprint > 0.0f) || !(kernel.Density > 0.0f))
@@ -469,53 +481,49 @@ namespace runner::nv2a
         }
         // Taps along each axis: Density a rendered pixel over the footprint.
         constexpr float MostTaps = 32.0f;
-        const float taps = std::clamp(std::ceil(kernel.Footprint * scale * kernel.Density), 1.0f, MostTaps);
+        const float taps = std::clamp(std::ceil(kernel.Footprint * targetScale * kernel.Density), 1.0f, MostTaps);
         if (taps == 1.0f)
         {
             return;
         }
-        constants.TextureSpread[stage] = { kernel.Footprint / (taps * static_cast<float>(source.Width)), kernel.Footprint / (taps * static_cast<float>(source.Height)), taps, 0.0f };
+        constants.TextureSpread[stage] = { kernel.Footprint / (taps * static_cast<float>(sourceSize.Width)), kernel.Footprint / (taps * static_cast<float>(sourceSize.Height)), taps, 0.0f };
         key.BoxTaps |= static_cast<std::uint8_t>(1u << stage);
     }
 
-    void GPU::bindTextures(render::DrawCall& call, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants)
+    void GPU::BindTextures(render::DrawCall& call, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants)
     {
         using namespace kelvin;
-        const std::uint64_t frame = m_Renderer.frameIndex();
-        takeMaterials();
+        const std::uint64_t frame = renderer.GetFrameIndex();
+        TakeMaterials();
         for (std::uint32_t stage = 0; stage < shader::nv2a::TextureStages; stage++)
         {
             const std::uint32_t base = stage * TextureStride;
-            const std::uint32_t control0 = m_Kelvin.value(SetTextureControl0 + base);
+            const std::uint32_t control0 = kelvin.Value(SetTextureControl0 + base);
+            constants.MaterialParameters[stage] = {};
             constants.TextureScale[stage] = { 1.0f, 1.0f, 1.0f, 1.0f };
             constants.TextureSpread[stage] = { 0.0f, 0.0f, 1.0f, 0.0f };
             key.Textures[stage] = TextureKind::None;
-            if (!shader::nv2a::stageSamples(shader::nv2a::stageMode(key.StageProgram, stage)))
+            if (!shader::nv2a::StageSamples(shader::nv2a::GetStageMode(key.StageProgram, stage)))
             {
                 continue;
             }
             const TextureStageState state{
-                .Address = PhysicalWindow + (m_Kelvin.value(SetTextureOffset + base) & 0x7FFFFFFF),
-                .Format = m_Kelvin.value(SetTextureFormat + base),
-                .Control1 = m_Kelvin.value(SetTextureControl1 + base),
-                .ImageRect = m_Kelvin.value(SetTextureImageRect + base),
-                .Palette = m_Kelvin.value(SetTexturePalette + base),
+                .Address = PhysicalWindow + (kelvin.Value(SetTextureOffset + base) & 0x7FFFFFFF),
+                .Format = kelvin.Value(SetTextureFormat + base),
+                .Control1 = kelvin.Value(SetTextureControl1 + base),
+                .ImageRect = kelvin.Value(SetTextureImageRect + base),
+                .Palette = kelvin.Value(SetTexturePalette + base),
             };
-            const std::optional<TextureFormatInfo> info = textureFormatInfo(state.Format >> 8 & 0xFF);
+            const std::optional<TextureFormatInfo> info = GetTextureFormatInfo(state.Format >> 8 & 0xFF);
             const bool linear = info && info->Layout == TextureLayout::Linear;
-            const bool cube = state.Format & 0x4;
-            const bool volume = (state.Format >> 4 & 0xF) == 3;
             render::TextureBinding& binding = call.Textures[stage];
-            binding.Type = cube ? render::TextureType::Cube : volume ? render::TextureType::Volume
-                                                                     : render::TextureType::Texture2D;
-            TextureKind kind = cube ? TextureKind::Cube : volume ? TextureKind::Volume
-                                                      : linear   ? TextureKind::Texel2D
-                                                                 : TextureKind::Normalized2D;
+            binding.Type = state.GetType();
+            TextureKind kind = state.GetKind(linear);
             render::Extent size{ state.ImageRect >> 16, state.ImageRect & 0xFFFF };
             std::uint32_t levels = 1;
             bool materialLevels = false;
-            const auto material = binding.Type == render::TextureType::Texture2D ? m_Materials.find(state.Address) : m_Materials.end();
-            if (control0 >> 30 & 1 && material != m_Materials.end())
+            const auto material = binding.Type == render::TextureType::Texture2D ? materials.find(state.Address) : materials.end();
+            if (control0 >> 30 & 1 && material != materials.end())
             {
                 // The texture is read through a module's material.
                 binding.Texture = material->second.Texture;
@@ -527,19 +535,19 @@ namespace runner::nv2a
             else if (control0 >> 30 & 1)
             {
                 bool depth = false;
-                if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? surfaceAt(state.Address, depth) : nullptr)
+                if (const TargetKey* target = binding.Type == render::TextureType::Texture2D ? SurfaceAt(state.Address, depth) : nullptr)
                 {
                     // The title draws into the texture's memory: sample what it drew.
-                    binding.Target = m_Targets.at(*target).Handle;
+                    binding.Target = targets.at(*target).Handle;
                     size = { target->Width, target->Height };
-                    if (!depth && target->Address != m_Color.Memory.Address)
+                    if (!depth && target->Address != color.Memory.Address)
                     {
-                        resampleTarget(stage, size, key, constants);
+                        ResampleTarget(stage, size, key, constants);
                     }
                 }
                 else
                 {
-                    const CachedTexture cached = m_Textures.texture(state, frame);
+                    const CachedTexture cached = textures.Texture(state, frame);
                     binding.Texture = cached.Texture;
                     if (cached.Texture)
                     {
@@ -549,7 +557,7 @@ namespace runner::nv2a
                     levels = std::max(state.Format >> 16 & 0xF, 1u);
                 }
             }
-            binding.Sampler = samplerOf(m_Kelvin, stage, levels);
+            binding.Sampler = SamplerOf(kelvin, stage, levels);
             if (materialLevels)
             {
                 binding.Sampler.Minify = render::Filter::Linear;
@@ -566,36 +574,36 @@ namespace runner::nv2a
         }
     }
 
-    void GPU::fillState(render::DrawCall& call) const
+    void GPU::FillState(render::DrawCall& call) const
     {
         using namespace kelvin;
         render::BlendState& blend = call.Pipeline.Blend;
-        blend.Enable = m_Kelvin.value(SetBlendEnable) != 0;
-        blend.SourceColor = blend.SourceAlpha = blendFactor(m_Kelvin.value(SetBlendFuncSFactor));
-        blend.DestinationColor = blend.DestinationAlpha = blendFactor(m_Kelvin.value(SetBlendFuncDFactor));
-        blend.ColorOperation = blend.AlphaOperation = blendOperation(m_Kelvin.value(SetBlendEquation));
-        const std::uint32_t mask = m_Kelvin.value(SetColorMask);
+        blend.Enable = kelvin.Value(SetBlendEnable) != 0;
+        blend.SourceColor = blend.SourceAlpha = BlendFactor(kelvin.Value(SetBlendFuncSFactor));
+        blend.DestinationColor = blend.DestinationAlpha = BlendFactor(kelvin.Value(SetBlendFuncDFactor));
+        blend.ColorOperation = blend.AlphaOperation = BlendOperation(kelvin.Value(SetBlendEquation));
+        const std::uint32_t mask = kelvin.Value(SetColorMask);
         blend.WriteMask = static_cast<std::uint8_t>((mask >> 16 & 1) | (mask >> 8 & 1) << 1 | (mask & 1) << 2 | (mask >> 24 & 1) << 3);
-        call.Pipeline.ColorFormat = m_PassColor ? render::Format::BGRA8 : render::Format::Unknown;
-        call.Pipeline.DepthFormat = m_PassDepth ? (m_Zeta.Format == ZetaFormat::Z16 ? render::Format::Depth16 : render::Format::Depth24Stencil8) : render::Format::Unknown;
+        call.Pipeline.ColorFormat = passColor ? render::Format::BGRA8 : render::Format::Unknown;
+        call.Pipeline.DepthFormat = GetPassDepthFormat();
 
         render::DrawState& state = call.State;
-        state.DepthTest = m_PassDepth && m_Kelvin.value(SetDepthTestEnable) != 0;
-        state.DepthWrite = state.DepthTest && m_Kelvin.value(SetDepthMask) != 0;
-        state.DepthCompare = compareOperation(m_Kelvin.value(SetDepthFunc));
+        state.DepthTest = passDepth && kelvin.Value(SetDepthTestEnable) != 0;
+        state.DepthWrite = state.DepthTest && kelvin.Value(SetDepthMask) != 0;
+        state.DepthCompare = CompareOperation(kelvin.Value(SetDepthFunc));
         state.Stencil = {
-            .Enable = m_PassDepth && m_Kelvin.value(SetStencilTestEnable) != 0,
-            .Fail = stencilOperation(m_Kelvin.value(SetStencilOpFail)),
-            .DepthFail = stencilOperation(m_Kelvin.value(SetStencilOpZFail)),
-            .Pass = stencilOperation(m_Kelvin.value(SetStencilOpZPass)),
-            .Compare = compareOperation(m_Kelvin.value(SetStencilFunc)),
-            .Reference = static_cast<std::uint8_t>(m_Kelvin.value(SetStencilFuncRef)),
-            .CompareMask = static_cast<std::uint8_t>(m_Kelvin.value(SetStencilFuncMask)),
-            .WriteMask = static_cast<std::uint8_t>(m_Kelvin.value(SetStencilMask)),
+            .Enable = passDepth && kelvin.Value(SetStencilTestEnable) != 0,
+            .Fail = StencilOperation(kelvin.Value(SetStencilOpFail)),
+            .DepthFail = StencilOperation(kelvin.Value(SetStencilOpZFail)),
+            .Pass = StencilOperation(kelvin.Value(SetStencilOpZPass)),
+            .Compare = CompareOperation(kelvin.Value(SetStencilFunc)),
+            .Reference = static_cast<std::uint8_t>(kelvin.Value(SetStencilFuncRef)),
+            .CompareMask = static_cast<std::uint8_t>(kelvin.Value(SetStencilFuncMask)),
+            .WriteMask = static_cast<std::uint8_t>(kelvin.Value(SetStencilMask)),
         };
-        if (m_Kelvin.value(SetCullFaceEnable))
+        if (kelvin.Value(SetCullFaceEnable))
         {
-            switch (m_Kelvin.value(SetCullFace))
+            switch (kelvin.Value(SetCullFace))
             {
             case 0x404:
                 state.Cull = render::CullMode::Front;
@@ -608,39 +616,64 @@ namespace runner::nv2a
                 break;
             }
         }
-        state.Front = m_Kelvin.value(SetFrontFace) == 0x900 ? render::FrontFace::Clockwise : render::FrontFace::CounterClockwise;
-        state.DepthBias = m_Kelvin.value(SetPolyOffsetFillEnable) != 0;
-        state.DepthBiasConstant = m_Kelvin.floatValue(SetPolygonOffsetBias);
-        state.DepthBiasSlope = m_Kelvin.floatValue(SetPolygonOffsetScaleFactor);
-        state.BlendConstant = colorOf(m_Kelvin.value(SetBlendColor));
-        state.Viewport = { 0, 0, m_PassTargetSize.Width, m_PassTargetSize.Height };
-        state.Scissor = state.Viewport;
+        state.Front = kelvin.Value(SetFrontFace) == 0x900 ? render::FrontFace::Clockwise : render::FrontFace::CounterClockwise;
+        state.DepthBias = kelvin.Value(SetPolyOffsetFillEnable) != 0;
+        state.DepthBiasConstant = kelvin.FloatValue(SetPolygonOffsetBias);
+        state.DepthBiasSlope = kelvin.FloatValue(SetPolygonOffsetScaleFactor);
+        state.BlendConstant = ColorOf(kelvin.Value(SetBlendColor));
+        state.Viewport = { 0, 0, passTargetSize.Width, passTargetSize.Height };
+        state.Scissor = SurfaceClip();
     }
 
-    void GPU::draw()
+    render::Rect GPU::SurfaceClip() const
+    {
+        const render::Rect whole = { 0, 0, passTargetSize.Width, passTargetSize.Height };
+        if (passSize.Width == 0 || passSize.Height == 0)
+        {
+            return whole;
+        }
+        // Each holds its start in its low half and its length in its high half.
+        const std::uint32_t horizontal = kelvin.Value(kelvin::SetSurfaceClipHorizontal);
+        const std::uint32_t vertical = kelvin.Value(kelvin::SetSurfaceClipVertical);
+        // The first target pixel whose centre lies at or past at, on the target.
+        const auto edge = [](std::uint32_t at, std::uint32_t surface, std::uint32_t target)
+        {
+            const double centre = std::ceil(static_cast<double>(at) * target / surface - 0.5);
+            return static_cast<std::int32_t>(std::clamp(centre, 0.0, static_cast<double>(target)));
+        };
+        const std::uint32_t x = horizontal & 0xFFFF;
+        const std::uint32_t y = vertical & 0xFFFF;
+        const std::int32_t left = edge(x, passSize.Width, passTargetSize.Width);
+        const std::int32_t top = edge(y, passSize.Height, passTargetSize.Height);
+        const std::int32_t right = edge(x + (horizontal >> 16), passSize.Width, passTargetSize.Width);
+        const std::int32_t bottom = edge(y + (vertical >> 16), passSize.Height, passTargetSize.Height);
+        return { left, top, static_cast<std::uint32_t>(std::max(right - left, 0)), static_cast<std::uint32_t>(std::max(bottom - top, 0)) };
+    }
+
+    void GPU::Draw(std::span<const std::uint16_t> directIndices)
     {
         using namespace kelvin;
-        const std::optional<render::Topology> topology = topologyOf(m_Primitive);
-        if (!topology || m_Source == VertexSource::None)
+        const std::optional<render::Topology> topology = TopologyOf(primitive);
+        if (!topology || source == VertexSource::None)
         {
             return;
         }
         // As the console compares it: what passes always and writes nothing needs no depth.
-        const bool depthTest = m_Kelvin.value(SetDepthTestEnable) != 0 && (m_Kelvin.value(SetDepthMask) != 0 || compareOperation(m_Kelvin.value(SetDepthFunc)) != render::CompareOperation::Always);
+        const bool depthTest = kelvin.Value(SetDepthTestEnable) != 0 && (kelvin.Value(SetDepthMask) != 0 || CompareOperation(kelvin.Value(SetDepthFunc)) != render::CompareOperation::Always);
         // The interface masks with depth at its own size where it can; stencil stays the scene's.
-        selectDensity((depthTest && !interfaceDepth()) || m_Kelvin.value(SetStencilTestEnable) != 0, false);
-        if (depthTest && !m_InterfaceZetaWanted && m_Interface && m_Color.Memory.Address == m_BackBuffer)
+        SelectDensity((depthTest && !HasInterfaceDepth()) || kelvin.Value(SetStencilTestEnable) != 0, false);
+        if (depthTest && !interfaceZetaWanted && interface && color.Memory.Address == backBuffer)
         {
-            const auto entry = m_Targets.find({ m_Color.Memory.Address, m_Color.Memory.Width, m_Color.Memory.Height, 0 });
-            if (entry != m_Targets.end() && entry->second.Interface)
+            const auto entry = targets.find({ color.Memory.Address, color.Memory.Width, color.Memory.Height, 0 });
+            if (entry != targets.end() && entry->second.Interface)
             {
-                m_InterfaceZetaWanted = true;
+                interfaceZetaWanted = true;
                 // Opened before the interface drew with depth this frame.
-                m_Renderer.endPass();
+                renderer.EndPass();
             }
         }
-        beginPass();
-        if (!m_Renderer.inPass())
+        BeginPass();
+        if (!renderer.IsInPass())
         {
             return;
         }
@@ -648,15 +681,15 @@ namespace runner::nv2a
         // The vertex shader's code, without the arrays, which decide which attributes it reads
         // from them.
         VertexShaderKey vertexKey;
-        vertexKey.Program = (m_Kelvin.value(SetTransformExecutionMode) & 3) == 2;
+        vertexKey.Program = (kelvin.Value(SetTransformExecutionMode) & 3) == 2;
         if (vertexKey.Program)
         {
-            vertexKey.Instructions = shader::nv2a::vertexProgram(m_Kelvin.program(), m_Kelvin.value(SetTransformProgramStart));
+            vertexKey.Instructions = shader::nv2a::VertexProgram(kelvin.GetProgram(), kelvin.Value(SetTransformProgramStart));
         }
-        vertexKey.FlatShading = m_Kelvin.value(SetShadeMode) == 0x1D00;
-        if (m_Kelvin.value(SetFogEnable))
+        vertexKey.FlatShading = kelvin.Value(SetShadeMode) == 0x1D00;
+        if (kelvin.Value(SetFogEnable))
         {
-            switch (m_Kelvin.value(SetFogMode))
+            switch (kelvin.Value(SetFogMode))
             {
             case 0x2601:
                 vertexKey.Fog = FogFunction::Linear;
@@ -681,7 +714,7 @@ namespace runner::nv2a
             }
             if (!vertexKey.Program)
             {
-                switch (m_Kelvin.value(SetFogGenMode))
+                switch (kelvin.Value(SetFogGenMode))
                 {
                 case 1:
                     vertexKey.FogFrom = FogSource::Radial;
@@ -704,49 +737,55 @@ namespace runner::nv2a
         {
             for (std::uint32_t i = 0; i < shader::nv2a::TextureStages; i++)
             {
-                vertexKey.TextureMatrices |= static_cast<std::uint8_t>((m_Kelvin.value(SetTextureMatrixEnable + i * 4) != 0) << i);
+                vertexKey.TextureMatrices |= static_cast<std::uint8_t>((kelvin.Value(SetTextureMatrixEnable + i * 4) != 0) << i);
             }
         }
-        const std::uint16_t inputs = shader::nv2a::vertexShaderInputs(vertexKey);
+        const std::uint16_t inputs = shader::nv2a::VertexShaderInputs(vertexKey);
 
         // The vertices.
         render::DrawCall call;
         call.Pipeline.PrimitiveTopology = *topology;
         std::uint32_t first = 0;
         std::uint32_t last = 0;
-        bool indexed = needsRewrite(m_Primitive);
-        m_Sequence.clear();
-        if (m_Source == VertexSource::Arrays)
+        const bool rewrite = NeedsRewrite(primitive);
+        bool indexed = rewrite;
+        sequence.clear();
+        if (source == VertexSource::Arrays)
         {
             // The vertices the indices span, from the bounds gathered with them.
             IndexBounds bounds;
-            if (!m_Elements.empty())
+            if (!directIndices.empty())
             {
                 indexed = true;
-                bounds = m_ElementBounds;
-                // The elements are gathered again for the next primitive.
-                m_Sequence.swap(m_Elements);
+                bounds = GetIndexBounds(directIndices);
             }
-            else if (m_Ranges.size() == 1 && !indexed)
+            else if (!elements.empty())
             {
-                first = m_Ranges.front().First;
-                last = first + m_Ranges.front().Count - 1;
+                indexed = true;
+                bounds = elementBounds;
+                // The elements are gathered again for the next primitive.
+                sequence.swap(elements);
+            }
+            else if (ranges.size() == 1 && !indexed)
+            {
+                first = ranges.front().First;
+                last = first + ranges.front().Count - 1;
             }
             else
             {
                 indexed = true;
-                for (const ArrayRange& range : m_Ranges)
+                for (const ArrayRange& range : ranges)
                 {
                     for (std::uint32_t i = 0; i < range.Count; i++)
                     {
-                        m_Sequence.push_back(range.First + i);
+                        sequence.push_back(range.First + i);
                     }
-                    bounds.add({ range.First, range.First + range.Count - 1 });
+                    bounds.Add({ range.First, range.First + range.Count - 1 });
                 }
             }
             if (indexed)
             {
-                if (m_Sequence.empty() || bounds.empty())
+                if (bounds.IsEmpty())
                 {
                     return;
                 }
@@ -774,7 +813,7 @@ namespace runner::nv2a
                     continue;
                 }
                 ArrayAttribute& array = arrays[arrayCount];
-                attributeLayout(m_Kelvin, attribute, array.Layout);
+                ReadAttributeLayout(kelvin, attribute, array.Layout);
                 if (array.Layout.Enabled)
                 {
                     array.Attribute = attribute;
@@ -805,16 +844,16 @@ namespace runner::nv2a
                     }
                     bytes = std::max(bytes, offset + std::size_t{ last - first } * stride + member.Layout.ReadBytes);
                 }
-                if (const std::byte* data = physical(base, bytes))
+                if (const std::byte* data = Physical(base, bytes))
                 {
                     const std::uint8_t binding = call.Pipeline.BindingCount++;
                     call.Pipeline.Bindings[binding] = { stride };
                     call.Vertices[binding] = { data, bytes };
                     // The array from its first vertex, where a copy of it can stand in.
                     const bjit::guest::Address array = base - first * stride;
-                    if (array <= base && physical(array, base - array + bytes))
+                    if (array <= base && Physical(array, base - array + bytes))
                     {
-                        if (const auto cached = m_Vertices.buffer(array, base, bytes, m_Renderer.frameIndex()))
+                        if (const auto cached = vertices.Buffer(array, base, bytes, renderer.GetFrameIndex()))
                         {
                             call.VertexBuffers[binding] = *cached;
                         }
@@ -838,7 +877,7 @@ namespace runner::nv2a
             }
             call.Count = last - first + 1;
         }
-        else if (m_Source == VertexSource::Inline)
+        else if (source == VertexSource::Inline)
         {
             // Each enabled attribute in order, packed.
             std::array<std::uint32_t, Attributes> offsets{};
@@ -846,7 +885,7 @@ namespace runner::nv2a
             std::uint32_t stride = 0;
             for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
             {
-                attributeLayout(m_Kelvin, attribute, layouts[attribute]);
+                ReadAttributeLayout(kelvin, attribute, layouts[attribute]);
                 if (layouts[attribute].Enabled)
                 {
                     offsets[attribute] = stride;
@@ -866,7 +905,7 @@ namespace runner::nv2a
                     overrun = std::max(overrun, offsets[attribute] + layouts[attribute].ReadBytes - stride);
                 }
             }
-            std::span<const std::byte> data = m_InlineVertices;
+            std::span<const std::byte> data = inlineVertices;
             std::size_t bytes = data.size();
             if (data.empty() || overrun)
             {
@@ -874,17 +913,17 @@ namespace runner::nv2a
                 // be there to read.
                 if (!data.empty())
                 {
-                    m_InlineWords.resize((bytes + 3) / 4);
-                    std::memcpy(m_InlineWords.data(), data.data(), bytes);
+                    inlineWords.resize((bytes + 3) / 4);
+                    std::memcpy(inlineWords.data(), data.data(), bytes);
                 }
                 else
                 {
-                    bytes = m_InlineWords.size() * 4;
+                    bytes = inlineWords.size() * 4;
                 }
-                m_InlineWords.resize((bytes + overrun + 3) / 4);
-                data = std::as_bytes(std::span(m_InlineWords)).first(bytes + overrun);
+                inlineWords.resize((bytes + overrun + 3) / 4);
+                data = std::as_bytes(std::span(inlineWords)).first(bytes + overrun);
             }
-            const std::uint32_t vertices = static_cast<std::uint32_t>(bytes / stride);
+            const std::uint32_t vertexCount = static_cast<std::uint32_t>(bytes / stride);
             for (std::uint32_t attribute = 0; attribute < Attributes; attribute++)
             {
                 if (layouts[attribute].Enabled && (inputs >> attribute & 1))
@@ -897,7 +936,7 @@ namespace runner::nv2a
             call.Pipeline.BindingCount = 1;
             call.Pipeline.Bindings[0] = { stride };
             call.Vertices[0] = data;
-            call.Count = vertices;
+            call.Count = vertexCount;
         }
         else
         {
@@ -913,30 +952,51 @@ namespace runner::nv2a
             vertexKey.ArrayInputs = inputs;
             call.Pipeline.BindingCount = 1;
             call.Pipeline.Bindings[0] = { ImmediateStride };
-            call.Vertices[0] = std::as_bytes(std::span(m_ImmediateVertices));
-            call.Count = static_cast<std::uint32_t>(m_ImmediateVertices.size() / Attributes);
+            call.Vertices[0] = std::as_bytes(std::span(immediateVertices));
+            call.Count = static_cast<std::uint32_t>(immediateVertices.size() / Attributes);
         }
         if (call.Count == 0)
         {
             return;
         }
-        if (indexed)
+        if (!directIndices.empty())
         {
-            if (m_Sequence.empty())
+            if (first != 0)
+            {
+                rebasedIndices.resize(directIndices.size());
+                std::ranges::transform(directIndices, rebasedIndices.begin(), [first](std::uint16_t index)
+                {
+                    return static_cast<std::uint16_t>(index - first);
+                });
+                directIndices = rebasedIndices;
+            }
+            call.Indices = std::as_bytes(directIndices);
+            call.Count = static_cast<std::uint32_t>(directIndices.size());
+        }
+        else if (indexed)
+        {
+            if (sequence.empty())
             {
                 for (std::uint32_t i = 0; i < call.Count; i++)
                 {
-                    m_Sequence.push_back(first + i);
+                    sequence.push_back(first + i);
                 }
             }
-            rewritePrimitive(m_Primitive, m_Sequence, m_Indices);
-            for (std::uint32_t& index : m_Indices)
+            if (rewrite)
             {
-                index -= first;
+                RewritePrimitive(primitive, sequence, indices);
             }
-            call.Indices = std::as_bytes(std::span(m_Indices));
+            auto& assembled = rewrite ? indices : sequence;
+            if (first != 0)
+            {
+                for (std::uint32_t& index : assembled)
+                {
+                    index -= first;
+                }
+            }
+            call.Indices = std::as_bytes(std::span(assembled));
             call.WideIndices = true;
-            call.Count = static_cast<std::uint32_t>(m_Indices.size());
+            call.Count = static_cast<std::uint32_t>(assembled.size());
             if (call.Count == 0)
             {
                 return;
@@ -944,37 +1004,38 @@ namespace runner::nv2a
         }
 
         // Shaders, textures, state and uniforms.
-        FragmentShaderKey fragmentKey = this->fragmentKey();
-        bindTextures(call, fragmentKey, m_FragmentConstants);
+        FragmentShaderKey fragmentKey = this->GetFragmentKey();
+        shader::nv2a::FragmentConstants fragment;
+        BindTextures(call, fragmentKey, fragment);
         // A texture over a surface drawn as the other view ends the pass to convert it.
-        beginPass();
-        if (!m_Renderer.inPass())
+        BeginPass();
+        if (!renderer.IsInPass())
         {
             return;
         }
-        const ShaderCache::Shaders vertexShaders = m_Shaders.vertexShader(vertexKey);
-        const ShaderCache::Shaders fragmentShaders = m_Shaders.fragmentShader(fragmentKey);
+        const ShaderCache::Shaders vertexShaders = shaders.VertexShader(vertexKey);
+        const ShaderCache::Shaders fragmentShaders = shaders.FragmentShader(fragmentKey);
         call.Pipeline.VertexShader = vertexShaders.Specialized;
         call.Pipeline.FragmentShader = fragmentShaders.Specialized;
         if (!call.Pipeline.VertexShader || !call.Pipeline.FragmentShader)
         {
             return;
         }
-        fillState(call);
+        FillState(call);
         if (vertexShaders.General && fragmentShaders.General)
         {
-            fillFallback(call, vertexShaders, fragmentShaders);
+            FillFallback(call, vertexShaders, fragmentShaders);
         }
-        const std::uint64_t version = mix(m_Kelvin.vertexUniformGeneration(), m_PassGeneration);
-        if (version != m_VertexConstantsVersion)
+        UpdateVertexConstants();
+        call.VertexUniforms = { std::as_bytes(std::span(&vertexConstants, 1)), vertexConstantsVersion };
+        FillFragmentConstants(fragment);
+        if (fragmentConstantsVersion == 0 || std::memcmp(&fragment, &fragmentConstants, sizeof(fragment)) != 0)
         {
-            fillVertexConstants(m_VertexConstants);
-            m_VertexConstantsVersion = version;
+            fragmentConstants = fragment;
+            fragmentConstantsVersion++;
         }
-        call.VertexUniforms = { std::as_bytes(std::span(&m_VertexConstants, 1)), version };
-        fillFragmentConstants(m_FragmentConstants);
-        call.FragmentUniforms = { std::as_bytes(std::span(&m_FragmentConstants, 1)), 0 };
-        m_Renderer.draw(call);
-        noteWrites(call.Pipeline.ColorFormat != render::Format::Unknown && call.Pipeline.Blend.WriteMask != 0, (call.State.DepthTest && call.State.DepthWrite) || call.State.Stencil.Enable);
+        call.FragmentUniforms = { std::as_bytes(std::span(&fragmentConstants, 1)), fragmentConstantsVersion };
+        renderer.Draw(call);
+        NoteWrites(call.Pipeline.ColorFormat != render::Format::Unknown && call.Pipeline.Blend.WriteMask != 0, (call.State.DepthTest && call.State.DepthWrite) || call.State.Stencil.Enable);
     }
 }

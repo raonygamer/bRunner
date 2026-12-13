@@ -16,7 +16,7 @@ namespace runner::runtime
     public:
         // Starts a runtime with the runner, from runner.Options.Mods; none, logged, where no
         // runtime starts. The game then runs without the runtime's fixes and mods.
-        static std::optional<Runtime> start(runner::Context& runner);
+        static std::optional<Runtime> Start(runner::Context& runner);
 
         Runtime(Runtime&& other) noexcept;
         Runtime& operator=(Runtime&&) = delete;
@@ -25,11 +25,11 @@ namespace runner::runtime
         ~Runtime();
 
     private:
-        explicit Runtime(const RuntimeModule& module) noexcept :
-            m_Module(&module)
+        explicit Runtime(const RuntimeModule& loaded) noexcept :
+            module(&loaded)
         {
         }
 
-        const RuntimeModule* m_Module;
+        const RuntimeModule* module;
     };
 }

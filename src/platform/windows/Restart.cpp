@@ -19,7 +19,7 @@ namespace runner::platform
         constexpr wchar_t RestartEvent[] = L"RUNNER_RESTART_EVENT";
 
         // Tells the process waiting for this one, if any, to start the next run.
-        bool tellWaiting()
+        bool TellWaiting()
         {
             wchar_t name[128] = {};
             const DWORD size = GetEnvironmentVariableW(RestartEvent, name, static_cast<DWORD>(std::size(name)));
@@ -38,7 +38,7 @@ namespace runner::platform
         }
 
         // Runs the next runs as children, for as long as each ends by restarting.
-        int waitForRuns()
+        int WaitForRuns()
         {
             std::vector<wchar_t> executable(32768);
             const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
@@ -65,7 +65,7 @@ namespace runner::platform
                 std::wstring command = GetCommandLineW();
                 if (!CreateProcessW(executable.data(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &run))
                 {
-                    logLine("bRunner: restart failed: Windows error {}", GetLastError());
+                    LogLine("bRunner: restart failed: Windows error {}", GetLastError());
                     status = EXIT_FAILURE;
                     break;
                 }
@@ -80,13 +80,13 @@ namespace runner::platform
         }
     }
 
-    int restart([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
+    int Restart([[maybe_unused]] int argc, [[maybe_unused]] char** argv)
     {
         std::fflush(nullptr);
-        if (tellWaiting())
+        if (TellWaiting())
         {
             return EXIT_SUCCESS;
         }
-        return waitForRuns();
+        return WaitForRuns();
     }
 }

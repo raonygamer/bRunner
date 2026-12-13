@@ -67,35 +67,38 @@ namespace runner::d3d::symbols
     // pushes it when the render target's format needs it (0x26E077 to 0x26E0CD).
     constexpr game::Address D3DDevice_SetRenderState_Dxt1NoiseEnable{ 0x0026E060 };
 
-    // void stdcall (Device, IndexBase), ret 8 at 0x270B65 and 0x270BDE. Pushes the state
-    // the device's dirty flags at 0x27C000 mark (0x270A61) and the vertex arrays from the
-    // streams, offset by IndexBase vertices, before a draw from vertex buffers.
+    /// Pushes dirty state and vertex streams for a draw from vertex buffers.
+    /// @note stdcall (Device, IndexBase). Tests dirty flags at 0x270A61 and returns with RET 8 at 0x270B65 or 0x270BDE.
     constexpr game::Address CDevice_SetStateVB{ 0x00270A40 };
 
-    // ESI the device, no stack arguments. Pushes the dirty state (0x270BFF) and the vertex
-    // shader's inputs as inline vertices take them (0x270C57), and works out how a vertex
-    // of the title's is packed into them (0x270C70 to 0x270D31).
+    /// Pushes dirty state and prepares vertex packing for an inline draw.
+    /// @note Device in ESI, no stack arguments. Computes the inline layout at 0x270C70–0x270D31.
     constexpr game::Address CDevice_SetStateUP{ 0x00270BF0 };
 
     // void stdcall (Flags), ret 4 at 0x26C9DF. Pushes a fence and advances the device's time
     // (0x26C927 to 0x26C9BF).
     constexpr game::Address D3D_SetFence{ 0x0026C920 };
 
-    // void stdcall (PrimitiveType, StartVertex, VertexCount), ret 0xC at 0x269F0C. Calls
-    // CDevice_SetStateVB with no base (0x269E49 to 0x269E4C) and pushes NV097_DRAW_ARRAYS
-    // in runs of 256 between NV097_SET_BEGIN_END (0x269EA3 to 0x269EF6).
+    /// D3DDevice_DrawVertices, stdcall (PrimitiveType, StartVertex, VertexCount).
+    /// @note Emits NV097_DRAW_ARRAYS and returns with RET 12 at 0x269F0C.
     constexpr game::Address D3DDevice_DrawVertices{ 0x00269E40 };
 
-    // void stdcall (PrimitiveType, VertexCount, pIndexData), ret 0xC at 0x26A1DE. Calls
-    // CDevice_SetStateVB with the index base (0x269F1E to 0x269F26) and pushes the 16-bit
-    // indices as NV097_ARRAY_ELEMENT16 pairs, an odd last one as NV097_ARRAY_ELEMENT32
-    // (0x269FB1, 0x26A19E).
+    /// Submission starts after the call to CDevice_SetStateVB(device, 0) at 0x269E4C.
+    constexpr game::Address DrawVerticesSubmit = D3DDevice_DrawVertices + 0x11;
+
+    /// D3DDevice_DrawIndexedVertices, stdcall (PrimitiveType, VertexCount, pIndexData).
+    /// @note Emits NV097_ARRAY_ELEMENT16/32 and returns with RET 12 at 0x26A1DE.
     constexpr game::Address D3DDevice_DrawIndexedVertices{ 0x00269F10 };
 
-    // void stdcall (PrimitiveType, VertexCount, pVertexStreamZeroData,
-    // VertexStreamZeroStride), ret 0x10 at 0x269E2F. Calls CDevice_SetStateUP (0x269CA2)
-    // and copies the vertices into NV097_INLINE_ARRAY (0x269D88 to 0x269DE1).
+    /// Submission starts after the call to CDevice_SetStateVB(device, IndexBase) at 0x269F26.
+    constexpr game::Address DrawIndexedVerticesSubmit = D3DDevice_DrawIndexedVertices + 0x1B;
+
+    /// D3DDevice_DrawVerticesUP, stdcall (PrimitiveType, VertexCount, VertexStreamZeroData, VertexStreamZeroStride).
+    /// @note Emits NV097_INLINE_ARRAY and returns with RET 16 at 0x269E2F.
     constexpr game::Address D3DDevice_DrawVerticesUP{ 0x00269C90 };
+
+    /// Submission starts after the call to CDevice_SetStateUP with the device in ESI at 0x269CA2.
+    constexpr game::Address DrawVerticesUPSubmit = D3DDevice_DrawVerticesUP + 0x17;
 
     // DWORD stdcall (Flags), ret 4 at 0x277480. Shows the back buffer: pushes the flip
     // (0x276E80) and hands it to the GPU miniport, which changes display mode through the

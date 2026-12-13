@@ -21,25 +21,25 @@ namespace runner
     {
     public:
         // Reads a comma-separated list of categories, and tells of names it does not know.
-        static Diagnostics fromCategories(std::string_view categories);
+        static Diagnostics FromCategories(std::string_view categories);
 
-        bjit::LogCategories jitCategories() const noexcept
+        bjit::LogCategories GetJITCategories() const noexcept
         {
-            return m_JIT;
+            return jit;
         }
 
-        bkrnl::LogCategories kernelCategories() const noexcept
+        bkrnl::LogCategories GetKernelCategories() const noexcept
         {
-            return m_Kernel;
+            return kernel;
         }
 
         // The line as standard error shows it: tagged, and in color where that shows.
-        std::string decorate(bjit::LogCategory category, std::string_view line) const;
-        std::string decorate(bkrnl::LogCategory category, std::string_view line) const;
+        std::string Decorate(bjit::LogCategory category, std::string_view line) const;
+        std::string Decorate(bkrnl::LogCategory category, std::string_view line) const;
 
     private:
-        bjit::LogCategories m_JIT = 0;
-        bkrnl::LogCategories m_Kernel = bkrnl::LogCategory::Debug | bkrnl::LogCategory::Diagnostics;
-        bool m_Color = false;
+        bjit::LogCategories jit = 0;
+        bkrnl::LogCategories kernel = bkrnl::LogCategory::Debug | bkrnl::LogCategory::Diagnostics;
+        bool color = false;
     };
 }

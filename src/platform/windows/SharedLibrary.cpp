@@ -2,7 +2,7 @@
 
 namespace runner::platform
 {
-    std::string_view SharedLibrary::systemName() noexcept
+    std::string_view SharedLibrary::GetSystemName() noexcept
     {
         return "windows";
     }

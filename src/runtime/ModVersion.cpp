@@ -8,7 +8,7 @@ namespace runner::runtime
     namespace
     {
         // Reads a number up to the next dot or the end; empty where there is none.
-        std::optional<std::uint32_t> number(std::string_view& text, bool dotAfter)
+        std::optional<std::uint32_t> Number(std::string_view& text, bool dotAfter)
         {
             std::uint32_t value = 0;
             const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
@@ -29,15 +29,15 @@ namespace runner::runtime
         }
     }
 
-    std::optional<ModVersion> ModVersion::parse(std::string_view text)
+    std::optional<ModVersion> ModVersion::Parse(std::string_view text)
     {
         text = text.substr(0, text.find('+'));
         const std::size_t hyphen = text.find('-');
         std::string_view core = text.substr(0, hyphen);
         ModVersion version;
-        const auto major = number(core, true);
-        const auto minor = major ? number(core, true) : std::nullopt;
-        const auto patch = minor ? number(core, false) : std::nullopt;
+        const auto major = Number(core, true);
+        const auto minor = major ? Number(core, true) : std::nullopt;
+        const auto patch = minor ? Number(core, false) : std::nullopt;
         if (!patch || !core.empty())
         {
             return std::nullopt;

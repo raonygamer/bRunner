@@ -18,7 +18,7 @@ namespace runner::runtime
         std::uint32_t Patch = 0;
         std::string PreRelease;
 
-        static std::optional<ModVersion> parse(std::string_view text);
+        static std::optional<ModVersion> Parse(std::string_view text);
 
         std::strong_ordering operator<=>(const ModVersion& other) const;
         bool operator==(const ModVersion& other) const = default;

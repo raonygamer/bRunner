@@ -14,7 +14,7 @@ namespace runner::shader::nv2a
     // Takes a vertex's position in the surface's pixels (location 0) to clip space by the
     // vec4 at VertexConstantsBinding, its scale in x and y and its offset in z and w, and
     // passes its image coordinates (location 1) and colour (location 2) on.
-    RUNNER_API std::vector<std::uint32_t> writeNativeVertexShader();
+    RUNNER_API std::vector<std::uint32_t> WriteNativeVertexShader();
     // The image at NativeImageBinding at the coordinates, times the colour.
-    RUNNER_API std::vector<std::uint32_t> writeNativeFragmentShader();
+    RUNNER_API std::vector<std::uint32_t> WriteNativeFragmentShader();
 }

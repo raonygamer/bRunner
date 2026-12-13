@@ -9,68 +9,68 @@
 
 namespace runner
 {
-    InputControl::InputControl(platform::Window* window, platform::Gamepads* gamepads, xinput::XInput& xinput) noexcept :
-        m_Window(window),
-        m_Gamepads(gamepads),
-        m_XInput(xinput)
+    InputControl::InputControl(platform::Window* hostWindow, platform::Gamepads* hostGamepads, xinput::XInput& xinput) noexcept :
+        window(hostWindow),
+        gamepads(hostGamepads),
+        xInput(xinput)
     {
     }
 
     InputControl::~InputControl()
     {
         // The filter is a module's, which may go first.
-        m_XInput.setFilter(nullptr);
-        setMouseCaptured(false);
-        setTextInput(false);
-        setMotionSensors(false);
+        xInput.SetFilter(nullptr);
+        SetMouseCaptured(false);
+        SetTextInput(false);
+        SetMotionSensors(false);
     }
 
-    bool InputControl::focused() const noexcept
+    bool InputControl::IsFocused() const noexcept
     {
-        return m_Window && m_Window->focused();
+        return window && window->IsFocused();
     }
 
-    bool InputControl::keyHeld(KeyPosition position) const noexcept
+    bool InputControl::IsKeyHeld(KeyPosition position) const noexcept
     {
-        return m_Window && m_Window->keyHeld(position);
+        return window && window->IsKeyHeld(position);
     }
 
-    char32_t InputControl::keyCharacter(KeyPosition position) const noexcept
+    char32_t InputControl::KeyCharacter(KeyPosition position) const noexcept
     {
-        return m_Window ? m_Window->keyCharacter(position) : 0;
+        return window ? window->KeyCharacter(position) : 0;
     }
 
-    std::uint32_t InputControl::mouseButtons() const noexcept
+    std::uint32_t InputControl::GetMouseButtons() const noexcept
     {
-        return m_Window ? m_Window->mouseButtons() : 0;
+        return window ? window->GetMouseButtons() : 0;
     }
 
-    MouseMotion InputControl::takeMouseMotion() noexcept
+    MouseMotion InputControl::TakeMouseMotion() noexcept
     {
-        if (!m_Window)
+        if (!window)
         {
             return {};
         }
-        const platform::PointerMotion motion = m_Window->takeMotion();
+        const platform::PointerMotion motion = window->TakeMotion();
         return { motion.X, motion.Y, motion.Wheel };
     }
 
-    void InputControl::setMouseCaptured(bool captured) noexcept
+    void InputControl::SetMouseCaptured(bool captured) noexcept
     {
-        if (m_Window)
+        if (window)
         {
-            m_Window->setMouseCaptured(captured);
+            window->SetMouseCaptured(captured);
         }
     }
 
-    void InputControl::setControllerFilter(ControllerFilter* filter) noexcept
+    void InputControl::SetControllerFilter(ControllerFilter* filter) noexcept
     {
-        m_XInput.setFilter(filter);
+        xInput.SetFilter(filter);
     }
 
-    std::optional<std::array<float, 2>> InputControl::pointer() const noexcept
+    std::optional<std::array<float, 2>> InputControl::GetPointer() const noexcept
     {
-        const auto place = m_Window ? m_Window->pointer() : std::nullopt;
+        const auto place = window ? window->GetPointer() : std::nullopt;
         if (!place)
         {
             return std::nullopt;
@@ -78,19 +78,19 @@ namespace runner
         return std::array{ place->X, place->Y };
     }
 
-    void InputControl::setCursorShown(bool shown) noexcept
+    void InputControl::SetCursorShown(bool shown) noexcept
     {
-        if (m_Window)
+        if (window)
         {
-            m_Window->setCursorShown(shown);
+            window->SetCursorShown(shown);
         }
     }
 
-    bool InputControl::setCursorImage(std::string_view path, float height) noexcept
+    bool InputControl::SetCursorImage(std::string_view path, float height) noexcept
     {
         try
         {
-            return m_Window && m_Window->setCursorImage(path, height);
+            return window && window->SetCursorImage(path, height);
         }
         catch (const std::bad_alloc&)
         {
@@ -98,42 +98,42 @@ namespace runner
         }
     }
 
-    void InputControl::setTextInput(bool on) noexcept
+    void InputControl::SetTextInput(bool on) noexcept
     {
-        if (m_Window)
+        if (window)
         {
-            m_Window->setTextInput(on);
+            window->SetTextInput(on);
         }
     }
 
-    std::optional<char32_t> InputControl::takeText() noexcept
+    std::optional<char32_t> InputControl::TakeText() noexcept
     {
-        return m_Window ? m_Window->takeText() : std::nullopt;
+        return window ? window->TakeText() : std::nullopt;
     }
 
-    ControllerInfo InputControl::controller(std::uint32_t port) const noexcept
+    ControllerInfo InputControl::Controller(std::uint32_t port) const noexcept
     {
-        return m_Gamepads ? m_Gamepads->info(port) : ControllerInfo{};
+        return gamepads ? gamepads->Info(port) : ControllerInfo{};
     }
 
-    void InputControl::setMotionSensors(bool on) noexcept
+    void InputControl::SetMotionSensors(bool on) noexcept
     {
-        if (m_Gamepads)
+        if (gamepads)
         {
-            m_Gamepads->setMotionSensors(on);
+            gamepads->SetMotionSensors(on);
         }
     }
 
-    std::size_t InputControl::takeControllerEvents(std::span<ControllerEvent> events) noexcept
+    std::size_t InputControl::TakeControllerEvents(std::span<ControllerEvent> events) noexcept
     {
-        return m_Gamepads ? m_Gamepads->takeEvents(events) : 0;
+        return gamepads ? gamepads->TakeEvents(events) : 0;
     }
 
-    std::int64_t InputControl::controllerProperty(std::uint32_t device, std::string_view key) const noexcept
+    std::int64_t InputControl::ControllerProperty(std::uint32_t device, std::string_view key) const noexcept
     {
         try
         {
-            return m_Gamepads ? m_Gamepads->property(device, std::string(key).c_str()) : 0;
+            return gamepads ? gamepads->Property(device, std::string(key).c_str()) : 0;
         }
         catch (const std::bad_alloc&)
         {
@@ -141,8 +141,8 @@ namespace runner
         }
     }
 
-    bool InputControl::sendControllerEffect(std::uint32_t device, std::span<const std::uint8_t> report) noexcept
+    bool InputControl::SendControllerEffect(std::uint32_t device, std::span<const std::uint8_t> report) noexcept
     {
-        return m_Gamepads && m_Gamepads->sendEffect(device, report);
+        return gamepads && gamepads->SendEffect(device, report);
     }
 }

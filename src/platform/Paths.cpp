@@ -11,7 +11,7 @@
 // posix/, windows/ and android/.
 namespace runner::platform
 {
-    std::filesystem::path executableDirectory()
+    std::filesystem::path GetExecutableDirectory()
     {
         // SDL keeps the string; it needs no initialization.
         if (const char* base = SDL_GetBasePath())
@@ -21,7 +21,7 @@ namespace runner::platform
         return std::filesystem::current_path();
     }
 
-    std::filesystem::path cacheDirectory()
+    std::filesystem::path GetCacheDirectory()
     {
         std::filesystem::path base;
         if (char* preferences = SDL_GetPrefPath("", "brunner"))
@@ -31,7 +31,7 @@ namespace runner::platform
         }
         else
         {
-            base = executableDirectory();
+            base = GetExecutableDirectory();
         }
         const std::filesystem::path cache = base / "cache";
         std::error_code error;
@@ -39,7 +39,7 @@ namespace runner::platform
         return error ? std::filesystem::path() : cache;
     }
 
-    std::vector<std::filesystem::path> moveFolders(const std::vector<std::pair<std::filesystem::path, std::filesystem::path>>& moves)
+    std::vector<std::filesystem::path> MoveFolders(const std::vector<std::pair<std::filesystem::path, std::filesystem::path>>& moves)
     {
         std::vector<std::filesystem::path> moved;
         for (const auto& [from, to] : moves)

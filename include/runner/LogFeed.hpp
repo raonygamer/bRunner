@@ -35,7 +35,7 @@ namespace runner
 
     inline constexpr std::uint32_t AllKernelLogs = 0x3F;
 
-    struct LogLine
+    struct LogEntry
     {
         // Counts every line from bRunner's start, from 1.
         std::uint64_t Sequence = 0;
@@ -58,21 +58,21 @@ namespace runner
         // Sets lines to the lines after sequence after, oldest first, as far as the feed
         // still holds them, reusing their strings, and returns the last line's sequence, or
         // after where none came.
-        virtual std::uint64_t read(std::uint64_t after, std::vector<LogLine>& lines) const = 0;
+        virtual std::uint64_t Read(std::uint64_t after, std::vector<LogEntry>& lines) const = 0;
         // The last line's sequence, 0 before the first: where a reader that wants only the
         // lines to come starts.
-        virtual std::uint64_t last() const = 0;
+        virtual std::uint64_t GetLast() const = 0;
 
         // Asks for bJIT's and bKRNL's categories given, as bjit::LogCategories and KernelLog
         // masks, until released; returns the request. Only the categories built in come: see
-        // builtJITCategories and builtKernelCategories.
-        virtual std::uint32_t request(std::uint32_t jit, std::uint32_t kernel) = 0;
-        virtual void release(std::uint32_t request) = 0;
+        // GetBuiltJITCategories and GetBuiltKernelCategories.
+        virtual std::uint32_t Request(std::uint32_t jit, std::uint32_t kernel) = 0;
+        virtual void Release(std::uint32_t request) = 0;
 
         // The categories this build of each library has: bJIT's none, and bKRNL's the
         // title's debug output and its diagnostics only, but in debug builds.
-        virtual std::uint32_t builtJITCategories() const noexcept = 0;
-        virtual std::uint32_t builtKernelCategories() const noexcept = 0;
+        virtual std::uint32_t GetBuiltJITCategories() const noexcept = 0;
+        virtual std::uint32_t GetBuiltKernelCategories() const noexcept = 0;
 
     protected:
         ~LogFeed() = default;

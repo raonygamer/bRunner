@@ -4,26 +4,34 @@
 
 #include <bjit/guest/Memory.hpp>
 
-// BLACK's DirectSound library (XDK 5849, USA default.xbe), in its DSOUND section from
-// 0x217FC0 to 0x224EB4. Each function is named as the XDK names it; all are stdcall, and
-// the return that removes their arguments shows how many they take. These are every entry
-// the title reaches: the calls into the section from the title's code and its XMV player,
-// and the stream vtables. The C wrappers the title also calls (IDirectSoundStream_SetVolume
-// 0x21984B, _SetHeadroom 0x219850, _SetMixBinVolumes 0x219855, _Pause 0x21985A, _FlushEx
-// 0x21985F, _SetMixBins 0x21A20F) only jump or forward to the methods below.
+/// The entries of BLACK's DirectSound library (XDK 5849, USA default.xbe) that the title reaches.
+///
+/// The library sits in the DSOUND section from 0x217FC0 to 0x224EB4. Each function is named as
+/// the XDK names it; all are stdcall, and the return that removes their arguments shows how
+/// many they take. These are every entry the title reaches: the calls into the section from the
+/// title's code and its XMV player, and the stream vtables. The C wrappers the title also calls
+/// (IDirectSoundStream_SetVolume 0x21984B, _SetHeadroom 0x219850, _SetMixBinVolumes 0x219855,
+/// _Pause 0x21985A, _FlushEx 0x21985F, _SetMixBins 0x21A20F) only jump or forward to the
+/// methods below.
+///
+/// @note Each address and argument count is BLACK's, from the disassembly cited with it.
 namespace runner::dsound::symbols
 {
     using bjit::guest::Address;
 
-    // HRESULT (pguidDeviceId, ppDirectSound, pUnkOuter); ret 0xC at 0x21B53A. Stores the
-    // interface, the object plus 8, through its second argument at 0x21B524.
+    /// Creates the DirectSound device: HRESULT (pguidDeviceId, ppDirectSound, pUnkOuter); ret 0xC at 0x21B53A.
+    ///
+    /// Stores the interface, the object plus 8, through its second argument at 0x21B524.
     constexpr game::Address DirectSoundCreate{ 0x0021B4F6 };
-    // HRESULT (pdssd, ppStream); ret 8. The title's one call is at 0x1488CF.
+    /// Creates a stream: HRESULT (pdssd, ppStream); ret 8.
+    ///
+    /// The title's one call is at 0x1488CF.
     constexpr game::Address DirectSoundCreateStream{ 0x0021B53D };
-    // void (); ret at 0x21989F. Runs the library's deferred work (0x218693) under its
-    // lock; the title calls it once a frame (0x8CB21) and its XMV player while it waits.
+    /// Runs the library's deferred work (0x218693) under its lock: void (); ret at 0x21989F.
+    ///
+    /// The title calls it once a frame (0x8CB21), and its XMV player while it waits.
     constexpr game::Address DirectSoundDoWork{ 0x00219877 };
-    // void (); chooses the HRTF tables the 3D pass reads (0x8C748).
+    /// Chooses the HRTF tables the 3D pass reads: void (), called at 0x8C748.
     constexpr game::Address DirectSoundUseLightHRTF{ 0x002182B6 };
 
     // IDirectSound: the first argument is the interface.

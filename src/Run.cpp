@@ -41,7 +41,7 @@
 
 namespace
 {
-    constexpr const char* reasonName(bjit::guest::StopReason reason)
+    constexpr const char* ReasonName(bjit::guest::StopReason reason)
     {
         switch (reason)
         {
@@ -65,12 +65,12 @@ namespace
         return "unknown";
     }
 
-    void printStop(const bjit::guest::StopInfo& stop)
+    void PrintStop(const bjit::guest::StopInfo& stop)
     {
         std::string detail;
         if (stop.Reason == bjit::guest::StopReason::KernelCall)
         {
-            const std::string_view name = bkrnl::exportName(stop.KernelOrdinal);
+            const std::string_view name = bkrnl::ExportName(stop.KernelOrdinal);
             detail = std::format(", ordinal {} ({})", stop.KernelOrdinal, name.empty() ? "unknown" : name);
         }
         else if (stop.Reason == bjit::guest::StopReason::Fault)
@@ -78,48 +78,48 @@ namespace
             detail = std::format(", fault at {:#010x}", stop.FaultAddress);
         }
         const bjit::guest::RegisterState& r = stop.Registers;
-        runner::logLine("title: stopped: {}{}, thread {}, eip {:#010x} {}", reasonName(stop.Reason), detail, stop.Thread, r.EIP, stop.Instruction);
-        runner::logLine("title: eax {:08x} ecx {:08x} edx {:08x} ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
-        runner::logLine("title: esp {:08x} ebp {:08x} esi {:08x} edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
+        runner::LogLine("title: stopped: {}{}, thread {}, eip {:#010x} {}", ReasonName(stop.Reason), detail, stop.Thread, r.EIP, stop.Instruction);
+        runner::LogLine("title: eax {:08x} ecx {:08x} edx {:08x} ebx {:08x}", r.EAX, r.ECX, r.EDX, r.EBX);
+        runner::LogLine("title: esp {:08x} ebp {:08x} esi {:08x} edi {:08x}", r.ESP, r.EBP, r.ESI, r.EDI);
     }
 }
 
 namespace
 {
-    int runGame(int argc, char** argv)
+    int RunGame(int argc, char** argv)
     {
-        const auto line = runner::CommandLine::parse(std::span<const char* const>(argv + 1, argv + argc));
+        const auto line = runner::CommandLine::Parse(std::span<const char* const>(argv + 1, argv + argc));
         if (!line)
         {
-            runner::writeLine(std::format("bRunner: {}\n\n{}", line.error(), runner::CommandLine::usage()));
+            runner::WriteLine(std::format("bRunner: {}\n\n{}", line.error(), runner::CommandLine::GetUsage()));
             return EXIT_FAILURE;
         }
         if (line->ShowHelp)
         {
-            std::print("{}", runner::CommandLine::usage());
+            std::print("{}", runner::CommandLine::GetUsage());
             return EXIT_SUCCESS;
         }
         if (line->ShowVersion)
         {
-            std::println("bRunner {} (bJIT {}, bKRNL {})", RUNNER_VERSION, bjit::GetVersion(), bkrnl::version());
+            std::println("bRunner {} (bJIT {}, bKRNL {})", RUNNER_VERSION, bjit::GetVersion(), bkrnl::GetVersion());
             return EXIT_SUCCESS;
         }
-        for (const std::filesystem::path& adopted : runner::platform::adoptBlackoutData())
+        for (const std::filesystem::path& adopted : runner::platform::AdoptBlackoutData())
         {
-            runner::logLine("data: moved to {}", adopted.string());
+            runner::LogLine("data: moved to {}", adopted.string());
         }
-        runner::Context& runner = runner::runner();
+        runner::Context& runner = runner::GetRunner();
         runner.Options = line->Options;
         runner.Log = [](std::string_view text)
         {
-            runner::writeLine(text);
-            runner::publishLine(runner::LogSource::Module, 0, text);
+            runner::WriteLine(text);
+            runner::PublishLine(runner::LogSource::Module, 0, text);
         };
         const runner::RunnerOptions& options = runner.Options;
-        auto disc = runner::game::GameDisc::open(options.Game);
+        auto disc = runner::game::GameDisc::Open(options.Game);
         if (!disc)
         {
-            runner::logLine("bRunner: {}", disc.error().Message);
+            runner::LogLine("bRunner: {}", disc.error().Message);
             return EXIT_FAILURE;
         }
         if (options.TitleAddressing != "automatic")
@@ -127,38 +127,38 @@ namespace
             const auto mode = options.TitleAddressing == "based" ? bjit::guest::Addressing::Based : bjit::guest::Addressing::Identity;
             if (auto set = bjit::guest::SetAddressing(mode); !set)
             {
-                runner::logLine("bRunner: {}", set.error().Message);
+                runner::LogLine("bRunner: {}", set.error().Message);
                 return EXIT_FAILURE;
             }
         }
         if (options.Magnum == "off")
         {
             bjit::magnum::SetMode(bjit::magnum::Mode::Off);
-            runner::logLine("magnum: off");
+            runner::LogLine("magnum: off");
         }
         else if (options.Magnum == "translation")
         {
             bjit::magnum::SetMode(bjit::magnum::Mode::AtTranslation);
-            runner::logLine("magnum: inline");
+            runner::LogLine("magnum: inline");
         }
-        const runner::Diagnostics diagnostics = runner::Diagnostics::fromCategories(options.Log);
+        const runner::Diagnostics diagnostics = runner::Diagnostics::FromCategories(options.Log);
         // Before the libraries, whose logs it receives, and after which it goes.
         runner::LogControl logs(diagnostics);
         runner.Logs = &logs;
         try
         {
-            bjit::guest::Machine recompiler;
-            runner.Recompiler = &recompiler;
-            logs.attach(&recompiler);
-            if (auto loaded = disc->loadExecutable(recompiler); !loaded)
+            bjit::guest::Machine machine;
+            runner.Machine = &machine;
+            logs.Attach(&machine);
+            if (auto loaded = disc->LoadExecutable(machine); !loaded)
             {
-                runner::logLine("bRunner: {}", loaded.error().Message);
+                runner::LogLine("bRunner: {}", loaded.error().Message);
                 return EXIT_FAILURE;
             }
-            const std::optional<runner::Revision> revision = runner::game::identify(*recompiler.GetExecutable());
+            const std::optional<runner::Revision> revision = runner::game::Identify(*machine.GetExecutable());
             if (!revision)
             {
-                runner::logLine("bRunner: {}: not a USA or European release of BLACK", options.Game.string());
+                runner::LogLine("bRunner: {}: not a USA or European release of BLACK", options.Game.string());
                 return EXIT_FAILURE;
             }
             runner.Release = *revision;
@@ -168,32 +168,32 @@ namespace
 #else
             runner.DebugBuild = true;
 #endif
-            runner::logLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
+            runner::LogLine("title: BLACK {}", *revision == runner::Revision::USA ? "USA" : "Europe");
             if (bjit::guest::GetAddressing() == bjit::guest::Addressing::Based)
             {
-                runner::logLine("memory: title based at {:#x}", bjit::guest::GetBase());
+                runner::LogLine("memory: title based at {:#x}", bjit::guest::GetBase());
             }
             else
             {
-                runner::logLine("memory: title at native addresses");
+                runner::LogLine("memory: title at native addresses");
             }
-            if (options.PerfMap && !runner::platform::perfMapPath().empty())
+            if (options.PerfMap && !runner::platform::GetPerfMapPath().empty())
             {
-                if (auto described = recompiler.SetCodeMap(runner::platform::perfMapPath()); !described)
+                if (auto described = machine.SetCodeMap(runner::platform::GetPerfMapPath()); !described)
                 {
-                    runner::logLine("bRunner: {}", described.error().Message);
+                    runner::LogLine("bRunner: {}", described.error().Message);
                 }
             }
             if (!options.TranslationDump.empty())
             {
-                if (auto dumping = recompiler.SetTranslationDump(options.TranslationDump); !dumping)
+                if (auto dumping = machine.SetTranslationDump(options.TranslationDump); !dumping)
                 {
-                    runner::logLine("bRunner: {}", dumping.error().Message);
+                    runner::LogLine("bRunner: {}", dumping.error().Message);
                 }
             }
             const bool paced = !options.Uncapped;
             // Twice the console's 640x480 to start with; the image scales to the window.
-            const auto window = runner::platform::Window::create("bRunner", { 1280, 960 });
+            const auto window = runner::platform::Window::Create("bRunner", { 1280, 960 });
             runner.Window = window.get();
             // The NV2A layer and the renderer's backend work apart from the title, each on a
             // thread of its own where the processor has the threads for it, or else sharing
@@ -208,10 +208,10 @@ namespace
             {
                 placement = "NV2A and renderer on one thread";
             }
-            runner::logLine("graphics: {}", placement);
-            const auto renderer = runner::render::createRenderer(window.get(), paced, gpuThreads == 2);
+            runner::LogLine("graphics: {}", placement);
+            const auto renderer = runner::render::CreateRenderer(window.get(), paced, gpuThreads == 2);
             runner.Renderer = renderer.get();
-            runner::nv2a::GPU gpu(*renderer, runner::platform::cacheDirectory());
+            runner::nv2a::GPU gpu(*renderer, runner::platform::GetCacheDirectory());
             runner.GPU = &gpu;
             // Declared before the Direct3D replacement, so that the title stops before the
             // layer's last work is done.
@@ -220,70 +220,70 @@ namespace
             // The output opens first: the console's audio setting reports its speakers.
             runner::apu::Mixer mixer;
             runner.Mixer = &mixer;
-            const auto audio = runner::platform::AudioOutput::open(mixer);
+            const auto audio = runner::platform::AudioOutput::Open(mixer);
             runner.AudioOutput = audio.get();
-            mixer.setSurround(audio->channels() >= runner::apu::SpeakerCount);
+            mixer.SetSurround(audio->GetChannels() >= runner::apu::SpeakerCount);
             // Opened on the main thread, whose event loop keeps the controllers current.
-            const auto gamepads = runner::platform::Gamepads::open();
+            const auto gamepads = runner::platform::Gamepads::Open();
             runner.Gamepads = gamepads.get();
             bkrnl::KernelOptions kernelOptions;
-            kernelOptions.Speakers = mixer.surround() ? bkrnl::SpeakerLayout::Surround : bkrnl::SpeakerLayout::Stereo;
-            kernelOptions.DiscRoot = disc->folder();
-            kernelOptions.Disc = disc->image();
+            kernelOptions.Speakers = mixer.IsSurround() ? bkrnl::SpeakerLayout::Surround : bkrnl::SpeakerLayout::Stereo;
+            kernelOptions.DiscRoot = disc->GetFolder();
+            kernelOptions.Disc = disc->GetImage();
             kernelOptions.StorageRoot = options.HardDisk;
-            kernelOptions.Log = logs.kernelSink();
-            kernelOptions.LogCategories = logs.kernelCategories();
+            kernelOptions.Log = logs.KernelSink();
+            kernelOptions.LogCategories = logs.GetKernelCategories();
             // A widescreen TV shows the console's picture, whatever its pixels, at 16:9, as the
             // titles that heed its setting draw for.
             const float displayAspect = kernelOptions.Widescreen ? 16.f / 9.f : 4.f / 3.f;
-            renderer->setDisplayAspect(displayAspect);
+            renderer->SetDisplayAspect(displayAspect);
             if (window)
             {
-                window->setPictureAspect(displayAspect);
+                window->SetPictureAspect(displayAspect);
             }
-            auto kernel = bkrnl::Kernel::attach(recompiler, std::move(kernelOptions));
+            auto kernel = bkrnl::Kernel::Attach(machine, std::move(kernelOptions));
             if (!kernel)
             {
-                runner::logLine("bRunner: {}", kernel.error().Message);
+                runner::LogLine("bRunner: {}", kernel.error().Message);
                 return EXIT_FAILURE;
             }
             runner.Kernel = &*kernel;
-            logs.attach(&*kernel);
+            logs.Attach(&*kernel);
             // Once the kernel has laid out the console's memory. Untracked, textures are
             // checked by their contents and vertices streamed, as hosts without tracking do.
             if (options.WriteTracking)
             {
-                gpu.watchWrites(recompiler);
+                gpu.WatchWrites(machine);
             }
             // Declared after the kernel, so that it stops the title before the kernel goes.
-            runner::d3d::Direct3D direct3D(recompiler, *kernel, gpuThread, paced);
+            runner::d3d::Direct3D direct3D(machine, *kernel, gpuThread, paced);
             runner.Direct3D = &direct3D;
-            runner::dsound::DirectSound directSound(recompiler, *kernel, mixer);
+            runner::dsound::DirectSound directSound(machine, *kernel, mixer);
             runner.DirectSound = &directSound;
-            runner::xinput::XInput xinput(recompiler, *kernel, gamepads.get());
+            runner::xinput::XInput xinput(machine, *kernel, gamepads.get());
             runner.XInput = &xinput;
             runner::InputControl input(window.get(), gamepads.get(), xinput);
             runner.Input = &input;
             runner.Disc = &*disc;
             runner::SoundControl sound(mixer, *audio, *kernel);
             runner.Sound = &sound;
-            runner::PresentationControl presentation(recompiler, window.get(), *renderer, gpu, *audio, direct3D, !paced);
+            runner::PresentationControl presentation(machine, window.get(), *renderer, gpu, *audio, direct3D, !paced);
             runner.Presentation = &presentation;
             // Last, with the runner whole, and declared after its parts, so that it stops
             // before they go. It fixes what the game assumed of the console and loads the mods.
-            const std::optional<runner::runtime::Runtime> runtime = runner::runtime::Runtime::start(runner);
+            const std::optional<runner::runtime::Runtime> runtime = runner::runtime::Runtime::Start(runner);
             // With the game's clock following the frames' time, frames wait for the display
             // rather than for the console's presentation interval.
-            direct3D.setPaced(paced && !runner.FrameTime);
-            runner::logLine("timing: {}", runner.FrameTime ? "game clock per frame, display-paced" : "console frame rate");
-            if (auto started = kernel->start(); !started)
+            direct3D.SetPaced(paced && !runner.FrameTime);
+            runner::LogLine("timing: {}", runner.FrameTime ? "game clock per frame, display-paced" : "console frame rate");
+            if (auto started = kernel->Start(); !started)
             {
-                runner::logLine("bRunner: {}", started.error().Message);
+                runner::LogLine("bRunner: {}", started.error().Message);
                 return EXIT_FAILURE;
             }
             if (window)
             {
-                window->setTitle(std::format("bRunner - BLACK ({})", *revision == runner::Revision::USA ? "USA" : "Europe"));
+                window->SetTitle(std::format("bRunner - BLACK ({})", *revision == runner::Revision::USA ? "USA" : "Europe"));
             }
             // The title runs on threads of its own; the main thread serves the window until the
             // title stops or the user closes it.
@@ -292,51 +292,51 @@ namespace
             {
                 std::thread waiter([&]
                 {
-                    runner::platform::nameThisThread("Stop Waiter");
-                    stop = recompiler.WaitForStop();
-                    window->stop();
+                    runner::platform::NameThisThread("Stop Waiter");
+                    stop = machine.WaitForStop();
+                    window->Stop();
                 });
-                if (window->run())
+                if (window->Run())
                 {
                     // A title held in the background would not reach its next stop.
-                    presentation.release();
-                    recompiler.RequestStop();
+                    presentation.Release();
+                    machine.RequestStop();
                 }
                 waiter.join();
             }
             else
             {
-                stop = recompiler.WaitForStop();
+                stop = machine.WaitForStop();
             }
             if (!*stop)
             {
-                runner::logLine("bRunner: {}", stop->error().Message);
+                runner::LogLine("bRunner: {}", stop->error().Message);
                 return EXIT_FAILURE;
             }
-            printStop(**stop);
+            PrintStop(**stop);
             if (bjit::magnum::GetMode() != bjit::magnum::Mode::Off)
             {
                 const bjit::magnum::Statistics magnum = bjit::magnum::GetStatistics();
-                runner::logLine("magnum: stores stashed {}, loads rebuilt {}", magnum.StashedStores, magnum.RebuiltLoads);
+                runner::LogLine("magnum: stores stashed {}, loads rebuilt {}", magnum.StashedStores, magnum.RebuiltLoads);
             }
         }
         catch (const std::exception& error)
         {
-            runner::logLine("bRunner: {}", error.what());
+            runner::LogLine("bRunner: {}", error.what());
             return EXIT_FAILURE;
         }
         return EXIT_SUCCESS;
     }
 }
 
-int runner::run(int argc, char** argv)
+int runner::Run(int argc, char** argv)
 {
-    const int status = runGame(argc, argv);
+    const int status = RunGame(argc, argv);
     // Once everything of the run has gone.
-    if (status == EXIT_SUCCESS && runner::platform::restartRequested())
+    if (status == EXIT_SUCCESS && runner::platform::IsRestartRequested())
     {
-        runner::logLine("bRunner: restarting");
-        return runner::platform::restart(argc, argv);
+        runner::LogLine("bRunner: restarting");
+        return runner::platform::Restart(argc, argv);
     }
     return status;
 }

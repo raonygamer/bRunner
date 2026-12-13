@@ -24,10 +24,10 @@ namespace runner::apu
         Reverb();
 
         // A change fades the output out, swaps, then fades back in.
-        void set(const Listener& listener);
+        void Set(const Listener& listener);
         // Adds the reverb of send, one sample per 48 kHz frame, to the front and back pairs
         // of out, which holds six-channel frames.
-        void run(std::span<const float> send, std::span<float> out);
+        void Run(std::span<const float> send, std::span<float> out);
 
     private:
         struct RUNNER_API Pole
@@ -36,7 +36,7 @@ namespace runner::apu
             float B = 0;
             float Z = 0;
 
-            float run(float x) noexcept;
+            float Run(float x) noexcept;
         };
 
         struct RUNNER_API Line
@@ -44,8 +44,8 @@ namespace runner::apu
             std::vector<float> Samples;
             std::uint32_t Write = 0;
 
-            float at(std::uint32_t delay) const noexcept;
-            void put(float x) noexcept;
+            float At(std::uint32_t delay) const noexcept;
+            void Put(float x) noexcept;
         };
 
         struct Parameters
@@ -70,17 +70,17 @@ namespace runner::apu
         static constexpr std::uint32_t LineCount = 14;
         static constexpr int LineLengths[LineCount] = { 6000, 6000, 6000, 6000, 680, 612, 640, 720, 1392, 1684, 2044, 2476, 24000, 24000 };
 
-        static Pole design(int hundredths, int highFrequency, float reference, float rate);
-        void frame(float x, float out[4]) noexcept;
-        void updateFade() noexcept;
+        static Pole Design(int hundredths, int highFrequency, float reference, float rate);
+        void Frame(float x, float out[4]) noexcept;
+        void UpdateFade() noexcept;
 
-        Line m_Lines[LineCount];
-        Parameters m_Now{};
-        Parameters m_Next{};
-        bool m_On = false;
-        bool m_Pending = false;
-        float m_Fade = 1;
-        float m_Held[4] = {};
-        std::uint32_t m_Tick = 0;
+        Line lines[LineCount];
+        Parameters now{};
+        Parameters next{};
+        bool on = false;
+        bool pending = false;
+        float fade = 1;
+        float held[4] = {};
+        std::uint32_t tick = 0;
     };
 }

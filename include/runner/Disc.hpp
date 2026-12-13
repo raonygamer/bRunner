@@ -12,7 +12,7 @@ namespace runner
         // Whether a file is at path, its components '\'- or '/'-separated and matched
         // without regard to case, as the console's file system matches them: as
         // "Language/Strings/MainUS.bin".
-        virtual bool contains(std::string_view path) const = 0;
+        virtual bool Contains(std::string_view path) const = 0;
 
     protected:
         ~Disc() = default;

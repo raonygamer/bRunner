@@ -11,30 +11,30 @@ namespace runner::nv2a
 {
     namespace
     {
-        constexpr std::uint32_t argb(std::uint32_t a, std::uint32_t r, std::uint32_t g, std::uint32_t b) noexcept
+        constexpr std::uint32_t ARGB(std::uint32_t a, std::uint32_t r, std::uint32_t g, std::uint32_t b) noexcept
         {
             return a << 24 | r << 16 | g << 8 | b;
         }
 
         // Widens an n-bit channel to 8 bits.
-        constexpr std::uint32_t expand(std::uint32_t value, std::uint32_t bits) noexcept
+        constexpr std::uint32_t Expand(std::uint32_t value, std::uint32_t bits) noexcept
         {
             return bits == 8 ? value : (value << (8 - bits)) | (value >> (2 * bits - 8));
         }
 
-        std::uint32_t read(const std::byte* source, std::uint32_t bytes) noexcept
+        std::uint32_t Read(const std::byte* source, std::uint32_t bytes) noexcept
         {
             std::uint32_t value = 0;
             std::memcpy(&value, source, bytes);
             return value;
         }
 
-        std::uint8_t clampByte(int value) noexcept
+        std::uint8_t ClampByte(int value) noexcept
         {
             return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
         }
 
-        std::uint32_t yuv(int y, int u, int v) noexcept
+        std::uint32_t YUV(int y, int u, int v) noexcept
         {
             // BT.601 with studio range, as the console's overlay shows it.
             const int c = y - 16;
@@ -43,33 +43,33 @@ namespace runner::nv2a
             const int r = (298 * c + 409 * e + 128) >> 8;
             const int g = (298 * c - 100 * d - 208 * e + 128) >> 8;
             const int b = (298 * c + 516 * d + 128) >> 8;
-            return argb(0xFF, clampByte(r), clampByte(g), clampByte(b));
+            return ARGB(0xFF, ClampByte(r), ClampByte(g), ClampByte(b));
         }
 
-        std::uint32_t texel(TexelEncoding encoding, std::uint32_t value, std::span<const std::uint32_t> palette) noexcept
+        std::uint32_t Texel(TexelEncoding encoding, std::uint32_t value, std::span<const std::uint32_t> palette) noexcept
         {
             switch (encoding)
             {
             case TexelEncoding::Y8:
-                return argb(0xFF, value, value, value);
+                return ARGB(0xFF, value, value, value);
             case TexelEncoding::AY8:
-                return argb(value, value, value, value);
+                return ARGB(value, value, value, value);
             case TexelEncoding::A8:
-                return argb(value, 0xFF, 0xFF, 0xFF);
+                return ARGB(value, 0xFF, 0xFF, 0xFF);
             case TexelEncoding::A8Y8:
-                return argb(value >> 8, value & 0xFF, value & 0xFF, value & 0xFF);
+                return ARGB(value >> 8, value & 0xFF, value & 0xFF, value & 0xFF);
             case TexelEncoding::G8B8:
-                return argb(value >> 8, value & 0xFF, value >> 8, value & 0xFF);
+                return ARGB(value >> 8, value & 0xFF, value >> 8, value & 0xFF);
             case TexelEncoding::R8B8:
-                return argb(value >> 8, value >> 8, value & 0xFF, value & 0xFF);
+                return ARGB(value >> 8, value >> 8, value & 0xFF, value & 0xFF);
             case TexelEncoding::A1R5G5B5:
-                return argb(value & 0x8000 ? 0xFF : 0, expand(value >> 10 & 0x1F, 5), expand(value >> 5 & 0x1F, 5), expand(value & 0x1F, 5));
+                return ARGB(value & 0x8000 ? 0xFF : 0, Expand(value >> 10 & 0x1F, 5), Expand(value >> 5 & 0x1F, 5), Expand(value & 0x1F, 5));
             case TexelEncoding::X1R5G5B5:
-                return argb(0xFF, expand(value >> 10 & 0x1F, 5), expand(value >> 5 & 0x1F, 5), expand(value & 0x1F, 5));
+                return ARGB(0xFF, Expand(value >> 10 & 0x1F, 5), Expand(value >> 5 & 0x1F, 5), Expand(value & 0x1F, 5));
             case TexelEncoding::A4R4G4B4:
-                return argb(expand(value >> 12, 4), expand(value >> 8 & 0xF, 4), expand(value >> 4 & 0xF, 4), expand(value & 0xF, 4));
+                return ARGB(Expand(value >> 12, 4), Expand(value >> 8 & 0xF, 4), Expand(value >> 4 & 0xF, 4), Expand(value & 0xF, 4));
             case TexelEncoding::R5G6B5:
-                return argb(0xFF, expand(value >> 11, 5), expand(value >> 5 & 0x3F, 6), expand(value & 0x1F, 5));
+                return ARGB(0xFF, Expand(value >> 11, 5), Expand(value >> 5 & 0x3F, 6), Expand(value & 0x1F, 5));
             case TexelEncoding::A8R8G8B8:
                 return value;
             case TexelEncoding::X8R8G8B8:
@@ -77,9 +77,9 @@ namespace runner::nv2a
             case TexelEncoding::A8B8G8R8:
                 return (value & 0xFF00FF00) | (value >> 16 & 0xFF) | (value & 0xFF) << 16;
             case TexelEncoding::B8G8R8A8:
-                return argb(value & 0xFF, value >> 8 & 0xFF, value >> 16 & 0xFF, value >> 24);
+                return ARGB(value & 0xFF, value >> 8 & 0xFF, value >> 16 & 0xFF, value >> 24);
             case TexelEncoding::R8G8B8A8:
-                return argb(value & 0xFF, value >> 24, value >> 16 & 0xFF, value >> 8 & 0xFF);
+                return ARGB(value & 0xFF, value >> 24, value >> 16 & 0xFF, value >> 8 & 0xFF);
             case TexelEncoding::I8:
                 return value < palette.size() ? palette[value] : 0;
             default:
@@ -88,7 +88,7 @@ namespace runner::nv2a
         }
 
         // Spreads value's bits over the set bits of mask.
-        std::uint32_t spread(std::uint32_t value, std::uint32_t mask) noexcept
+        std::uint32_t Spread(std::uint32_t value, std::uint32_t mask) noexcept
         {
             std::uint32_t result = 0;
             for (std::uint32_t bit = 1; mask; bit <<= 1)
@@ -104,33 +104,33 @@ namespace runner::nv2a
         }
 
         // The four colors of a DXT block's color half.
-        void blockColors(std::uint32_t color0, std::uint32_t color1, bool punchThrough, std::uint32_t (&colors)[4]) noexcept
+        void BlockColors(std::uint32_t color0, std::uint32_t color1, bool punchThrough, std::uint32_t (&colors)[4]) noexcept
         {
             const auto unpack = [](std::uint32_t c, int (&rgb)[3])
             {
-                rgb[0] = static_cast<int>(expand(c >> 11, 5));
-                rgb[1] = static_cast<int>(expand(c >> 5 & 0x3F, 6));
-                rgb[2] = static_cast<int>(expand(c & 0x1F, 5));
+                rgb[0] = static_cast<int>(Expand(c >> 11, 5));
+                rgb[1] = static_cast<int>(Expand(c >> 5 & 0x3F, 6));
+                rgb[2] = static_cast<int>(Expand(c & 0x1F, 5));
             };
             int a[3];
             int b[3];
             unpack(color0, a);
             unpack(color1, b);
-            colors[0] = argb(0xFF, a[0], a[1], a[2]);
-            colors[1] = argb(0xFF, b[0], b[1], b[2]);
+            colors[0] = ARGB(0xFF, a[0], a[1], a[2]);
+            colors[1] = ARGB(0xFF, b[0], b[1], b[2]);
             if (!punchThrough || color0 > color1)
             {
-                colors[2] = argb(0xFF, (2 * a[0] + b[0]) / 3, (2 * a[1] + b[1]) / 3, (2 * a[2] + b[2]) / 3);
-                colors[3] = argb(0xFF, (a[0] + 2 * b[0]) / 3, (a[1] + 2 * b[1]) / 3, (a[2] + 2 * b[2]) / 3);
+                colors[2] = ARGB(0xFF, (2 * a[0] + b[0]) / 3, (2 * a[1] + b[1]) / 3, (2 * a[2] + b[2]) / 3);
+                colors[3] = ARGB(0xFF, (a[0] + 2 * b[0]) / 3, (a[1] + 2 * b[1]) / 3, (a[2] + 2 * b[2]) / 3);
             }
             else
             {
-                colors[2] = argb(0xFF, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+                colors[2] = ARGB(0xFF, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
                 colors[3] = 0;
             }
         }
 
-        void decodeBlocks(TexelEncoding encoding, const std::byte* source, std::uint32_t width, std::uint32_t height, std::uint32_t* out)
+        void DecodeBlocks(TexelEncoding encoding, const std::byte* source, std::uint32_t width, std::uint32_t height, std::uint32_t* out)
         {
             const std::uint32_t blockBytes = encoding == TexelEncoding::DXT1 ? 8 : 16;
             const std::uint32_t blocksWide = (width + 3) / 4;
@@ -142,8 +142,8 @@ namespace runner::nv2a
                     const std::byte* block = source + (by * blocksWide + bx) * blockBytes;
                     const std::byte* colorHalf = encoding == TexelEncoding::DXT1 ? block : block + 8;
                     std::uint32_t colors[4];
-                    blockColors(read(colorHalf, 2), read(colorHalf + 2, 2), encoding == TexelEncoding::DXT1, colors);
-                    const std::uint32_t indices = read(colorHalf + 4, 4);
+                    BlockColors(Read(colorHalf, 2), Read(colorHalf + 2, 2), encoding == TexelEncoding::DXT1, colors);
+                    const std::uint32_t indices = Read(colorHalf + 4, 4);
                     std::uint32_t alphas[8] = {};
                     std::uint64_t alphaBits = 0;
                     if (encoding == TexelEncoding::DXT5)
@@ -187,7 +187,7 @@ namespace runner::nv2a
                             std::uint32_t color = colors[indices >> (i * 2) & 3];
                             if (encoding == TexelEncoding::DXT3)
                             {
-                                color = (color & 0xFFFFFF) | expand(static_cast<std::uint32_t>(alphaBits >> (i * 4) & 0xF), 4) << 24;
+                                color = (color & 0xFFFFFF) | Expand(static_cast<std::uint32_t>(alphaBits >> (i * 4) & 0xF), 4) << 24;
                             }
                             else if (encoding == TexelEncoding::DXT5)
                             {
@@ -201,7 +201,7 @@ namespace runner::nv2a
         }
     }
 
-    std::optional<TextureFormatInfo> textureFormatInfo(std::uint32_t color) noexcept
+    std::optional<TextureFormatInfo> GetTextureFormatInfo(std::uint32_t color) noexcept
     {
         using enum TextureLayout;
         using enum TexelEncoding;
@@ -282,7 +282,7 @@ namespace runner::nv2a
         }
     }
 
-    std::size_t levelBytes(const TextureFormatInfo& info, std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept
+    std::size_t LevelBytes(const TextureFormatInfo& info, std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept
     {
         if (info.Layout == TextureLayout::Compressed)
         {
@@ -295,7 +295,7 @@ namespace runner::nv2a
         return std::size_t{ width } * height * depth * info.Bytes;
     }
 
-    SwizzleMasks swizzleMasks(std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept
+    SwizzleMasks GetSwizzleMasks(std::uint32_t width, std::uint32_t height, std::uint32_t depth) noexcept
     {
         SwizzleMasks masks;
         std::uint32_t bit = 1;
@@ -320,14 +320,14 @@ namespace runner::nv2a
         return masks;
     }
 
-    void decodeLevel(const TextureFormatInfo& info, std::span<const std::byte> source, std::uint32_t width, std::uint32_t height, std::uint32_t depth, std::uint32_t pitch, std::span<const std::uint32_t> palette, std::vector<std::uint32_t>& out)
+    void DecodeLevel(const TextureFormatInfo& info, std::span<const std::byte> source, std::uint32_t width, std::uint32_t height, std::uint32_t depth, std::uint32_t pitch, std::span<const std::uint32_t> palette, std::vector<std::uint32_t>& out)
     {
         out.assign(std::size_t{ width } * height * depth, 0);
         if (info.Layout == TextureLayout::Compressed)
         {
-            if (source.size() >= levelBytes(info, width, height, 1))
+            if (source.size() >= LevelBytes(info, width, height, 1))
             {
-                decodeBlocks(info.Encoding, source.data(), width, height, out.data());
+                DecodeBlocks(info.Encoding, source.data(), width, height, out.data());
             }
             return;
         }
@@ -342,7 +342,7 @@ namespace runner::nv2a
                 }
                 for (std::uint32_t x = 0; x < width; x += 2)
                 {
-                    const std::uint32_t pair = read(source.data() + std::size_t{ y } * pitch + std::size_t{ x / 2 } * 4, 4);
+                    const std::uint32_t pair = Read(source.data() + std::size_t{ y } * pitch + std::size_t{ x / 2 } * 4, 4);
                     const int b0 = pair & 0xFF;
                     const int b1 = pair >> 8 & 0xFF;
                     const int b2 = pair >> 16 & 0xFF;
@@ -351,10 +351,10 @@ namespace runner::nv2a
                     const int y1 = yuy2 ? b2 : b3;
                     const int u = yuy2 ? b1 : b0;
                     const int v = yuy2 ? b3 : b2;
-                    out[std::size_t{ y } * width + x] = yuv(y0, u, v);
+                    out[std::size_t{ y } * width + x] = YUV(y0, u, v);
                     if (x + 1 < width)
                     {
-                        out[std::size_t{ y } * width + x + 1] = yuv(y1, u, v);
+                        out[std::size_t{ y } * width + x + 1] = YUV(y1, u, v);
                     }
                 }
             }
@@ -372,28 +372,28 @@ namespace runner::nv2a
                 const std::byte* row = source.data() + std::size_t{ y } * pitch;
                 for (std::uint32_t x = 0; x < width; x++)
                 {
-                    out[std::size_t{ y } * width + x] = texel(info.Encoding, read(row + x * bytes, bytes), palette);
+                    out[std::size_t{ y } * width + x] = Texel(info.Encoding, Read(row + x * bytes, bytes), palette);
                 }
             }
             return;
         }
-        if (source.size() < levelBytes(info, width, height, depth))
+        if (source.size() < LevelBytes(info, width, height, depth))
         {
             return;
         }
-        const SwizzleMasks masks = swizzleMasks(width, height, depth);
+        const SwizzleMasks masks = GetSwizzleMasks(width, height, depth);
         for (std::uint32_t z = 0; z < depth; z++)
         {
-            const std::uint32_t zOffset = spread(z, masks.Z);
+            const std::uint32_t zOffset = Spread(z, masks.Z);
             for (std::uint32_t y = 0; y < height; y++)
             {
-                const std::uint32_t yOffset = spread(y, masks.Y);
+                const std::uint32_t yOffset = Spread(y, masks.Y);
                 std::uint32_t xOffset = 0;
                 std::uint32_t* row = out.data() + (std::size_t{ z } * height + y) * width;
                 for (std::uint32_t x = 0; x < width; x++)
                 {
                     const std::size_t offset = std::size_t{ xOffset | yOffset | zOffset } * bytes;
-                    row[x] = texel(info.Encoding, read(source.data() + offset, bytes), palette);
+                    row[x] = Texel(info.Encoding, Read(source.data() + offset, bytes), palette);
                     // The next x's spread offset: add one through the mask's bits.
                     xOffset = (xOffset - masks.X) & masks.X;
                 }

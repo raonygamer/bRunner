@@ -13,7 +13,7 @@ namespace runner::tests
 {
     namespace
     {
-        const TestCase s_IndexBounds("Widened indices keep their values, and their bounds are the least and greatest", []
+        const TestCase IndexBounds("Widened indices keep their values, and their bounds are the least and greatest", []
         {
             std::vector<std::uint16_t> elements(1000);
             for (std::size_t i = 0; i < elements.size(); i++)
@@ -25,7 +25,7 @@ namespace runner::tests
             std::vector<std::uint32_t> indices;
             for (const nv2a::IndexPath path : { nv2a::IndexPath::Scalar, nv2a::IndexPath::AVX2, nv2a::IndexPath::AVX512 })
             {
-                if (!nv2a::indexPathSupported(path))
+                if (!nv2a::IsIndexPathSupported(path))
                 {
                     continue;
                 }
@@ -33,12 +33,16 @@ namespace runner::tests
                 for (std::size_t count = 0; count < elements.size() - 1; count += count < 100 ? 1 : 37)
                 {
                     const std::span<const std::uint16_t> span(elements.data() + 1, count);
-                    const nv2a::IndexBounds bounds = nv2a::widenIndices(span, indices, path);
+                    const nv2a::IndexBounds bounds = nv2a::WidenIndices(span, indices, path);
+                    const auto direct = nv2a::GetIndexBounds(span, path);
+                    const auto fastest = nv2a::GetIndexBounds(span);
+                    RUNNER_CHECK(direct.Lowest == bounds.Lowest && direct.Highest == bounds.Highest);
+                    RUNNER_CHECK(fastest.Lowest == bounds.Lowest && fastest.Highest == bounds.Highest);
                     RUNNER_CHECK(indices.size() == count);
                     RUNNER_CHECK(std::ranges::equal(indices, span));
                     if (count == 0)
                     {
-                        RUNNER_CHECK(bounds.empty());
+                        RUNNER_CHECK(bounds.IsEmpty());
                         continue;
                     }
                     const auto [lowest, highest] = std::ranges::minmax(span);

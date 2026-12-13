@@ -11,7 +11,7 @@ namespace runner
 {
     namespace
     {
-        std::atomic<LogControl*> s_Current = nullptr;
+        std::atomic<LogControl*> Current = nullptr;
 
         static_assert(static_cast<std::uint32_t>(KernelLog::Debug) == static_cast<std::uint32_t>(bkrnl::LogCategory::Debug));
         static_assert(static_cast<std::uint32_t>(KernelLog::Diagnostics) == static_cast<std::uint32_t>(bkrnl::LogCategory::Diagnostics));
@@ -22,173 +22,173 @@ namespace runner
         static_assert(AllKernelLogs == bkrnl::AllLogCategories);
     }
 
-    void publishLine(LogSource source, std::uint32_t category, std::string_view line)
+    void PublishLine(LogSource source, std::uint32_t category, std::string_view line)
     {
-        if (LogControl* const control = s_Current.load(std::memory_order_acquire))
+        if (LogControl* const control = Current.load(std::memory_order_acquire))
         {
-            control->publish(source, category, line);
+            control->Publish(source, category, line);
         }
     }
 
-    LogControl::LogControl(const Diagnostics& diagnostics) :
-        m_Diagnostics(diagnostics),
-        m_Start(std::chrono::steady_clock::now())
+    LogControl::LogControl(const Diagnostics& logOptions) :
+        diagnostics(logOptions),
+        start(std::chrono::steady_clock::now())
     {
-        s_Current.store(this, std::memory_order_release);
+        Current.store(this, std::memory_order_release);
     }
 
     LogControl::~LogControl()
     {
-        s_Current.store(nullptr, std::memory_order_release);
+        Current.store(nullptr, std::memory_order_release);
     }
 
-    void LogControl::attach(bjit::guest::Machine* recompiler)
+    void LogControl::Attach(bjit::guest::Machine* guestMachine)
     {
-        std::scoped_lock lock(m_RequestMutex);
-        m_Recompiler = recompiler;
-        if (m_Recompiler)
+        std::scoped_lock lock(requestMutex);
+        machine = guestMachine;
+        if (machine)
         {
-            m_Recompiler->SetLog(jitSink(), jitCategories());
+            machine->SetLog(JITSink(), GetJITCategories());
         }
     }
 
-    void LogControl::attach(bkrnl::Kernel* kernel)
+    void LogControl::Attach(bkrnl::Kernel* guestKernel)
     {
-        std::scoped_lock lock(m_RequestMutex);
-        m_Kernel = kernel;
-        if (m_Kernel)
+        std::scoped_lock lock(requestMutex);
+        kernel = guestKernel;
+        if (kernel)
         {
-            m_Kernel->setLogCategories(kernelCategories());
+            kernel->SetLogCategories(GetKernelCategories());
         }
     }
 
-    bjit::LogSink LogControl::jitSink()
+    bjit::LogSink LogControl::JITSink()
     {
         return [this](bjit::LogCategory category, std::string_view line)
         {
             const auto bit = static_cast<std::uint32_t>(category);
-            if ((m_Diagnostics.jitCategories() & bit) != 0)
+            if ((diagnostics.GetJITCategories() & bit) != 0)
             {
-                writeLine(m_Diagnostics.decorate(category, line));
+                WriteLine(diagnostics.Decorate(category, line));
             }
-            if ((m_FedJIT.load(std::memory_order_relaxed) & bit) != 0)
+            if ((fedJIT.load(std::memory_order_relaxed) & bit) != 0)
             {
-                publish(LogSource::JIT, bit, line);
+                Publish(LogSource::JIT, bit, line);
             }
         };
     }
 
-    bkrnl::LogSink LogControl::kernelSink()
+    bkrnl::LogSink LogControl::KernelSink()
     {
         // The title's debug output and the kernel's diagnostics come in always.
         return [this](bkrnl::LogCategory category, std::string_view line)
         {
             constexpr auto Always = static_cast<std::uint32_t>(bkrnl::LogCategory::Debug | bkrnl::LogCategory::Diagnostics);
             const auto bit = static_cast<std::uint32_t>(category);
-            if ((m_Diagnostics.kernelCategories() & bit) != 0)
+            if ((diagnostics.GetKernelCategories() & bit) != 0)
             {
-                writeLine(m_Diagnostics.decorate(category, line));
+                WriteLine(diagnostics.Decorate(category, line));
             }
-            if (((m_FedKernel.load(std::memory_order_relaxed) | Always) & bit) != 0)
+            if (((fedKernel.load(std::memory_order_relaxed) | Always) & bit) != 0)
             {
-                publish(LogSource::Kernel, bit, line);
+                Publish(LogSource::Kernel, bit, line);
             }
         };
     }
 
-    bjit::LogCategories LogControl::jitCategories() const noexcept
+    bjit::LogCategories LogControl::GetJITCategories() const noexcept
     {
-        return m_Diagnostics.jitCategories() | m_FedJIT.load(std::memory_order_relaxed);
+        return diagnostics.GetJITCategories() | fedJIT.load(std::memory_order_relaxed);
     }
 
-    bkrnl::LogCategories LogControl::kernelCategories() const noexcept
+    bkrnl::LogCategories LogControl::GetKernelCategories() const noexcept
     {
-        return m_Diagnostics.kernelCategories() | m_FedKernel.load(std::memory_order_relaxed);
+        return diagnostics.GetKernelCategories() | fedKernel.load(std::memory_order_relaxed);
     }
 
-    void LogControl::publish(LogSource source, std::uint32_t category, std::string_view text)
+    void LogControl::Publish(LogSource source, std::uint32_t category, std::string_view text)
     {
-        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_Start).count();
-        std::scoped_lock lock(m_LinesMutex);
-        LogLine& slot = m_Lines[m_Last % Capacity];
-        slot.Sequence = ++m_Last;
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        std::scoped_lock lock(linesMutex);
+        LogEntry& slot = lines[last % Capacity];
+        slot.Sequence = ++last;
         slot.Source = source;
         slot.Category = category;
         slot.Seconds = seconds;
         slot.Text.assign(text);
     }
 
-    std::uint64_t LogControl::read(std::uint64_t after, std::vector<LogLine>& lines) const
+    std::uint64_t LogControl::Read(std::uint64_t after, std::vector<LogEntry>& out) const
     {
-        std::scoped_lock lock(m_LinesMutex);
-        const std::uint64_t oldest = m_Last > Capacity ? m_Last - Capacity + 1 : 1;
+        std::scoped_lock lock(linesMutex);
+        const std::uint64_t oldest = last > Capacity ? last - Capacity + 1 : 1;
         const std::uint64_t first = std::max(after + 1, oldest);
-        lines.resize(first <= m_Last ? m_Last - first + 1 : 0);
-        for (LogLine& line : lines)
+        out.resize(first <= last ? last - first + 1 : 0);
+        for (LogEntry& line : out)
         {
-            const LogLine& held = m_Lines[(first + static_cast<std::uint64_t>(&line - lines.data()) - 1) % Capacity];
+            const LogEntry& held = lines[(first + static_cast<std::uint64_t>(&line - out.data()) - 1) % Capacity];
             line.Sequence = held.Sequence;
             line.Source = held.Source;
             line.Category = held.Category;
             line.Seconds = held.Seconds;
             line.Text.assign(held.Text);
         }
-        return std::max(after, m_Last);
+        return std::max(after, last);
     }
 
-    std::uint64_t LogControl::last() const
+    std::uint64_t LogControl::GetLast() const
     {
-        std::scoped_lock lock(m_LinesMutex);
-        return m_Last;
+        std::scoped_lock lock(linesMutex);
+        return last;
     }
 
-    std::uint32_t LogControl::request(std::uint32_t jit, std::uint32_t kernel)
+    std::uint32_t LogControl::Request(std::uint32_t jit, std::uint32_t kernelCategories)
     {
-        std::scoped_lock lock(m_RequestMutex);
-        const std::uint32_t id = m_NextRequest++;
-        m_Requests[id] = { .JIT = jit & builtJITCategories(), .Kernel = kernel & builtKernelCategories() };
-        apply();
+        std::scoped_lock lock(requestMutex);
+        const std::uint32_t id = nextRequest++;
+        requests[id] = { .JIT = jit & GetBuiltJITCategories(), .Kernel = kernelCategories & GetBuiltKernelCategories() };
+        Apply();
         return id;
     }
 
-    void LogControl::release(std::uint32_t request)
+    void LogControl::Release(std::uint32_t request)
     {
-        std::scoped_lock lock(m_RequestMutex);
-        if (m_Requests.erase(request) != 0)
+        std::scoped_lock lock(requestMutex);
+        if (requests.erase(request) != 0)
         {
-            apply();
+            Apply();
         }
     }
 
-    std::uint32_t LogControl::builtJITCategories() const noexcept
+    std::uint32_t LogControl::GetBuiltJITCategories() const noexcept
     {
-        return bjit::logBuilt() ? bjit::AllLogCategories : 0;
+        return bjit::LogBuilt() ? bjit::AllLogCategories : 0;
     }
 
-    std::uint32_t LogControl::builtKernelCategories() const noexcept
+    std::uint32_t LogControl::GetBuiltKernelCategories() const noexcept
     {
-        return bkrnl::builtLogCategories();
+        return bkrnl::GetBuiltLogCategories();
     }
 
-    void LogControl::apply()
+    void LogControl::Apply()
     {
         std::uint32_t jit = 0;
-        std::uint32_t kernel = 0;
-        for (const auto& [id, wanted] : m_Requests)
+        std::uint32_t kernelBits = 0;
+        for (const auto& [id, wanted] : requests)
         {
             jit |= wanted.JIT;
-            kernel |= wanted.Kernel;
+            kernelBits |= wanted.Kernel;
         }
-        const bool jitChanged = m_FedJIT.exchange(jit, std::memory_order_relaxed) != jit;
-        m_FedKernel.store(kernel, std::memory_order_relaxed);
+        const bool jitChanged = fedJIT.exchange(jit, std::memory_order_relaxed) != jit;
+        fedKernel.store(kernelBits, std::memory_order_relaxed);
         // bJIT drops its sink's work for the categories off: only where they change.
-        if (m_Recompiler && jitChanged)
+        if (machine && jitChanged)
         {
-            m_Recompiler->SetLog(jitSink(), jitCategories());
+            machine->SetLog(JITSink(), GetJITCategories());
         }
-        if (m_Kernel)
+        if (kernel)
         {
-            m_Kernel->setLogCategories(kernelCategories());
+            kernel->SetLogCategories(GetKernelCategories());
         }
     }
 }

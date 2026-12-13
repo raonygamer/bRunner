@@ -28,14 +28,14 @@ namespace runner::nv2a
     };
 
     // The renderer's topology a primitive type draws as, where it has one.
-    RUNNER_API std::optional<render::Topology> topologyOf(Primitive primitive) noexcept;
+    RUNNER_API std::optional<render::Topology> TopologyOf(Primitive primitive) noexcept;
 
     // Whether the primitive's vertices must be rewritten into another topology's.
-    RUNNER_API bool needsRewrite(Primitive primitive) noexcept;
+    RUNNER_API bool NeedsRewrite(Primitive primitive) noexcept;
 
     // Rewrites vertices, the indices of a primitive's vertices in drawing order, into
-    // indices of topologyOf(primitive): quads and quad strips into triangles, polygons
+    // indices of TopologyOf(primitive): quads and quad strips into triangles, polygons
     // into a fan, line loops into a closed strip. Others are copied. Incomplete
     // primitives at the end are dropped.
-    RUNNER_API void rewritePrimitive(Primitive primitive, std::span<const std::uint32_t> vertices, std::vector<std::uint32_t>& out);
+    RUNNER_API void RewritePrimitive(Primitive primitive, std::span<const std::uint32_t> vertices, std::vector<std::uint32_t>& out);
 }

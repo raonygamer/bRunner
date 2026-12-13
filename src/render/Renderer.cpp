@@ -24,7 +24,7 @@ namespace runner::render
         };
     }
 
-    std::size_t hashOf(const PipelineDescription& description) noexcept
+    std::size_t HashOf(const PipelineDescription& description) noexcept
     {
         // FNV-1a over the fields; the attributes and bindings past their counts are left
         // out, as equality still compares them.
@@ -57,273 +57,273 @@ namespace runner::render
         return static_cast<std::size_t>(hash);
     }
 
-    Renderer::Renderer(std::unique_ptr<Backend> backend, bool threaded) :
-        m_Backend(std::move(backend)),
-        m_Threaded(threaded),
-        m_Batch(std::make_unique<Batch>())
+    Renderer::Renderer(std::unique_ptr<Backend> implementation, bool separateThread) :
+        backend(std::move(implementation)),
+        threaded(separateThread),
+        batch(std::make_unique<Batch>())
     {
-        if (m_Threaded)
+        if (threaded)
         {
-            m_Thread = std::thread([this]
+            thread = std::thread([this]
             {
-                platform::nameThisThread("Render Thread");
-                run();
+                platform::NameThisThread("Render Thread");
+                Run();
             });
         }
     }
 
     Renderer::~Renderer()
     {
-        finish();
-        if (m_Threaded)
+        Finish();
+        if (threaded)
         {
             {
-                std::scoped_lock lock(m_Mutex);
-                m_Stopping = true;
+                std::scoped_lock lock(mutex);
+                stopping = true;
             }
-            m_QueueChanged.notify_all();
-            m_Thread.join();
+            queueChanged.notify_all();
+            thread.join();
         }
     }
 
-    TargetHandle Renderer::createTarget(const TargetDescription& description)
+    TargetHandle Renderer::CreateTarget(const TargetDescription& description)
     {
-        const TargetHandle target{ m_NextTarget++ };
-        record(CreateTarget{ target, description });
+        const TargetHandle target{ nextTarget++ };
+        Record(CreateTargetCommand{ target, description });
         return target;
     }
 
-    void Renderer::destroyTarget(TargetHandle target)
+    void Renderer::DestroyTarget(TargetHandle target)
     {
         if (target)
         {
-            record(DestroyTarget{ target });
+            Record(DestroyTargetCommand{ target });
         }
     }
 
-    ShaderHandle Renderer::createShader(ShaderStage stage, std::span<const std::uint32_t> module)
+    ShaderHandle Renderer::CreateShader(ShaderStage stage, std::span<const std::uint32_t> module)
     {
         if (module.empty())
         {
             return {};
         }
-        const ShaderHandle shader{ m_NextShader++ };
-        const std::span<const std::byte> bytes = copy(std::as_bytes(module));
-        record(CreateShader{ shader, stage, { reinterpret_cast<const std::uint32_t*>(bytes.data()), module.size() } });
+        const ShaderHandle shader{ nextShader++ };
+        const std::span<const std::byte> bytes = Copy(std::as_bytes(module));
+        Record(CreateShaderCommand{ shader, stage, { reinterpret_cast<const std::uint32_t*>(bytes.data()), module.size() } });
         return shader;
     }
 
-    void Renderer::destroyShader(ShaderHandle shader)
+    void Renderer::DestroyShader(ShaderHandle shader)
     {
         if (shader)
         {
-            record(DestroyShader{ shader });
+            Record(DestroyShaderCommand{ shader });
         }
     }
 
-    void Renderer::prepareFallback(ShaderHandle shader)
+    void Renderer::PrepareFallback(ShaderHandle shader)
     {
         if (shader)
         {
-            record(PrepareFallback{ shader });
+            Record(PrepareFallbackCommand{ shader });
         }
     }
 
-    TextureHandle Renderer::createTexture(const TextureDescription& description)
+    TextureHandle Renderer::CreateTexture(const TextureDescription& description)
     {
-        const TextureHandle texture{ m_NextTexture++ };
-        record(CreateTexture{ texture, description });
+        const TextureHandle texture{ nextTexture++ };
+        Record(CreateTextureCommand{ texture, description });
         return texture;
     }
 
-    void Renderer::updateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch)
+    void Renderer::UpdateTexture(TextureHandle texture, std::uint32_t level, std::uint32_t face, std::span<const std::byte> texels, std::uint32_t rowPitch)
     {
         if (texture && !texels.empty())
         {
-            record(UpdateTexture{ texture, level, face, rowPitch, copy(texels) });
+            Record(UpdateTextureCommand{ texture, level, face, rowPitch, Copy(texels) });
         }
     }
 
-    void Renderer::destroyTexture(TextureHandle texture)
+    void Renderer::DestroyTexture(TextureHandle texture)
     {
         if (texture)
         {
-            record(DestroyTexture{ texture });
+            Record(DestroyTextureCommand{ texture });
         }
     }
 
-    BufferHandle Renderer::createBuffer(std::size_t size)
+    BufferHandle Renderer::CreateBuffer(std::size_t size)
     {
-        if (size == 0 || !capabilities().Buffers)
+        if (size == 0 || !GetCapabilities().Buffers)
         {
             return {};
         }
-        const BufferHandle buffer{ m_NextBuffer++ };
-        record(CreateBuffer{ buffer, size });
+        const BufferHandle buffer{ nextBuffer++ };
+        Record(CreateBufferCommand{ buffer, size });
         return buffer;
     }
 
-    void Renderer::updateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes)
+    void Renderer::UpdateBuffer(BufferHandle buffer, std::size_t offset, std::span<const std::byte> bytes)
     {
         if (buffer && !bytes.empty())
         {
-            emplace<UpdateBuffer>(buffer, offset, copy(bytes));
+            Emplace<UpdateBufferCommand>(buffer, offset, Copy(bytes));
         }
     }
 
-    void Renderer::destroyBuffer(BufferHandle buffer)
+    void Renderer::DestroyBuffer(BufferHandle buffer)
     {
         if (buffer)
         {
-            record(DestroyBuffer{ buffer });
+            Record(DestroyBufferCommand{ buffer });
         }
     }
 
-    void Renderer::addObserver(PassObserver& observer)
+    void Renderer::AddObserver(PassObserver& observer)
     {
-        record(AddObserver{ &observer });
+        Record(AddObserverCommand{ &observer });
     }
 
-    void Renderer::removeObserver(PassObserver& observer)
+    void Renderer::RemoveObserver(PassObserver& observer)
     {
-        record(RemoveObserver{ &observer });
-        finish();
+        Record(RemoveObserverCommand{ &observer });
+        Finish();
     }
 
-    void Renderer::beginFrame()
+    void Renderer::BeginFrame()
     {
-        m_FrameOpen = true;
-        m_PassCount = 0;
+        frameOpen = true;
+        passCount = 0;
     }
 
-    void Renderer::beginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer)
+    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer)
     {
-        endPass();
-        if (!m_FrameOpen)
+        EndPass();
+        if (!frameOpen)
         {
-            beginFrame();
+            BeginFrame();
         }
-        m_Pass = PassInfo{
-            .Frame = m_Frame.Index,
-            .Index = m_PassCount++,
+        pass = PassInfo{
+            .Frame = frame.Index,
+            .Index = passCount++,
             .Color = color,
             .Depth = depth,
             .Size = size,
             .BackBuffer = backBuffer,
         };
-        record(BeginPass{ *m_Pass });
+        Record(BeginPassCommand{ *pass });
     }
 
-    void Renderer::endPass()
+    void Renderer::EndPass()
     {
-        if (m_Pass)
+        if (pass)
         {
-            m_Pass.reset();
-            record(EndPass{});
+            pass.reset();
+            Record(EndPassCommand{});
         }
     }
 
-    void Renderer::clear(const ClearValues& values)
+    void Renderer::Clear(const ClearValues& values)
     {
-        if (m_Pass)
+        if (pass)
         {
-            record(Clear{ values });
+            Record(ClearCommand{ values });
         }
     }
 
-    void Renderer::draw(const DrawCall& call)
+    void Renderer::Draw(const DrawCall& call)
     {
-        if (!m_Pass || call.Count == 0)
+        if (!pass || call.Count == 0)
         {
             return;
         }
-        if (!m_Threaded)
+        if (!threaded)
         {
-            play(call);
+            Play(call);
             return;
         }
         // The draw keeps what it reads in the batch: the title may change its memory, and
         // the NV2A layer its own buffers, before the render thread gets to it.
-        DrawCall& recorded = m_Batch->Draws.emplace_back(call);
+        DrawCall& recorded = batch->Draws.emplace_back(call);
         for (std::uint32_t i = 0; i < binding::MaxVertexAttributes; i++)
         {
-            recorded.Vertices[i] = call.VertexBuffers[i].Buffer ? std::span<const std::byte>{} : copy(call.Vertices[i]);
+            recorded.Vertices[i] = call.VertexBuffers[i].Buffer ? std::span<const std::byte>{} : Copy(call.Vertices[i]);
         }
-        recorded.Indices = copy(call.Indices);
-        recorded.VertexUniforms = copy(call.VertexUniforms, m_VertexVersion, m_VertexBytes);
-        recorded.FragmentUniforms = copy(call.FragmentUniforms, m_FragmentVersion, m_FragmentBytes);
+        recorded.Indices = Copy(call.Indices);
+        recorded.VertexUniforms = Copy(call.VertexUniforms, vertexVersion, vertexBytes);
+        recorded.FragmentUniforms = Copy(call.FragmentUniforms, fragmentVersion, fragmentBytes);
         const bool fallback = call.Fallback.VertexShader && call.Fallback.FragmentShader;
-        recorded.FallbackVertexData = fallback ? copy(call.FallbackVertexData) : std::span<const std::byte>{};
-        recorded.FallbackFragmentData = fallback ? copy(call.FallbackFragmentData) : std::span<const std::byte>{};
-        emplace<Draw>(m_Batch->Draws.size() - 1);
+        recorded.FallbackVertexData = fallback ? Copy(call.FallbackVertexData) : std::span<const std::byte>{};
+        recorded.FallbackFragmentData = fallback ? Copy(call.FallbackFragmentData) : std::span<const std::byte>{};
+        Emplace<DrawCommand>(batch->Draws.size() - 1);
     }
 
-    void Renderer::present(TargetHandle source, Extent size, bool shown)
+    void Renderer::Present(TargetHandle source, Extent size, bool shown)
     {
-        endPass();
-        if (!m_FrameOpen)
+        EndPass();
+        if (!frameOpen)
         {
-            beginFrame();
+            BeginFrame();
         }
-        record(Present{ { .Frame = m_Frame.Index, .Source = source, .Size = size, .Aspect = m_DisplayAspect, .VerticalSync = m_VerticalSync.load(std::memory_order_relaxed), .Shown = shown } });
-        m_FrameOpen = false;
-        m_Frame.Index++;
-        if (m_Threaded)
+        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown } });
+        frameOpen = false;
+        frame.Index++;
+        if (threaded)
         {
-            submit();
-            waitForQueue(FramesAhead);
+            Submit();
+            WaitForQueue(FramesAhead);
         }
     }
 
-    void Renderer::setColourFilter(ShaderHandle vertex, ShaderHandle fragment)
+    void Renderer::SetColourFilter(ShaderHandle vertex, ShaderHandle fragment)
     {
-        m_FilterVertex = vertex;
-        m_FilterFragment = fragment;
-        m_FilterTarget = TargetHandle{ m_NextTarget++ };
+        filterVertex = vertex;
+        filterFragment = fragment;
+        filterTarget = TargetHandle{ nextTarget++ };
     }
 
-    void Renderer::setColourMatrix(std::optional<std::array<float, 9>> matrix)
+    void Renderer::SetColourMatrix(std::optional<std::array<float, 9>> matrix)
     {
-        const std::lock_guard lock(m_OutputMutex);
-        m_ColourMatrix = matrix;
+        const std::lock_guard lock(outputMutex);
+        colourMatrix = matrix;
     }
 
-    TargetHandle Renderer::filterColours(Backend& backend, const PresentInfo& present)
+    TargetHandle Renderer::FilterColours(Backend& implementation, const PresentInfo& present)
     {
         std::optional<std::array<float, 9>> matrix;
         {
-            const std::lock_guard lock(m_OutputMutex);
-            matrix = m_ColourMatrix;
+            const std::lock_guard lock(outputMutex);
+            matrix = colourMatrix;
         }
-        Playback& playback = m_Playback;
-        if (!matrix || !present.Source || !m_FilterVertex || !m_FilterFragment || present.Size.Width == 0 || present.Size.Height == 0)
+        Playback& state = playback;
+        if (!matrix || !present.Source || !filterVertex || !filterFragment || present.Size.Width == 0 || present.Size.Height == 0)
         {
             return present.Source;
         }
-        if (playback.FilterSize != present.Size)
+        if (state.FilterSize != present.Size)
         {
-            if (playback.FilterSize.Width != 0)
+            if (state.FilterSize.Width != 0)
             {
-                backend.destroyTarget(m_FilterTarget);
+                implementation.DestroyTarget(filterTarget);
             }
-            playback.FilterSize = present.Size;
-            backend.createTarget(m_FilterTarget, { .Size = present.Size, .PixelFormat = Format::BGRA8 });
+            state.FilterSize = present.Size;
+            implementation.CreateTarget(filterTarget, { .Size = present.Size, .PixelFormat = Format::BGRA8 });
         }
         for (std::size_t row = 0; row < 3; row++)
         {
             for (std::size_t column = 0; column < 3; column++)
             {
-                playback.FilterRows[row * 4 + column] = (*matrix)[row * 3 + column];
+                state.FilterRows[row * 4 + column] = (*matrix)[row * 3 + column];
             }
         }
         DrawCall call;
-        call.Pipeline.VertexShader = m_FilterVertex;
-        call.Pipeline.FragmentShader = m_FilterFragment;
+        call.Pipeline.VertexShader = filterVertex;
+        call.Pipeline.FragmentShader = filterFragment;
         call.Pipeline.ColorFormat = Format::BGRA8;
         call.State.Viewport = { 0, 0, present.Size.Width, present.Size.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
-        call.FragmentUniforms = { std::as_bytes(std::span(playback.FilterRows)), 0 };
+        call.FragmentUniforms = { std::as_bytes(std::span(state.FilterRows)), 0 };
         // The frame is read pixel for pixel.
         TextureBinding& source = call.Textures[FilterSourceBinding - binding::FirstTexture];
         source.Target = present.Source;
@@ -334,56 +334,56 @@ namespace runner::render
             .V = AddressMode::ClampToEdge,
             .W = AddressMode::ClampToEdge,
         };
-        const PassInfo pass{ .Frame = present.Frame, .Index = UINT32_MAX, .Color = m_FilterTarget, .Depth = {}, .Size = present.Size };
-        backend.beginPass(pass);
-        backend.draw(pass, call);
-        backend.endPass(pass);
-        return m_FilterTarget;
+        const PassInfo filterPass{ .Frame = present.Frame, .Index = UINT32_MAX, .Color = filterTarget, .Depth = {}, .Size = present.Size };
+        implementation.BeginPass(filterPass);
+        implementation.Draw(filterPass, call);
+        implementation.EndPass(filterPass);
+        return filterTarget;
     }
 
-    void Renderer::setHDREncoder(ShaderHandle vertex, ShaderHandle fragment)
+    void Renderer::SetHDREncoder(ShaderHandle vertex, ShaderHandle fragment)
     {
-        m_EncoderVertex = vertex;
-        m_EncoderFragment = fragment;
-        m_EncoderTarget = TargetHandle{ m_NextTarget++ };
+        encoderVertex = vertex;
+        encoderFragment = fragment;
+        encoderTarget = TargetHandle{ nextTarget++ };
     }
 
-    void Renderer::setHDROutput(std::optional<HDROutput> output)
+    void Renderer::SetHDROutput(std::optional<HDROutput> output)
     {
-        const std::lock_guard lock(m_OutputMutex);
-        m_HDROutput = output;
+        const std::lock_guard lock(outputMutex);
+        hdrOutput = output;
     }
 
-    void Renderer::encodeHDR(Backend& backend, PresentInfo& present)
+    void Renderer::EncodeHDR(Backend& implementation, PresentInfo& present)
     {
         std::optional<HDROutput> output;
         {
-            const std::lock_guard lock(m_OutputMutex);
-            output = m_HDROutput;
+            const std::lock_guard lock(outputMutex);
+            output = hdrOutput;
         }
-        Playback& playback = m_Playback;
-        if (!output || !backend.capabilities().HDROutput || !present.Source || !m_EncoderVertex || !m_EncoderFragment || present.Size.Width == 0 || present.Size.Height == 0)
+        Playback& state = playback;
+        if (!output || !implementation.GetCapabilities().HDROutput || !present.Source || !encoderVertex || !encoderFragment || present.Size.Width == 0 || present.Size.Height == 0)
         {
             return;
         }
-        if (playback.EncoderSize != present.Size)
+        if (state.EncoderSize != present.Size)
         {
-            if (playback.EncoderSize.Width != 0)
+            if (state.EncoderSize.Width != 0)
             {
-                backend.destroyTarget(m_EncoderTarget);
+                implementation.DestroyTarget(encoderTarget);
             }
-            playback.EncoderSize = present.Size;
-            backend.createTarget(m_EncoderTarget, { .Size = present.Size, .PixelFormat = Format::RGB10A2 });
+            state.EncoderSize = present.Size;
+            implementation.CreateTarget(encoderTarget, { .Size = present.Size, .PixelFormat = Format::RGB10A2 });
         }
-        playback.EncoderConstants = { output->PaperWhite, output->Peak, output->ExpandHighlights ? 1.f : 0.f, 0.f };
+        state.EncoderConstants = { output->PaperWhite, output->Peak, output->ExpandHighlights ? 1.f : 0.f, 0.f };
         DrawCall call;
-        call.Pipeline.VertexShader = m_EncoderVertex;
-        call.Pipeline.FragmentShader = m_EncoderFragment;
+        call.Pipeline.VertexShader = encoderVertex;
+        call.Pipeline.FragmentShader = encoderFragment;
         call.Pipeline.ColorFormat = Format::RGB10A2;
         call.State.Viewport = { 0, 0, present.Size.Width, present.Size.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
-        call.FragmentUniforms = { std::as_bytes(std::span(playback.EncoderConstants)), 0 };
+        call.FragmentUniforms = { std::as_bytes(std::span(state.EncoderConstants)), 0 };
         TextureBinding& source = call.Textures[FilterSourceBinding - binding::FirstTexture];
         source.Target = present.Source;
         source.Sampler = {
@@ -393,75 +393,75 @@ namespace runner::render
             .V = AddressMode::ClampToEdge,
             .W = AddressMode::ClampToEdge,
         };
-        const PassInfo pass{ .Frame = present.Frame, .Index = UINT32_MAX, .Color = m_EncoderTarget, .Depth = {}, .Size = present.Size };
-        backend.beginPass(pass);
-        backend.draw(pass, call);
-        backend.endPass(pass);
-        present.Source = m_EncoderTarget;
+        const PassInfo encoderPass{ .Frame = present.Frame, .Index = UINT32_MAX, .Color = encoderTarget, .Depth = {}, .Size = present.Size };
+        implementation.BeginPass(encoderPass);
+        implementation.Draw(encoderPass, call);
+        implementation.EndPass(encoderPass);
+        present.Source = encoderTarget;
         present.HDR10 = true;
     }
 
-    void Renderer::finish()
+    void Renderer::Finish()
     {
-        if (m_Threaded)
+        if (threaded)
         {
-            submit();
-            waitForQueue(0);
+            Submit();
+            WaitForQueue(0);
         }
     }
 
-    void Renderer::record(Command command)
+    void Renderer::Record(Command command)
     {
-        Batch& batch = *m_Batch;
-        if (!m_Threaded)
+        Batch& current = *batch;
+        if (!threaded)
         {
-            execute(batch, command);
+            Execute(current, command);
             return;
         }
-        const bool present = std::holds_alternative<Present>(command);
-        batch.Commands.push_back(std::move(command));
-        recorded(present);
+        const bool present = std::holds_alternative<PresentCommand>(command);
+        current.Commands.push_back(std::move(command));
+        Recorded(present);
     }
 
     template <typename Kind, typename... Arguments>
-    void Renderer::emplace(Arguments&&... arguments)
+    void Renderer::Emplace(Arguments&&... arguments)
     {
-        if (!m_Threaded)
+        if (!threaded)
         {
-            execute(*m_Batch, Command(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...));
+            Execute(*batch, Command(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...));
             return;
         }
-        m_Batch->Commands.emplace_back(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...);
-        recorded(std::is_same_v<Kind, Present>);
+        batch->Commands.emplace_back(std::in_place_type<Kind>, std::forward<Arguments>(arguments)...);
+        Recorded(std::is_same_v<Kind, PresentCommand>);
     }
 
-    void Renderer::recorded(bool present)
+    void Renderer::Recorded(bool present)
     {
-        Batch& batch = *m_Batch;
+        Batch& current = *batch;
         if (present)
         {
-            batch.Presents++;
+            current.Presents++;
         }
-        if (batch.Commands.size() >= BatchCommands || batch.Bytes.used() >= BatchBytes)
+        if (current.Commands.size() >= BatchCommands || current.Bytes.GetUsed() >= BatchBytes)
         {
-            submit();
+            Submit();
         }
     }
 
-    std::span<const std::byte> Renderer::copy(std::span<const std::byte> bytes)
+    std::span<const std::byte> Renderer::Copy(std::span<const std::byte> bytes)
     {
         // Unthreaded, the backend reads the bytes before the call returns.
-        return m_Threaded ? m_Batch->Bytes.copy(bytes) : bytes;
+        return threaded ? batch->Bytes.Copy(bytes) : bytes;
     }
 
-    UniformData Renderer::copy(const UniformData& uniforms, std::uint64_t& lastVersion, std::span<const std::byte>& lastBytes)
+    UniformData Renderer::Copy(const UniformData& uniforms, std::uint64_t& lastVersion, std::span<const std::byte>& lastBytes)
     {
         // A version the draw before gave reuses its copy, as the backend reuses its own.
         if (uniforms.Version == 0 || uniforms.Version != lastVersion || lastBytes.size() != uniforms.Bytes.size())
         {
             // Returned as made, rather than read back from lastBytes as soon as it is
             // stored there, which the processor cannot forward.
-            const std::span<const std::byte> copied = copy(uniforms.Bytes);
+            const std::span<const std::byte> copied = Copy(uniforms.Bytes);
             lastBytes = copied;
             lastVersion = uniforms.Version;
             return { copied, uniforms.Version };
@@ -469,215 +469,215 @@ namespace runner::render
         return { lastBytes, uniforms.Version };
     }
 
-    void Renderer::submit()
+    void Renderer::Submit()
     {
-        if (m_Batch->Commands.empty())
+        if (batch->Commands.empty())
         {
             return;
         }
         std::unique_ptr<Batch> next;
         {
-            std::scoped_lock lock(m_Mutex);
-            m_QueuedPresents += m_Batch->Presents;
-            m_Queue.push_back(std::move(m_Batch));
-            if (!m_Free.empty())
+            std::scoped_lock lock(mutex);
+            queuedPresents += batch->Presents;
+            queue.push_back(std::move(batch));
+            if (!free.empty())
             {
-                next = std::move(m_Free.back());
-                m_Free.pop_back();
+                next = std::move(free.back());
+                free.pop_back();
             }
         }
-        m_QueueChanged.notify_all();
-        m_Batch = next ? std::move(next) : std::make_unique<Batch>();
+        queueChanged.notify_all();
+        batch = next ? std::move(next) : std::make_unique<Batch>();
         // The copies the last batch held are gone with it.
-        m_VertexVersion = 0;
-        m_FragmentVersion = 0;
-        m_VertexBytes = {};
-        m_FragmentBytes = {};
+        vertexVersion = 0;
+        fragmentVersion = 0;
+        vertexBytes = {};
+        fragmentBytes = {};
     }
 
-    void Renderer::waitForQueue(std::uint32_t frames)
+    void Renderer::WaitForQueue(std::uint32_t frames)
     {
-        std::unique_lock lock(m_Mutex);
-        m_QueueChanged.wait(lock, [&]
+        std::unique_lock lock(mutex);
+        queueChanged.wait(lock, [&]
         {
-            return frames == 0 ? m_Queue.empty() && !m_Busy : m_QueuedPresents <= frames;
+            return frames == 0 ? queue.empty() && !busy : queuedPresents <= frames;
         });
     }
 
-    void Renderer::run()
+    void Renderer::Run()
     {
-        std::unique_lock lock(m_Mutex);
+        std::unique_lock lock(mutex);
         while (true)
         {
-            m_QueueChanged.wait(lock, [this]
+            queueChanged.wait(lock, [this]
             {
-                return m_Stopping || !m_Queue.empty();
+                return stopping || !queue.empty();
             });
-            if (m_Queue.empty())
+            if (queue.empty())
             {
                 return;
             }
-            std::unique_ptr<Batch> batch = std::move(m_Queue.front());
-            m_Queue.pop_front();
-            m_Busy = true;
-            const std::uint32_t presents = batch->Presents;
+            std::unique_ptr<Batch> dequeued = std::move(queue.front());
+            queue.pop_front();
+            busy = true;
+            const std::uint32_t presents = dequeued->Presents;
             lock.unlock();
-            execute(*batch);
+            Execute(*dequeued);
             lock.lock();
-            m_QueuedPresents -= presents;
-            m_Free.push_back(std::move(batch));
-            m_Busy = false;
-            m_QueueChanged.notify_all();
+            queuedPresents -= presents;
+            free.push_back(std::move(dequeued));
+            busy = false;
+            queueChanged.notify_all();
         }
     }
 
-    void Renderer::execute(Batch& batch)
+    void Renderer::Execute(Batch& queued)
     {
-        for (const Command& command : batch.Commands)
+        for (const Command& command : queued.Commands)
         {
-            execute(batch, command);
+            Execute(queued, command);
         }
-        batch.Commands.clear();
-        batch.Draws.clear();
-        batch.Bytes.reset();
-        batch.Presents = 0;
+        queued.Commands.clear();
+        queued.Draws.clear();
+        queued.Bytes.Reset();
+        queued.Presents = 0;
     }
 
-    void Renderer::play(const DrawCall& call)
+    void Renderer::Play(const DrawCall& call)
     {
-        if (m_Playback.Pass)
+        if (playback.Pass)
         {
-            m_Backend->draw(*m_Playback.Pass, call);
+            backend->Draw(*playback.Pass, call);
         }
     }
 
-    void Renderer::execute(Batch& batch, const Command& command)
+    void Renderer::Execute(Batch& queued, const Command& command)
     {
-        Backend& backend = *m_Backend;
-        Playback& playback = m_Playback;
+        Backend& implementation = *backend;
+        Playback& state = playback;
         const auto beginFrame = [&]
         {
-            if (playback.FrameOpen)
+            if (state.FrameOpen)
             {
                 return;
             }
-            playback.FrameOpen = true;
-            const FrameInfo frame{ backend.m_FrameIndex };
-            backend.beginFrame(frame);
-            for (PassObserver* observer : playback.Observers)
+            state.FrameOpen = true;
+            const FrameInfo frameInfo{ implementation.frameIndex };
+            implementation.BeginFrame(frameInfo);
+            for (PassObserver* observer : state.Observers)
             {
-                observer->frameBegin(backend, frame);
+                observer->FrameBegin(implementation, frameInfo);
             }
         };
         std::visit(Overloads{
-                       [&](const CreateTarget& c)
+                       [&](const CreateTargetCommand& c)
         {
-            backend.createTarget(c.Target, c.Description);
+            implementation.CreateTarget(c.Target, c.Description);
         },
-                       [&](const DestroyTarget& c)
+                       [&](const DestroyTargetCommand& c)
         {
-            backend.destroyTarget(c.Target);
+            implementation.DestroyTarget(c.Target);
         },
-                       [&](const CreateShader& c)
+                       [&](const CreateShaderCommand& c)
         {
-            backend.createShader(c.Shader, c.Stage, c.Module);
+            implementation.CreateShader(c.Shader, c.Stage, c.Module);
         },
-                       [&](const DestroyShader& c)
+                       [&](const DestroyShaderCommand& c)
         {
-            backend.destroyShader(c.Shader);
+            implementation.DestroyShader(c.Shader);
         },
-                       [&](const PrepareFallback& c)
+                       [&](const PrepareFallbackCommand& c)
         {
-            backend.prepareFallback(c.Shader);
+            implementation.PrepareFallback(c.Shader);
         },
-                       [&](const CreateTexture& c)
+                       [&](const CreateTextureCommand& c)
         {
-            backend.createTexture(c.Texture, c.Description);
+            implementation.CreateTexture(c.Texture, c.Description);
         },
-                       [&](const UpdateTexture& c)
+                       [&](const UpdateTextureCommand& c)
         {
-            backend.updateTexture(c.Texture, c.Level, c.Face, c.Texels, c.RowPitch);
+            implementation.UpdateTexture(c.Texture, c.Level, c.Face, c.Texels, c.RowPitch);
         },
-                       [&](const DestroyTexture& c)
+                       [&](const DestroyTextureCommand& c)
         {
-            backend.destroyTexture(c.Texture);
+            implementation.DestroyTexture(c.Texture);
         },
-                       [&](const CreateBuffer& c)
+                       [&](const CreateBufferCommand& c)
         {
-            backend.createBuffer(c.Buffer, c.Size);
+            implementation.CreateBuffer(c.Buffer, c.Size);
         },
-                       [&](const UpdateBuffer& c)
+                       [&](const UpdateBufferCommand& c)
         {
-            backend.updateBuffer(c.Buffer, c.Offset, c.Bytes);
+            implementation.UpdateBuffer(c.Buffer, c.Offset, c.Bytes);
         },
-                       [&](const DestroyBuffer& c)
+                       [&](const DestroyBufferCommand& c)
         {
-            backend.destroyBuffer(c.Buffer);
+            implementation.DestroyBuffer(c.Buffer);
         },
-                       [&](const BeginPass& c)
+                       [&](const BeginPassCommand& c)
         {
             beginFrame();
-            playback.Pass = c.Pass;
-            for (PassObserver* observer : playback.Observers)
+            state.Pass = c.Pass;
+            for (PassObserver* observer : state.Observers)
             {
-                observer->passBegin(backend, c.Pass);
+                observer->PassBegin(implementation, c.Pass);
             }
-            backend.beginPass(c.Pass);
+            implementation.BeginPass(c.Pass);
         },
-                       [&](const EndPass&)
+                       [&](const EndPassCommand&)
         {
-            if (!playback.Pass)
+            if (!state.Pass)
             {
                 return;
             }
-            const PassInfo pass = *playback.Pass;
-            backend.endPass(pass);
-            playback.Pass.reset();
-            for (PassObserver* observer : playback.Observers)
+            const PassInfo ended = *state.Pass;
+            implementation.EndPass(ended);
+            state.Pass.reset();
+            for (PassObserver* observer : state.Observers)
             {
-                observer->passEnd(backend, pass);
+                observer->PassEnd(implementation, ended);
             }
         },
-                       [&](const Clear& c)
+                       [&](const ClearCommand& c)
         {
-            if (playback.Pass)
+            if (state.Pass)
             {
-                backend.clear(*playback.Pass, c.Values);
+                implementation.Clear(*state.Pass, c.Values);
             }
         },
-                       [&](const Draw& c)
+                       [&](const DrawCommand& c)
         {
-            play(batch.Draws[c.Index]);
+            Play(queued.Draws[c.Index]);
         },
-                       [&](const Present& c)
+                       [&](const PresentCommand& c)
         {
             beginFrame();
             PresentInfo present = c.Info;
-            present.Source = filterColours(backend, present);
-            for (PassObserver* observer : playback.Observers)
+            present.Source = FilterColours(implementation, present);
+            for (PassObserver* observer : state.Observers)
             {
-                observer->present(backend, present);
+                observer->Present(implementation, present);
             }
-            encodeHDR(backend, present);
-            backend.present(present);
-            const FrameInfo frame{ backend.m_FrameIndex };
-            for (PassObserver* observer : playback.Observers)
+            EncodeHDR(implementation, present);
+            implementation.Present(present);
+            const FrameInfo frameInfo{ implementation.frameIndex };
+            for (PassObserver* observer : state.Observers)
             {
-                observer->frameEnd(backend, frame);
+                observer->FrameEnd(implementation, frameInfo);
             }
-            playback.FrameOpen = false;
-            backend.m_FrameIndex++;
+            state.FrameOpen = false;
+            implementation.frameIndex++;
         },
-                       [&](const AddObserver& c)
+                       [&](const AddObserverCommand& c)
         {
-            if (std::ranges::find(playback.Observers, c.Observer) == playback.Observers.end())
+            if (std::ranges::find(state.Observers, c.Observer) == state.Observers.end())
             {
-                playback.Observers.push_back(c.Observer);
+                state.Observers.push_back(c.Observer);
             }
         },
-                       [&](const RemoveObserver& c)
+                       [&](const RemoveObserverCommand& c)
         {
-            std::erase(playback.Observers, c.Observer);
+            std::erase(state.Observers, c.Observer);
         },
                    },
                    command);

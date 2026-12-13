@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 
 namespace runner::nv2a
 {
@@ -29,49 +30,64 @@ namespace runner::nv2a
 
         Kelvin();
 
-        Effect store(std::uint32_t method, std::uint32_t value);
+        Effect Store(std::uint32_t method, std::uint32_t value);
+
+        /// Stores a consecutive run when its writes have no intermediate draw effects.
+        ///
+        /// @param method First byte address in method space.
+        /// @param values The packet's words in increasing method order.
+        /// @return True for a completed run. False leaves all state unchanged for scalar dispatch.
+        bool StoreRange(std::uint32_t method, std::span<const std::uint32_t> values);
 
         // The value last written to method.
-        std::uint32_t value(std::uint32_t method) const noexcept
+        std::uint32_t Value(std::uint32_t method) const noexcept
         {
-            return m_Methods[(method & (kelvin::MethodSpace - 4)) / 4];
+            return methods[(method & (kelvin::MethodSpace - 4)) / 4];
         }
 
-        float floatValue(std::uint32_t method) const noexcept;
+        float FloatValue(std::uint32_t method) const noexcept;
 
-        const std::array<Instruction, kelvin::ProgramSlots>& program() const noexcept
+        const std::array<Instruction, kelvin::ProgramSlots>& GetProgram() const noexcept
         {
-            return m_Program;
+            return program;
         }
 
-        const std::array<Vector, kelvin::ConstantRegisters>& constants() const noexcept
+        const std::array<Vector, kelvin::ConstantRegisters>& GetConstants() const noexcept
         {
-            return m_Constants;
+            return constants;
         }
 
-        const std::array<Vector, kelvin::Attributes>& inlineAttributes() const noexcept
+        const std::array<Vector, kelvin::Attributes>& GetInlineAttributes() const noexcept
         {
-            return m_InlineAttributes;
+            return inlineAttributes;
         }
 
         // Increases when the constants, the inline attributes or the fog parameters change,
         // so that copies of them are made again only then.
-        std::uint64_t vertexUniformGeneration() const noexcept
+        std::uint64_t GetVertexUniformGeneration() const noexcept
         {
-            return m_VertexUniformGeneration;
+            return vertexUniformGeneration;
         }
 
     private:
-        void storeConstant(std::uint32_t row, std::uint32_t component, std::uint32_t value);
-        void storeMatrix(std::uint32_t method, std::uint32_t base, std::uint32_t firstRow, std::uint32_t rowsApart);
-        void setAttribute(std::uint32_t attribute, std::uint32_t component, float value);
+        void StoreConstant(std::uint32_t row, std::uint32_t component, std::uint32_t value);
+        void StoreMatrix(std::uint32_t method, std::uint32_t base, std::uint32_t firstRow, std::uint32_t rowsApart);
+        /// Updates one attribute component, tracking changes to its bit pattern.
+        /// @param attribute The inline attribute slot.
+        /// @param component The component within the attribute.
+        /// @param value Its decoded value.
+        void SetAttribute(std::uint32_t attribute, std::uint32_t component, float value);
+        /// Updates all components written by one packed method.
+        /// @param attribute The inline attribute slot.
+        /// @param value The decoded components.
+        void SetAttribute(std::uint32_t attribute, const Vector& value);
 
-        std::array<std::uint32_t, kelvin::MethodSpace / 4> m_Methods{};
-        std::array<Instruction, kelvin::ProgramSlots> m_Program{};
-        std::array<Vector, kelvin::ConstantRegisters> m_Constants{};
-        std::array<Vector, kelvin::Attributes> m_InlineAttributes{};
-        std::uint32_t m_ProgramLoad = 0;
-        std::uint32_t m_ConstantLoad = 0;
-        std::uint64_t m_VertexUniformGeneration = 1;
+        std::array<std::uint32_t, kelvin::MethodSpace / 4> methods{};
+        std::array<Instruction, kelvin::ProgramSlots> program{};
+        std::array<Vector, kelvin::ConstantRegisters> constants{};
+        std::array<Vector, kelvin::Attributes> inlineAttributes{};
+        std::uint32_t programLoad = 0;
+        std::uint32_t constantLoad = 0;
+        std::uint64_t vertexUniformGeneration = 1;
     };
 }

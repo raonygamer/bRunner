@@ -8,47 +8,47 @@
 
 namespace runner::runtime
 {
-    std::optional<Runtime> Runtime::start(runner::Context& runner)
+    std::optional<Runtime> Runtime::Start(runner::Context& runner)
     {
-        for (const RuntimePackage& package : RuntimePackage::find(runner.Options.Mods))
+        for (const RuntimePackage& package : RuntimePackage::Find(runner.Options.Mods))
         {
-            auto library = platform::SharedLibrary::open(package.Library);
+            auto library = platform::SharedLibrary::Open(package.Library);
             if (!library)
             {
-                logLine("mods: runtime {} {} load failed: {}", package.ID, package.VersionText, library.error());
+                LogLine("mods: runtime {} {} load failed: {}", package.ID, package.VersionText, library.error());
                 continue;
             }
-            const auto query = library->function<QueryRuntime>(QueryRuntimeSymbol);
+            const auto query = library->FindFunction<QueryRuntime>(QueryRuntimeSymbol);
             const RuntimeModule* module = query ? query(RuntimeABIVersion) : nullptr;
-            if (!module || !module->compatible())
+            if (!module || !module->IsCompatible())
             {
-                logLine("mods: runtime {} {} incompatible with this bRunner", package.ID, package.VersionText);
+                LogLine("mods: runtime {} {} incompatible with this bRunner", package.ID, package.VersionText);
                 continue;
             }
             // From Start on, its hooks and the mods it loads may run from the library.
-            library->keep();
+            library->Keep();
             if (!module->Start(runner, runner.Options.Mods, package.Directory))
             {
-                logLine("mods: runtime {} {} start failed", package.ID, package.VersionText);
+                LogLine("mods: runtime {} {} start failed", package.ID, package.VersionText);
                 continue;
             }
-            logLine("mods: runtime {} {}{}", package.ID, package.VersionText, package.Bundled ? " (bundled)" : "");
+            LogLine("mods: runtime {} {}{}", package.ID, package.VersionText, package.Bundled ? " (bundled)" : "");
             return Runtime(*module);
         }
-        logLine("mods: no runtime in {}; running without fixes and mods", runner.Options.Mods.string());
+        LogLine("mods: no runtime in {}; running without fixes and mods", runner.Options.Mods.string());
         return std::nullopt;
     }
 
     Runtime::Runtime(Runtime&& other) noexcept :
-        m_Module(std::exchange(other.m_Module, nullptr))
+        module(std::exchange(other.module, nullptr))
     {
     }
 
     Runtime::~Runtime()
     {
-        if (m_Module)
+        if (module)
         {
-            m_Module->Stop();
+            module->Stop();
         }
     }
 }

@@ -7,59 +7,59 @@
 
 namespace runner::d3d
 {
-    PushBuffer::PushBuffer(bkrnl::Kernel& kernel, nv2a::GPUThread& gpu) :
-        m_Kernel(kernel),
-        m_GPU(gpu)
+    PushBuffer::PushBuffer(bkrnl::Kernel& guestKernel, nv2a::GPUThread& gpuThread) :
+        kernel(guestKernel),
+        gpu(gpuThread)
     {
     }
 
     PushBuffer::~PushBuffer()
     {
-        if (m_Base)
+        if (base)
         {
-            m_Kernel.freeContiguous(m_Base);
+            kernel.FreeContiguous(base);
         }
     }
 
-    bool PushBuffer::allocate(std::uint32_t size)
+    bool PushBuffer::Allocate(std::uint32_t requested)
     {
-        const std::uint32_t rounded = (std::max(size, 2 * Slack) + 0xFFF) & ~0xFFFu;
-        const bjit::guest::Address base = m_Kernel.allocateContiguous(rounded);
-        if (!base)
+        const std::uint32_t rounded = (std::max(requested, 2 * Slack) + 0xFFF) & ~0xFFFu;
+        const bjit::guest::Address allocated = kernel.AllocateContiguous(rounded);
+        if (!allocated)
         {
             return false;
         }
-        if (m_Base)
+        if (base)
         {
-            m_Kernel.freeContiguous(m_Base);
+            kernel.FreeContiguous(base);
         }
-        m_Base = base;
-        m_Size = rounded;
-        m_Read = base;
+        base = allocated;
+        size = rounded;
+        read = allocated;
         return true;
     }
 
-    void PushBuffer::execute(bjit::guest::Address push)
+    void PushBuffer::Execute(bjit::guest::Address push)
     {
-        if (push < m_Read || push > limit())
+        if (push < read || push > GetLimit())
         {
-            logLine("d3d: push pointer {:#010x} outside push buffer {:#010x}-{:#010x}", push, m_Base, limit());
-            m_Read = push;
+            LogLine("d3d: push pointer {:#010x} outside push buffer {:#010x}-{:#010x}", push, base, GetLimit());
+            read = push;
             return;
         }
-        m_GPU.execute(std::span(bjit::guest::ToPointer<const std::uint32_t>(m_Read), (push - m_Read) / 4));
-        m_Read = push;
+        gpu.Execute(std::span(bjit::guest::ToPointer<const std::uint32_t>(read), (push - read) / 4));
+        read = push;
     }
 
-    bjit::guest::Address PushBuffer::makeSpace(bjit::guest::Address push, std::uint32_t bytes)
+    bjit::guest::Address PushBuffer::MakeSpace(bjit::guest::Address push, std::uint32_t bytes)
     {
-        execute(push);
-        m_GPU.restart();
-        if (bytes > m_Size - Slack && !allocate(bytes + Slack))
+        Execute(push);
+        gpu.Restart();
+        if (bytes > size - Slack && !Allocate(bytes + Slack))
         {
-            logLine("d3d: push buffer allocation failed, {} bytes", bytes + Slack);
+            LogLine("d3d: push buffer allocation failed, {} bytes", bytes + Slack);
         }
-        m_Read = m_Base;
-        return m_Base;
+        read = base;
+        return base;
     }
 }

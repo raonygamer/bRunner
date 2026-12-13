@@ -14,5 +14,5 @@ namespace runner::platform
         bool AVX512BW = false;
     };
 
-    RUNNER_API const CPUFeatures& cpuFeatures() noexcept;
+    RUNNER_API const CPUFeatures& GetCPUFeatures() noexcept;
 }

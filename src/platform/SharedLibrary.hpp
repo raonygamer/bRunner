@@ -12,7 +12,7 @@ namespace runner::platform
     {
     public:
         // Loads the library at path, or says why it cannot.
-        static std::expected<SharedLibrary, std::string> open(const std::filesystem::path& path);
+        static std::expected<SharedLibrary, std::string> Open(const std::filesystem::path& path);
 
         SharedLibrary(SharedLibrary&& other) noexcept;
         SharedLibrary& operator=(SharedLibrary&& other) noexcept;
@@ -22,28 +22,28 @@ namespace runner::platform
         ~SharedLibrary();
 
         // The function the library exports as name, or null.
-        template <typename Function>
-        Function function(std::string_view name) const
+        template <typename FunctionPointer>
+        FunctionPointer FindFunction(std::string_view name) const
         {
-            return reinterpret_cast<Function>(address(name));
+            return reinterpret_cast<FunctionPointer>(FindAddress(name));
         }
 
         // Keeps the library loaded until the process exits, for code of it that stays in use:
         // hooks, functions bound to the title's. Its functions are no longer looked up after.
-        void keep() noexcept;
+        void Keep() noexcept;
 
         // This system as mods' manifests name it in their "executables": "linux" or "windows".
-        static std::string_view systemName() noexcept;
+        static std::string_view GetSystemName() noexcept;
 
     private:
-        explicit SharedLibrary(void* handle) noexcept :
-            m_Handle(handle)
+        explicit SharedLibrary(void* loaded) noexcept :
+            handle(loaded)
         {
         }
 
         using Address = void (*)();
-        Address address(std::string_view name) const;
+        Address FindAddress(std::string_view name) const;
 
-        void* m_Handle = nullptr;
+        void* handle = nullptr;
     };
 }

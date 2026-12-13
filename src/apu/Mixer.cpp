@@ -46,7 +46,7 @@ namespace runner::apu
 
         // A 3D voice's level in a bin (DSOUND 0x21E94D): the crosstalk pairs take their
         // shares, every bin the distance attenuation. Left and right come from the HRTF.
-        float binScale(const Placement& placement, std::uint32_t bin) noexcept
+        float BinScale(const Placement& placement, std::uint32_t bin) noexcept
         {
             if (!placement.On)
             {
@@ -66,7 +66,7 @@ namespace runner::apu
         // The row of a voice channel's level. A mono 3D voice leaves the HRTF as two ears: the
         // left ear feeds the left crosstalk bins, the right ear the right ones; every other
         // bin hears the voice as it is.
-        std::uint32_t rowOf(const Placement& placement, const Voice& voice, std::uint32_t channel, std::uint32_t bin) noexcept
+        std::uint32_t RowOf(const Placement& placement, const Voice& voice, std::uint32_t channel, std::uint32_t bin) noexcept
         {
             if (!placement.On || voice.Format.Channels != 1)
             {
@@ -85,20 +85,20 @@ namespace runner::apu
 
         // Bins that reach one speaker add up, as the voice processor and the effects add
         // into the bins.
-        void placeBin(std::uint32_t bin, float gain, float* row) noexcept
+        void PlaceBin(std::uint32_t bin, float gain, float* row) noexcept
         {
             const bool inverted = (InvertedBins >> bin & 1) != 0;
             row[BinSpeaker[bin]] += inverted ? -gain : gain;
         }
 
-        void pushEar(Voice::State& state, float x) noexcept
+        void PushEar(Voice::State& state, float x) noexcept
         {
             state.Ear[state.EarPosition % Voice::State::EarLength] = x;
             state.EarPosition++;
         }
 
         // The ear further from the sound reads the voice's recent samples later.
-        float earAt(const Voice::State& state, float delay) noexcept
+        float EarAt(const Voice::State& state, float delay) noexcept
         {
             const float back = std::max(delay, 0.0f);
             const auto whole = static_cast<std::uint32_t>(back);
@@ -112,47 +112,47 @@ namespace runner::apu
     Mixer::Mixer()
     {
         // Every bin but the last starts a step down.
-        m_BinHeadroom.fill(1);
-        m_BinHeadroom[MixBinCount - 1] = 0;
+        binHeadroom.fill(1);
+        binHeadroom[MixBinCount - 1] = 0;
     }
 
-    Voice& Mixer::addVoice(VoiceID id)
+    Voice& Mixer::AddVoice(VoiceID id)
     {
-        auto& voice = m_Voices[id];
+        auto& voice = voices[id];
         voice = std::make_unique<Voice>();
         return *voice;
     }
 
-    void Mixer::removeVoice(VoiceID id)
+    void Mixer::RemoveVoice(VoiceID id)
     {
-        m_Voices.erase(id);
+        voices.erase(id);
     }
 
-    Voice* Mixer::findVoice(VoiceID id)
+    Voice* Mixer::FindVoice(VoiceID id)
     {
-        const auto found = m_Voices.find(id);
-        return found == m_Voices.end() ? nullptr : found->second.get();
+        const auto found = voices.find(id);
+        return found == voices.end() ? nullptr : found->second.get();
     }
 
-    void Mixer::startSynchronized()
+    void Mixer::StartSynchronized()
     {
-        for (auto& [id, voice] : m_Voices)
+        for (auto& [id, voice] : voices)
         {
             voice->Synchronized = false;
         }
     }
 
-    void Mixer::setBinHeadroom(std::uint32_t bin, std::uint32_t steps) noexcept
+    void Mixer::SetBinHeadroom(std::uint32_t bin, std::uint32_t steps) noexcept
     {
         if (bin < MixBinCount)
         {
-            m_BinHeadroom[bin] = static_cast<std::uint8_t>(steps & 7);
+            binHeadroom[bin] = static_cast<std::uint8_t>(steps & 7);
         }
     }
 
     // The gain of each row on each speaker and into the reverb. A hardware voice holds two
     // channels and owns a run of bins, which alternate between them.
-    Gains Mixer::levelsOf(const Voice& voice, const Placement& placement) const
+    Gains Mixer::LevelsOf(const Voice& voice, const Placement& placement) const
     {
         static constexpr std::uint8_t FrontPair[2] = { 0, 1 };
         const std::uint8_t* const bins = voice.BinCount ? voice.Bins.data() : FrontPair;
@@ -175,11 +175,11 @@ namespace runner::apu
             for (std::uint32_t slot = channel; slot < perVoice && slot < count; slot += step)
             {
                 const std::uint32_t bin = bins[slot];
-                const float gain = gainOf(voice.BinVolumes[bin]) * voice.Volume * voice.Headroom * binScale(placement, bin);
-                const std::uint32_t row = rowOf(placement, voice, channel, bin);
+                const float gain = GainOf(voice.BinVolumes[bin]) * voice.Volume * voice.Headroom * BinScale(placement, bin);
+                const std::uint32_t row = RowOf(placement, voice, channel, bin);
                 if (ReverbBins >> bin & 1)
                 {
-                    gains.Send[row] += std::ldexp(gain, -m_BinHeadroom[bin]);
+                    gains.Send[row] += std::ldexp(gain, -binHeadroom[bin]);
                     continue;
                 }
                 if (speakers && BinSpeaker[bin] == NoSpeaker)
@@ -189,7 +189,7 @@ namespace runner::apu
                 float* const out = gains.Out[row];
                 if (speakers)
                 {
-                    placeBin(bin, gain, out);
+                    PlaceBin(bin, gain, out);
                     continue;
                 }
                 // A voice with no speaker bin plays on the front pair.
@@ -217,7 +217,7 @@ namespace runner::apu
 
     // The decoded ADPCM block at title address block. A frame between two blocks reads
     // both, so the one before stays too.
-    const std::int16_t* Mixer::decodedBlock(Voice& voice, std::int64_t block)
+    const std::int16_t* Mixer::DecodedBlock(Voice& voice, std::int64_t block)
     {
         Voice::State& state = voice.Mix;
         if (block == state.Block)
@@ -228,7 +228,7 @@ namespace runner::apu
         if (block != state.SpareBlock)
         {
             const std::uint32_t channels = std::min<std::uint32_t>(voice.Format.Channels, 8);
-            decodeADPCMBlock(bjit::guest::ToPointer<const std::uint8_t>(static_cast<bjit::guest::Address>(block)), channels, state.Decoded[state.Slot ^ 1]);
+            DecodeADPCMBlock(bjit::guest::ToPointer<const std::uint8_t>(static_cast<bjit::guest::Address>(block)), channels, state.Decoded[state.Slot ^ 1]);
         }
         state.SpareBlock = before;
         state.Block = block;
@@ -237,7 +237,7 @@ namespace runner::apu
         return state.Decoded[state.Slot];
     }
 
-    float Mixer::sample(Voice& voice, bjit::guest::Address data, std::uint32_t frame, std::uint32_t channel)
+    float Mixer::Sample(Voice& voice, bjit::guest::Address data, std::uint32_t frame, std::uint32_t channel)
     {
         const SampleFormat& format = voice.Format;
         channel = std::min<std::uint32_t>(channel, format.Channels - 1);
@@ -245,7 +245,7 @@ namespace runner::apu
         {
         case Encoding::XboxADPCM: {
             const std::int64_t block = std::int64_t(data) + std::int64_t(frame / ADPCMFrames) * ADPCMBlockBytes * format.Channels;
-            return float(decodedBlock(voice, block)[(frame % ADPCMFrames) * format.Channels + channel]) / 32768.0f;
+            return float(DecodedBlock(voice, block)[(frame % ADPCMFrames) * format.Channels + channel]) / 32768.0f;
         }
         case Encoding::PCM8:
             return float(bjit::guest::Load<std::uint8_t>(data + frame * format.BlockAlign + channel) - 128) / 128.0f;
@@ -257,16 +257,16 @@ namespace runner::apu
 
     // The stream's two channels at its position, between this frame and the next. Packets
     // finished on the way are played; false once it has run dry.
-    bool Mixer::streamFrame(VoiceID id, Voice& voice, float samples[2])
+    bool Mixer::StreamFrame(VoiceID id, Voice& voice, float samples[2])
     {
         auto frame = static_cast<std::uint32_t>(voice.Position);
-        while (!voice.Packets.empty() && frame >= voice.framesOf(voice.Packets.front().Size))
+        while (!voice.Packets.empty() && frame >= voice.FramesOf(voice.Packets.front().Size))
         {
-            voice.Position -= voice.framesOf(voice.Packets.front().Size);
+            voice.Position -= voice.FramesOf(voice.Packets.front().Size);
             voice.Packets.pop_front();
-            if (m_PacketListener)
+            if (packetListener)
             {
-                m_PacketListener->packetPlayed(id);
+                packetListener->PacketPlayed(id);
             }
             frame = static_cast<std::uint32_t>(voice.Position);
         }
@@ -275,7 +275,7 @@ namespace runner::apu
             voice.Position = 0;
             if (voice.Ending)
             {
-                voice.deactivate();
+                voice.Deactivate();
             }
             return false;
         }
@@ -284,15 +284,15 @@ namespace runner::apu
         const std::uint32_t channels = std::min<std::uint32_t>(voice.Format.Channels, 2);
         for (std::uint32_t channel = 0; channel < channels; channel++)
         {
-            const float now = sample(voice, packet.Data, frame, channel);
+            const float now = Sample(voice, packet.Data, frame, channel);
             float next = now;
-            if (frame + 1 < voice.framesOf(packet.Size))
+            if (frame + 1 < voice.FramesOf(packet.Size))
             {
-                next = sample(voice, packet.Data, frame + 1, channel);
+                next = Sample(voice, packet.Data, frame + 1, channel);
             }
             else if (voice.Packets.size() > 1)
             {
-                next = sample(voice, voice.Packets[1].Data, 0, channel);
+                next = Sample(voice, voice.Packets[1].Data, 0, channel);
             }
             samples[channel] = now + (next - now) * t;
         }
@@ -305,7 +305,7 @@ namespace runner::apu
 
     // The buffer's two channels at its position, looping or stopping at the end of its
     // region; false once stopped.
-    bool Mixer::bufferFrame(Voice& voice, const Region& region, float samples[2])
+    bool Mixer::BufferFrame(Voice& voice, const Region& region, float samples[2])
     {
         auto frame = static_cast<std::uint32_t>(voice.Position);
         if (frame >= region.End)
@@ -338,8 +338,8 @@ namespace runner::apu
         const std::uint32_t channels = std::min<std::uint32_t>(voice.Format.Channels, 2);
         for (std::uint32_t channel = 0; channel < channels; channel++)
         {
-            const float now = sample(voice, base, frame, channel);
-            samples[channel] = now + (sample(voice, base, next, channel) - now) * t;
+            const float now = Sample(voice, base, frame, channel);
+            samples[channel] = now + (Sample(voice, base, next, channel) - now) * t;
         }
         if (channels == 1)
         {
@@ -348,13 +348,13 @@ namespace runner::apu
         return true;
     }
 
-    void Mixer::mixVoice(VoiceID id, Voice& voice, float* out, float* send, std::uint32_t frames)
+    void Mixer::MixVoice(VoiceID id, Voice& voice, float* out, float* reverbSend, std::uint32_t frames)
     {
         Voice::State& state = voice.Mix;
-        const Placement placement = placeVoice(voice, m_Listener, m_Surround, m_Headphones);
-        const Gains gains = levelsOf(voice, placement);
+        const Placement placement = PlaceVoice(voice, listener, surround, headphones);
+        const Gains gains = LevelsOf(voice, placement);
         const bool ears = placement.On && voice.Format.Channels == 1;
-        const float delay = interauralDelay(placement.Azimuth, m_Surround);
+        const float delay = InterauralDelay(placement.Azimuth, surround);
         // 3D levels follow the listener once a title frame; ramped across the block, so that
         // a fast turn does not click.
         if (!state.HasLevels)
@@ -387,8 +387,8 @@ namespace runner::apu
         Region region{};
         if (!voice.Stream)
         {
-            region.Start = voice.Looping ? voice.framesOf(voice.LoopStart) : 0;
-            region.End = voice.framesOf(voice.Looping ? voice.LoopStart + voice.LoopLength : voice.PlayLength);
+            region.Start = voice.Looping ? voice.FramesOf(voice.LoopStart) : 0;
+            region.End = voice.FramesOf(voice.Looping ? voice.LoopStart + voice.LoopLength : voice.PlayLength);
         }
         const double pitch = double(voice.Frequency ? voice.Frequency : voice.Format.Rate) / MixRate;
         // The title may have rewritten sample memory since the last block: a block left
@@ -398,19 +398,19 @@ namespace runner::apu
         for (std::uint32_t i = 0; i < frames; i++)
         {
             float samples[GainRows] = {};
-            if (!(voice.Stream ? streamFrame(id, voice, samples) : bufferFrame(voice, region, samples)))
+            if (!(voice.Stream ? StreamFrame(id, voice, samples) : BufferFrame(voice, region, samples)))
             {
                 break;
             }
             // Before the ears, the bins and the reverb send, as the voice processor does.
-            voice.Filter.run(samples, voice.Format.Channels);
+            voice.Filter.Run(samples, voice.Format.Channels);
             samples[DryRow] = samples[0];
             if (ears)
             {
                 state.Delay += delayStep;
-                pushEar(state, samples[0]);
-                samples[LeftEar] = earAt(state, state.Delay);
-                samples[RightEar] = earAt(state, -state.Delay);
+                PushEar(state, samples[0]);
+                samples[LeftEar] = EarAt(state, state.Delay);
+                samples[RightEar] = EarAt(state, -state.Delay);
             }
             float* const frame = out + std::size_t(i) * SpeakerCount;
             for (std::uint32_t k = 0; k < lanes.OutCount; k++)
@@ -423,7 +423,7 @@ namespace runner::apu
             {
                 Lane& lane = lanes.Send[k];
                 lane.Gain += lane.Step;
-                send[i] += samples[lane.Row] * lane.Gain;
+                reverbSend[i] += samples[lane.Row] * lane.Gain;
             }
             voice.Position += pitch;
         }
@@ -431,50 +431,50 @@ namespace runner::apu
         state.Delay = delay;
     }
 
-    void Mixer::render(std::span<float> frames, std::uint32_t channels)
+    void Mixer::Render(std::span<float> frames, std::uint32_t channels)
     {
         const std::size_t count = frames.size() / channels;
-        if (m_Mix.size() < count * SpeakerCount)
+        if (mix.size() < count * SpeakerCount)
         {
-            m_Mix.resize(count * SpeakerCount);
-            m_Send.resize(count);
+            mix.resize(count * SpeakerCount);
+            send.resize(count);
         }
-        std::fill_n(m_Mix.begin(), count * SpeakerCount, 0.0f);
-        std::fill_n(m_Send.begin(), count, 0.0f);
-        bool mono = false;
+        std::fill_n(mix.begin(), count * SpeakerCount, 0.0f);
+        std::fill_n(send.begin(), count, 0.0f);
+        bool monoOutput = false;
         {
-            std::scoped_lock lock(m_Mutex);
-            mono = m_Mono;
-            for (auto& [id, voice] : m_Voices)
+            std::scoped_lock lock(mutex);
+            monoOutput = mono;
+            for (auto& [id, voice] : voices)
             {
                 if (voice->Paused || voice->Synchronized || (!voice->Stream && !voice->Playing))
                 {
                     continue;
                 }
-                mixVoice(id, *voice, m_Mix.data(), m_Send.data(), static_cast<std::uint32_t>(count));
+                MixVoice(id, *voice, mix.data(), send.data(), static_cast<std::uint32_t>(count));
             }
-            m_Reverb.run(std::span(m_Send.data(), count), std::span(m_Mix.data(), count * SpeakerCount));
+            reverb.Run(std::span(send.data(), count), std::span(mix.data(), count * SpeakerCount));
         }
         // The output clips once, after the speakers are summed.
         for (std::size_t i = 0; i < count; i++)
         {
-            const float* const mix = m_Mix.data() + i * SpeakerCount;
+            const float* const speakers = mix.data() + i * SpeakerCount;
             float* const out = frames.data() + i * channels;
             if (channels >= SpeakerCount)
             {
                 for (std::uint32_t c = 0; c < channels; c++)
                 {
-                    out[c] = c < SpeakerCount ? std::clamp(mix[c], -1.0f, 1.0f) : 0.0f;
+                    out[c] = c < SpeakerCount ? std::clamp(speakers[c], -1.0f, 1.0f) : 0.0f;
                 }
                 continue;
             }
-            const float left = mix[FrontLeft] + CentreFold * mix[Centre] + BackFold * mix[BackLeft];
-            const float right = mix[FrontRight] + CentreFold * mix[Centre] + BackFold * mix[BackRight];
+            const float left = speakers[FrontLeft] + CentreFold * speakers[Centre] + BackFold * speakers[BackLeft];
+            const float right = speakers[FrontRight] + CentreFold * speakers[Centre] + BackFold * speakers[BackRight];
             const float both = 0.5f * (left + right);
-            out[0] = std::clamp(mono || channels == 1 ? both : left, -1.0f, 1.0f);
+            out[0] = std::clamp(monoOutput || channels == 1 ? both : left, -1.0f, 1.0f);
             if (channels > 1)
             {
-                out[1] = std::clamp(mono ? both : right, -1.0f, 1.0f);
+                out[1] = std::clamp(monoOutput ? both : right, -1.0f, 1.0f);
             }
         }
     }

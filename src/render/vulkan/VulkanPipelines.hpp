@@ -47,31 +47,31 @@ namespace runner::render
             std::filesystem::path Directory;
         };
 
-        VulkanPipelines(const VulkanLoader& vulkan, const Settings& settings);
+        VulkanPipelines(const VulkanLoader& loader, const Settings& deviceSettings);
         // Waits for the workers, then saves the cache and the records.
         ~VulkanPipelines();
         VulkanPipelines(const VulkanPipelines&) = delete;
         VulkanPipelines& operator=(const VulkanPipelines&) = delete;
 
         // A shader made from code, which recorded pipelines may now be made with.
-        void addShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code, ShaderStage stage);
+        void AddShader(ShaderHandle shader, VkShaderModule module, std::span<const std::uint32_t> code, ShaderStage stage);
         // Makes the library of a fallback shader on the workers.
-        void prepareFallback(ShaderHandle shader);
+        void PrepareFallback(ShaderHandle shader);
         // Forgets a shader. Returns the pipelines made from it, which the caller destroys once
         // the GPU is done with them; no worker uses the shader's module any more.
-        std::vector<VkPipeline> removeShader(ShaderHandle shader);
+        std::vector<VkPipeline> RemoveShader(ShaderHandle shader);
         // The pipeline for description; null where it cannot be made, which is kept so that
         // it is not tried again. With wait, it is made now unless a worker has; without, it
         // is left to the workers, first among their work, and is null until they have made
         // it.
-        VkPipeline pipeline(const PipelineDescription& description, bool wait);
+        VkPipeline Pipeline(const PipelineDescription& description, bool wait);
         // A pipeline for description, whose shaders are fallback shaders, linked now from
         // libraries; null without libraries.
-        VkPipeline linked(const PipelineDescription& description);
+        VkPipeline Linked(const PipelineDescription& description);
 
-        bool libraries() const noexcept
+        bool HasLibraries() const noexcept
         {
-            return m_Settings.Libraries;
+            return settings.Libraries;
         }
 
     private:
@@ -111,7 +111,7 @@ namespace runner::render
         {
             std::size_t operator()(const PipelineDescription& description) const noexcept
             {
-                return hashOf(description);
+                return HashOf(description);
             }
         };
 
@@ -140,47 +140,47 @@ namespace runner::render
 
         struct Parts;
 
-        VkPipeline create(const VkGraphicsPipelineCreateInfo& info, const char* what) const;
+        VkPipeline Create(const VkGraphicsPipelineCreateInfo& info, const char* what) const;
         // Makes entry's pipeline, or library's; any thread.
-        void make(Entry& entry) const;
-        void make(Library& library) const;
+        void Make(Entry& entry) const;
+        void Make(Library& library) const;
         // Makes entry's pipeline here, or waits for the worker making it.
-        template <typename Work>
-        void finish(Work& work) const;
+        template <typename WorkItem>
+        void Finish(WorkItem& work) const;
         // The library of a description's vertex input state, or of its output state.
-        VkPipeline inputLibrary(const PipelineDescription& description);
-        VkPipeline outputLibrary(const PipelineDescription& description);
+        VkPipeline InputLibrary(const PipelineDescription& description);
+        VkPipeline OutputLibrary(const PipelineDescription& description);
         // A new entry for description, null where its shaders are gone.
-        Entry* addEntry(const PipelineDescription& description, Progress state);
-        void work(std::stop_token stop);
-        void loadRecords();
-        void saveRecords() const;
-        void loadCache();
-        void saveCache() const;
+        Entry* AddEntry(const PipelineDescription& description, Progress state);
+        void RunWorker(std::stop_token stop);
+        void LoadRecords();
+        void SaveRecords() const;
+        void LoadCache();
+        void SaveCache() const;
 
-        const VulkanLoader& m_Vulkan;
-        Settings m_Settings;
-        VkPipelineCache m_Cache = VK_NULL_HANDLE;
-        std::unordered_map<PipelineDescription, std::unique_ptr<Entry>, PipelineHash> m_Entries;
-        std::unordered_map<std::uint32_t, Shader> m_Shaders;
+        const VulkanLoader& vulkan;
+        Settings settings;
+        VkPipelineCache cache = VK_NULL_HANDLE;
+        std::unordered_map<PipelineDescription, std::unique_ptr<Entry>, PipelineHash> entries;
+        std::unordered_map<std::uint32_t, Shader> shaders;
         // The last shader added with each content.
-        std::unordered_map<std::uint64_t, ShaderHandle> m_ShadersByHash;
+        std::unordered_map<std::uint64_t, ShaderHandle> shadersByHash;
 
         // Records of this run and earlier ones, each marked when this run made its
         // pipeline, and the earlier ones still waiting for a shader, by each of their
         // shaders.
-        std::unordered_map<Record, bool, RecordHash> m_Records;
-        std::unordered_multimap<std::uint64_t, Record> m_Waiting;
+        std::unordered_map<Record, bool, RecordHash> records;
+        std::unordered_multimap<std::uint64_t, Record> waiting;
 
-        std::unordered_map<std::uint32_t, std::unique_ptr<Library>> m_Libraries;
-        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_InputLibraries;
-        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_OutputLibraries;
-        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> m_Linked;
+        std::unordered_map<std::uint32_t, std::unique_ptr<Library>> libraries;
+        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> inputLibraries;
+        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> outputLibraries;
+        std::unordered_map<PipelineDescription, VkPipeline, PipelineHash> linked;
 
-        std::mutex m_QueueMutex;
-        std::condition_variable_any m_QueueChanged;
-        std::deque<Job> m_Queue;
+        std::mutex queueMutex;
+        std::condition_variable_any queueChanged;
+        std::deque<Job> queue;
         // Last, so that the workers stop before the rest goes.
-        std::vector<std::jthread> m_Workers;
+        std::vector<std::jthread> workers;
     };
 }

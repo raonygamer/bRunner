@@ -8,20 +8,20 @@ namespace runner::game
 {
     namespace
     {
-        char lower(char c) noexcept
+        char Lower(char c) noexcept
         {
             return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
         }
 
-        bool sameName(std::string_view a, std::string_view b) noexcept
+        bool SameName(std::string_view a, std::string_view b) noexcept
         {
             return std::ranges::equal(a, b, [](char x, char y)
             {
-                return lower(x) == lower(y);
+                return Lower(x) == Lower(y);
             });
         }
 
-        bool isExecutable(const std::filesystem::path& path)
+        bool IsExecutable(const std::filesystem::path& path)
         {
             std::string extension = path.extension().string();
             std::ranges::transform(extension, extension.begin(), [](unsigned char c)
@@ -32,58 +32,58 @@ namespace runner::game
         }
     }
 
-    bjit::Result<GameDisc> GameDisc::open(const std::filesystem::path& game)
+    bjit::Result<GameDisc> GameDisc::Open(const std::filesystem::path& game)
     {
         GameDisc disc;
         std::error_code error;
         if (std::filesystem::is_directory(game, error))
         {
-            disc.m_Folder = game;
-            disc.m_Executable = game / "default.xbe";
+            disc.folder = game;
+            disc.executable = game / "default.xbe";
             return disc;
         }
-        if (isExecutable(game))
+        if (IsExecutable(game))
         {
-            disc.m_Folder = game.parent_path();
-            disc.m_Executable = game;
+            disc.folder = game.parent_path();
+            disc.executable = game;
             return disc;
         }
-        auto image = bkrnl::DiscImage::open(game);
+        auto image = bkrnl::DiscImage::Open(game);
         if (!image)
         {
             return std::unexpected(std::move(image.error()));
         }
-        disc.m_Image = std::move(*image);
+        disc.image = std::move(*image);
         return disc;
     }
 
-    bjit::Result<void> GameDisc::loadExecutable(bjit::guest::Machine& recompiler) const
+    bjit::Result<void> GameDisc::LoadExecutable(bjit::guest::Machine& machine) const
     {
-        if (!m_Image)
+        if (!image)
         {
-            return recompiler.LoadXBE(m_Executable);
+            return machine.LoadXBE(executable);
         }
-        auto file = m_Image->readFile("default.xbe");
+        auto file = image->ReadFile("default.xbe");
         if (!file)
         {
             return std::unexpected(std::move(file.error()));
         }
-        auto executable = bjit::xbe::File::Parse(std::move(*file));
-        if (!executable)
+        auto parsed = bjit::xbe::File::Parse(std::move(*file));
+        if (!parsed)
         {
-            return std::unexpected(std::move(executable.error()));
+            return std::unexpected(std::move(parsed.error()));
         }
-        return recompiler.LoadXBE(std::move(*executable));
+        return machine.LoadXBE(std::move(*parsed));
     }
 
-    bool GameDisc::contains(std::string_view path) const
+    bool GameDisc::Contains(std::string_view path) const
     {
-        if (m_Image)
+        if (image)
         {
-            return m_Image->contains(path);
+            return image->Contains(path);
         }
         // The extracted files keep the disc's names, in whatever case they were written.
-        std::filesystem::path at = m_Folder;
+        std::filesystem::path at = folder;
         std::error_code error;
         while (!path.empty())
         {
@@ -101,7 +101,7 @@ namespace runner::game
             }
             const auto found = std::ranges::find_if(entries, [component](const std::filesystem::directory_entry& entry)
             {
-                return sameName(entry.path().filename().string(), component);
+                return SameName(entry.path().filename().string(), component);
             });
             if (found == std::filesystem::directory_iterator())
             {
@@ -109,6 +109,6 @@ namespace runner::game
             }
             at = found->path();
         }
-        return at != m_Folder && std::filesystem::is_regular_file(at, error);
+        return at != folder && std::filesystem::is_regular_file(at, error);
     }
 }

@@ -24,17 +24,17 @@ namespace runner::nv2a
     class RUNNER_API VertexCache
     {
     public:
-        VertexCache(render::Renderer& renderer, MemoryWatch& watch);
+        VertexCache(render::Renderer& hostRenderer, MemoryWatch& writeWatch);
         ~VertexCache();
         VertexCache(const VertexCache&) = delete;
         VertexCache& operator=(const VertexCache&) = delete;
 
         // A buffer holding the array that starts at array, as far as [address, address +
         // size), with the offset of address in it; none where the draw streams the range.
-        std::optional<render::VertexBufferRange> buffer(bjit::guest::Address array, bjit::guest::Address address, std::size_t size, std::uint64_t frame);
+        std::optional<render::VertexBufferRange> Buffer(bjit::guest::Address array, bjit::guest::Address address, std::size_t size, std::uint64_t frame);
 
         // Destroys copies unused for a while; called once a frame.
-        void sweep(std::uint64_t frame);
+        void Sweep(std::uint64_t frame);
 
     private:
         struct Entry
@@ -55,12 +55,12 @@ namespace runner::nv2a
             std::uint64_t UsedFrame = 0;
         };
 
-        void release(Entry& entry);
+        void Release(Entry& entry);
 
-        render::Renderer& m_Renderer;
-        MemoryWatch& m_Watch;
-        std::unordered_map<bjit::guest::Address, Entry> m_Entries;
+        render::Renderer& renderer;
+        MemoryWatch& watch;
+        std::unordered_map<bjit::guest::Address, Entry> entries;
         // Cleared when the renderer makes no buffers.
-        bool m_Buffers = true;
+        bool buffers = true;
     };
 }

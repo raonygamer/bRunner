@@ -8,7 +8,11 @@ namespace runner::nv2a::hashing
 {
     namespace
     {
-        [[gnu::target("avx2")]] __m256i mixAVX2(__m256i hash, __m256i words) noexcept
+        /// Steps four lanes by one word each, as Mix does.
+        /// @param hash The four lanes' hashes.
+        /// @param words The next word of each lane.
+        /// @return The four new hashes.
+        [[gnu::target("avx2")]] __m256i MixAVX2(__m256i hash, __m256i words) noexcept
         {
             const __m256i primeLow = _mm256_set1_epi64x(PrimeLow);
             hash = _mm256_xor_si256(hash, words);
@@ -17,7 +21,11 @@ namespace runner::nv2a::hashing
             return _mm256_xor_si256(product, _mm256_srli_epi64(product, 29));
         }
 
-        [[gnu::target("avx2")]] std::uint64_t hashAVX2(const std::byte* bytes, std::size_t size) noexcept
+        /// The AVX2 path: the lanes in eight 256-bit vectors.
+        /// @param bytes The first byte of the data.
+        /// @param size The data's length in bytes.
+        /// @return The hash, the same as HashScalar's.
+        [[gnu::target("avx2")]] std::uint64_t HashAVX2(const std::byte* bytes, std::size_t size) noexcept
         {
             constexpr std::size_t VectorCount = LaneCount / 4;
             __m256i lanes[VectorCount];
@@ -31,7 +39,7 @@ namespace runner::nv2a::hashing
             {
                 for (std::size_t vector = 0; vector < VectorCount; vector++)
                 {
-                    lanes[vector] = mixAVX2(lanes[vector], _mm256_loadu_si256(reinterpret_cast<const __m256i*>(bytes + offset + vector * 32)));
+                    lanes[vector] = MixAVX2(lanes[vector], _mm256_loadu_si256(reinterpret_cast<const __m256i*>(bytes + offset + vector * 32)));
                 }
             }
             std::uint64_t folded[LaneCount];
@@ -39,10 +47,14 @@ namespace runner::nv2a::hashing
             {
                 _mm256_storeu_si256(reinterpret_cast<__m256i*>(folded + vector * 4), lanes[vector]);
             }
-            return finish(folded, bytes, offset, size);
+            return Finish(folded, bytes, offset, size);
         }
 
-        [[gnu::target("avx512f")]] __m512i mixAVX512(__m512i hash, __m512i words) noexcept
+        /// Steps eight lanes by one word each, as Mix does.
+        /// @param hash The eight lanes' hashes.
+        /// @param words The next word of each lane.
+        /// @return The eight new hashes.
+        [[gnu::target("avx512f")]] __m512i MixAVX512(__m512i hash, __m512i words) noexcept
         {
             const __m512i primeLow = _mm512_set1_epi64(PrimeLow);
             hash = _mm512_xor_si512(hash, words);
@@ -51,7 +63,11 @@ namespace runner::nv2a::hashing
             return _mm512_xor_si512(product, _mm512_srli_epi64(product, 29));
         }
 
-        [[gnu::target("avx512f")]] std::uint64_t hashAVX512(const std::byte* bytes, std::size_t size) noexcept
+        /// The AVX-512F path: the lanes in four 512-bit vectors.
+        /// @param bytes The first byte of the data.
+        /// @param size The data's length in bytes.
+        /// @return The hash, the same as HashScalar's.
+        [[gnu::target("avx512f")]] std::uint64_t HashAVX512(const std::byte* bytes, std::size_t size) noexcept
         {
             constexpr std::size_t VectorCount = LaneCount / 8;
             const __m512i steps = _mm512_setr_epi64(0, 1, 2, 3, 4, 5, 6, 7);
@@ -65,7 +81,7 @@ namespace runner::nv2a::hashing
             {
                 for (std::size_t vector = 0; vector < VectorCount; vector++)
                 {
-                    lanes[vector] = mixAVX512(lanes[vector], _mm512_loadu_si512(bytes + offset + vector * 64));
+                    lanes[vector] = MixAVX512(lanes[vector], _mm512_loadu_si512(bytes + offset + vector * 64));
                 }
             }
             std::uint64_t folded[LaneCount];
@@ -73,19 +89,19 @@ namespace runner::nv2a::hashing
             {
                 _mm512_storeu_si512(folded + vector * 8, lanes[vector]);
             }
-            return finish(folded, bytes, offset, size);
+            return Finish(folded, bytes, offset, size);
         }
     }
 
-    HashFunction architectureHash(HashPath path) noexcept
+    HashFunction ArchitectureHash(HashPath path) noexcept
     {
-        const platform::CPUFeatures& features = platform::cpuFeatures();
+        const platform::CPUFeatures& features = platform::GetCPUFeatures();
         switch (path)
         {
         case HashPath::AVX2:
-            return features.AVX2 ? hashAVX2 : nullptr;
+            return features.AVX2 ? HashAVX2 : nullptr;
         case HashPath::AVX512:
-            return features.AVX512F ? hashAVX512 : nullptr;
+            return features.AVX512F ? HashAVX512 : nullptr;
         default:
             return nullptr;
         }

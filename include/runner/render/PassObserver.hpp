@@ -48,28 +48,28 @@ namespace runner::render
 
     // Sees the borders of frames and passes as the backend records them, for work that
     // belongs between them, such as upscaling before present or capturing a scene pass.
-    // Called on the render thread, in order: passBegin before the pass's first command,
-    // passEnd after its last, and present before the frame's image is shown.
+    // Called on the render thread, in order: PassBegin before the pass's first command,
+    // PassEnd after its last, and present before the frame's image is shown.
     class PassObserver
     {
     public:
-        virtual void frameBegin(Backend&, const FrameInfo&)
+        virtual void FrameBegin(Backend&, const FrameInfo&)
         {
         }
 
-        virtual void passBegin(Backend&, const PassInfo&)
+        virtual void PassBegin(Backend&, const PassInfo&)
         {
         }
 
-        virtual void passEnd(Backend&, const PassInfo&)
+        virtual void PassEnd(Backend&, const PassInfo&)
         {
         }
 
-        virtual void present(Backend&, const PresentInfo&)
+        virtual void Present(Backend&, const PresentInfo&)
         {
         }
 
-        virtual void frameEnd(Backend&, const FrameInfo&)
+        virtual void FrameEnd(Backend&, const FrameInfo&)
         {
         }
 

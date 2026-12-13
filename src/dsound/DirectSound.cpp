@@ -26,61 +26,61 @@ namespace runner::dsound
         constexpr std::uint32_t MaxMixBins = 8;
     }
 
-    void DirectSound::bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
+    void DirectSound::Bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
     {
-        m_Recompiler.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount, game::LibraryTraits);
-        m_Bound.push_back(address);
+        machine.BindFunction(address, std::move(function), bjit::guest::CallingConvention::Stdcall, argumentCount, game::LibraryTraits);
+        bound.push_back(address);
     }
 
-    DirectSound::DirectSound(bjit::guest::Machine& recompiler, bkrnl::Kernel& kernel, apu::Mixer& mixer) :
-        m_Recompiler(recompiler),
-        m_Kernel(kernel),
-        m_Mixer(mixer)
+    DirectSound::DirectSound(bjit::guest::Machine& guestMachine, bkrnl::Kernel& guestKernel, apu::Mixer& audioMixer) :
+        machine(guestMachine),
+        kernel(guestKernel),
+        mixer(audioMixer)
     {
         {
-            const auto lock = m_Mixer.lock();
-            m_Mixer.setPacketListener(this);
+            const auto lock = mixer.Lock();
+            mixer.SetPacketListener(this);
         }
-        bindDevice();
-        bindBuffers();
-        bindStreams();
+        BindDevice();
+        BindBuffers();
+        BindStreams();
     }
 
     DirectSound::~DirectSound()
     {
-        m_Recompiler.RequestStop();
-        static_cast<void>(m_Recompiler.WaitForStop());
-        for (const Address address : m_Bound)
+        machine.RequestStop();
+        static_cast<void>(machine.WaitForStop());
+        for (const Address address : bound)
         {
-            static_cast<void>(m_Recompiler.UnbindFunction(address));
+            static_cast<void>(machine.UnbindFunction(address));
         }
-        const auto lock = m_Mixer.lock();
-        m_Mixer.setPacketListener(nullptr);
-        for (const auto& [id, buffer] : m_Buffers)
+        const auto lock = mixer.Lock();
+        mixer.SetPacketListener(nullptr);
+        for (const auto& [id, buffer] : buffers)
         {
-            m_Mixer.removeVoice(id);
+            mixer.RemoveVoice(id);
             if (buffer.OwnedData)
             {
-                m_Kernel.freeContiguous(buffer.OwnedData);
+                kernel.FreeContiguous(buffer.OwnedData);
             }
-            m_Kernel.freePool(id);
+            kernel.FreePool(id);
         }
-        for (const auto& [id, stream] : m_Streams)
+        for (const auto& [id, stream] : streams)
         {
-            m_Mixer.removeVoice(id);
-            m_Kernel.freePool(id);
+            mixer.RemoveVoice(id);
+            kernel.FreePool(id);
         }
-        for (const Address memory : m_EffectsMemory)
+        for (const Address memory : effectsMemory)
         {
-            m_Kernel.freeContiguous(memory);
+            kernel.FreeContiguous(memory);
         }
-        if (m_Device)
+        if (device)
         {
-            m_Kernel.freePool(m_Device);
+            kernel.FreePool(device);
         }
     }
 
-    void DirectSound::readFormat(apu::Voice& voice, Address format)
+    void DirectSound::ReadFormat(apu::Voice& voice, Address format)
     {
         if (!format)
         {
@@ -99,34 +99,34 @@ namespace runner::dsound
         {
             if (wave.FormatTag != layout::WaveFormat::PCM)
             {
-                logLine("dsound: unsupported format {:#x}, played as PCM", wave.FormatTag);
+                LogLine("dsound: unsupported format {:#x}, played as PCM", wave.FormatTag);
             }
             to.Coding = wave.BitsPerSample == 8 ? apu::Encoding::PCM8 : apu::Encoding::PCM16;
         }
-        voice.Filter.reset();
-        voice.forgetDecoded();
+        voice.Filter.Reset();
+        voice.ForgetDecoded();
     }
 
     // A null description resends the last filter (XDK 0x21F205), so nothing changes.
-    void DirectSound::setFilter(apu::Voice& voice, Address description)
+    void DirectSound::SetFilter(apu::Voice& voice, Address description)
     {
         if (!description)
         {
             return;
         }
         const auto filter = bjit::guest::Load<layout::FilterDescription>(description);
-        if (!voice.Filter.set(filter.Mode & 3, filter.Coefficients, voice.Is3D, voice.Format.Channels))
+        if (!voice.Filter.Set(filter.Mode & 3, filter.Coefficients, voice.Is3D, voice.Format.Channels))
         {
-            static bool s_Reported = false;
-            if (!std::exchange(s_Reported, true))
+            static bool Reported = false;
+            if (!std::exchange(Reported, true))
             {
-                logLine("dsound: filter mode {} unsupported", filter.Mode & 3);
+                LogLine("dsound: filter mode {} unsupported", filter.Mode & 3);
             }
         }
     }
 
     // The voice's bins and their volumes; none listed is the front pair.
-    void DirectSound::setMixBins(apu::Voice& voice, Address mixBins)
+    void DirectSound::SetMixBins(apu::Voice& voice, Address mixBins)
     {
         voice.BinCount = 0;
         if (!mixBins)
@@ -146,7 +146,7 @@ namespace runner::dsound
     }
 
     // Volumes only; the bins stay.
-    void DirectSound::setMixBinVolumes(apu::Voice& voice, Address mixBins)
+    void DirectSound::SetMixBinVolumes(apu::Voice& voice, Address mixBins)
     {
         if (!mixBins)
         {
@@ -164,7 +164,7 @@ namespace runner::dsound
     // Effects run on the console's DSP; of those only BLACK's I3DL2 reverb is reproduced,
     // by the mixer. The description keeps the image's effect list, so that the title finds
     // its effects, and points every segment at zeroed memory.
-    Address DirectSound::describeEffectsImage(Address image, std::uint32_t size)
+    Address DirectSound::DescribeEffectsImage(Address image, std::uint32_t size)
     {
         const auto read = [&](std::uint32_t offset) -> std::uint32_t
         {
@@ -172,14 +172,14 @@ namespace runner::dsound
         };
         const std::uint32_t at = layout::EffectsImage::Description + (read(layout::EffectsImage::SkipCount0) + read(layout::EffectsImage::SkipCount1)) * 4;
         const std::uint32_t count = std::min(read(at), MaxEffects);
-        logLine("dsound: effects image, {} effects", count);
+        LogLine("dsound: effects image, {} effects", count);
         const std::uint32_t descriptionSize = sizeof(layout::EffectImageDescription) + std::max(count, 1u) * sizeof(layout::EffectMap);
-        const Address description = m_Kernel.allocateContiguous(descriptionSize);
+        const Address description = kernel.AllocateContiguous(descriptionSize);
         if (!description)
         {
             return 0;
         }
-        m_EffectsMemory.push_back(description);
+        effectsMemory.push_back(description);
         std::memset(bjit::guest::ToPointer<void>(description), 0, descriptionSize);
         bjit::guest::WriteMarks::Note(description, descriptionSize);
         bjit::guest::Store(description, layout::EffectImageDescription{ count, read(at + offsetof(layout::EffectImageDescription, TotalScratchSize)) });
@@ -191,10 +191,10 @@ namespace runner::dsound
             {
                 const std::uint32_t segmentSize = read(source + segment * sizeof(layout::EffectMap::Segment) + offsetof(layout::EffectMap::Segment, Size));
                 const std::uint32_t allocated = std::max(segmentSize, 0x40u);
-                const Address data = m_Kernel.allocateContiguous(allocated);
+                const Address data = kernel.AllocateContiguous(allocated);
                 if (data)
                 {
-                    m_EffectsMemory.push_back(data);
+                    effectsMemory.push_back(data);
                     std::memset(bjit::guest::ToPointer<void>(data), 0, allocated);
                     bjit::guest::WriteMarks::Note(data, allocated);
                 }
@@ -205,7 +205,7 @@ namespace runner::dsound
         return description;
     }
 
-    void DirectSound::runCallbacks(CallFrame& frame, std::span<const Completion> callbacks)
+    void DirectSound::RunCallbacks(CallFrame& frame, std::span<const Completion> callbacks)
     {
         for (const Completion& completion : callbacks)
         {
@@ -218,75 +218,75 @@ namespace runner::dsound
         }
     }
 
-    void DirectSound::bindDevice()
+    void DirectSound::BindDevice()
     {
-        bind(symbols::DirectSoundCreate, 3, [this](CallFrame& frame)
+        Bind(symbols::DirectSoundCreate, 3, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
-            if (!m_Device)
+            const auto lock = mixer.Lock();
+            if (!device)
             {
-                m_Device = m_Kernel.allocatePool(DeviceSize);
-                if (!m_Device)
+                device = kernel.AllocatePool(DeviceSize);
+                if (!device)
                 {
                     frame.SetResult(OutOfMemory);
                     return;
                 }
-                std::memset(bjit::guest::ToPointer<void>(m_Device), 0, DeviceSize);
-                bjit::guest::WriteMarks::Note(m_Device, DeviceSize);
-                logLine("dsound: device created");
+                std::memset(bjit::guest::ToPointer<void>(device), 0, DeviceSize);
+                bjit::guest::WriteMarks::Note(device, DeviceSize);
+                LogLine("dsound: device created");
             }
             if (const Address out = frame.GetArgument(1))
             {
-                bjit::guest::Store(out, m_Device);
+                bjit::guest::Store(out, device);
             }
             frame.SetResult(OK);
         });
         // The device lives as long as bRunner: the title makes it once, its XMV player
         // makes and releases it around each video.
-        bind(symbols::IDirectSound_Release, 1, [](CallFrame& frame)
+        Bind(symbols::IDirectSound_Release, 1, [](CallFrame& frame)
         {
             frame.SetResult(0);
         });
-        bind(symbols::DirectSoundUseLightHRTF, 0, [](CallFrame&)
+        Bind(symbols::DirectSoundUseLightHRTF, 0, [](CallFrame&)
         {
         });
-        bind(symbols::DirectSoundDoWork, 0, [this](CallFrame& frame)
+        Bind(symbols::DirectSoundDoWork, 0, [this](CallFrame& frame)
         {
             std::vector<Completion> callbacks;
             {
-                const auto lock = m_Mixer.lock();
-                callbacks.swap(m_Completions);
+                const auto lock = mixer.Lock();
+                callbacks.swap(completions);
             }
-            runCallbacks(frame, callbacks);
+            RunCallbacks(frame, callbacks);
         });
-        bind(symbols::IDirectSound_GetSpeakerConfig, 2, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_GetSpeakerConfig, 2, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
+            const auto lock = mixer.Lock();
             auto config = SpeakersStereo;
-            if (m_Mixer.surround())
+            if (mixer.IsSurround())
             {
                 config = SpeakersSurround;
             }
-            else if (m_Mixer.mono())
+            else if (mixer.IsMono())
             {
                 config = SpeakersMono;
             }
             bjit::guest::Store(frame.GetArgument(1), config);
             frame.SetResult(OK);
         });
-        bind(symbols::IDirectSound_EnableHeadphones, 2, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_EnableHeadphones, 2, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
-            m_Mixer.setHeadphones(frame.GetArgument(1) != 0);
+            const auto lock = mixer.Lock();
+            mixer.SetHeadphones(frame.GetArgument(1) != 0);
             frame.SetResult(OK);
         });
-        bind(symbols::IDirectSound_SetMixBinHeadroom, 3, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_SetMixBinHeadroom, 3, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
-            m_Mixer.setBinHeadroom(frame.GetArgument(1), frame.GetArgument(2));
+            const auto lock = mixer.Lock();
+            mixer.SetBinHeadroom(frame.GetArgument(1), frame.GetArgument(2));
             frame.SetResult(OK);
         });
-        bind(symbols::IDirectSound_SetI3DL2Listener, 3, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_SetI3DL2Listener, 3, [this](CallFrame& frame)
         {
             const Address address = frame.GetArgument(1);
             if (address)
@@ -299,41 +299,41 @@ namespace runner::dsound
                     const bool integer = (layout::I3DL2Listener::IntegerValues >> i & 1) != 0;
                     values.Values[i] = integer ? float(static_cast<std::int32_t>(value)) : std::bit_cast<float>(value);
                 }
-                const auto lock = m_Mixer.lock();
-                m_Mixer.setReverb(values);
+                const auto lock = mixer.Lock();
+                mixer.SetReverb(values);
             }
             frame.SetResult(OK);
         });
-        bind(symbols::IDirectSound_SetPosition, 5, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_SetPosition, 5, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
+            const auto lock = mixer.Lock();
             for (std::uint32_t i = 0; i < 3; i++)
             {
-                m_Mixer.listener().Position[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
+                mixer.GetListener().Position[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
             }
             frame.SetResult(OK);
         });
-        bind(symbols::IDirectSound_SetOrientation, 8, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_SetOrientation, 8, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
+            const auto lock = mixer.Lock();
             for (std::uint32_t i = 0; i < 3; i++)
             {
-                m_Mixer.listener().Front[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
-                m_Mixer.listener().Top[i] = std::bit_cast<float>(frame.GetArgument(4 + i));
+                mixer.GetListener().Front[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
+                mixer.GetListener().Top[i] = std::bit_cast<float>(frame.GetArgument(4 + i));
             }
             frame.SetResult(OK);
         });
         // Starts together every voice played or unpaused for a synchronized start.
-        bind(symbols::IDirectSound_SynchPlayback, 1, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_SynchPlayback, 1, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
-            m_Mixer.startSynchronized();
+            const auto lock = mixer.Lock();
+            mixer.StartSynchronized();
             frame.SetResult(OK);
         });
-        bind(symbols::IDirectSound_DownloadEffectsImage, 5, [this](CallFrame& frame)
+        Bind(symbols::IDirectSound_DownloadEffectsImage, 5, [this](CallFrame& frame)
         {
-            const auto lock = m_Mixer.lock();
-            const Address description = describeEffectsImage(frame.GetArgument(1), frame.GetArgument(2));
+            const auto lock = mixer.Lock();
+            const Address description = DescribeEffectsImage(frame.GetArgument(1), frame.GetArgument(2));
             if (const Address out = frame.GetArgument(4))
             {
                 bjit::guest::Store(out, description);
@@ -341,7 +341,7 @@ namespace runner::dsound
             frame.SetResult(description ? OK : OutOfMemory);
         });
         // Effect memory keeps nothing the title writes, so it reads as zero.
-        bind(symbols::IDirectSound_GetEffectData, 5, [](CallFrame& frame)
+        Bind(symbols::IDirectSound_GetEffectData, 5, [](CallFrame& frame)
         {
             if (const Address data = frame.GetArgument(3))
             {
@@ -351,7 +351,7 @@ namespace runner::dsound
             frame.SetResult(OK);
         });
         // Silent meters.
-        bind(symbols::IDirectSound_GetOutputLevels, 3, [](CallFrame& frame)
+        Bind(symbols::IDirectSound_GetOutputLevels, 3, [](CallFrame& frame)
         {
             if (const Address levels = frame.GetArgument(1))
             {
@@ -372,7 +372,7 @@ namespace runner::dsound
                  std::pair{ symbols::IDirectSound_SetVelocity, 5u },
              })
         {
-            bind(address, arguments, [](CallFrame& frame)
+            Bind(address, arguments, [](CallFrame& frame)
             {
                 frame.SetResult(OK);
             });

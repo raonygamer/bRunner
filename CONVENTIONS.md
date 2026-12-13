@@ -4,23 +4,24 @@ Use C++23 for bRunner.
 
 | Construct | Convention | Example |
 | --- | --- | --- |
-| Namespace | Lowercase letters, no separators within a name | `runner` |
-| Class, struct, enum | PascalCase | `TitleThread`, `HUDRenderer` |
-| Freestanding function with a plain, unqualified name declared directly in the global namespace | PascalCase | `::bRunnerLoad` |
-| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `runner::registerGuestCallback`, `findSymbol` |
-| Member function, including static member functions | camelCase | `registerHook`, `getUUID` |
-| Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
-| Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |
-| Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
-| `constexpr` variable, at any scope: namespace, class, function or template | PascalCase, without `s_` | `MaxQueuedFrames`, `PushBufferSize` |
-| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `RUNNER_HASH_X86`, `THIS_IS_A_DEFINE` |
+| Namespace | Lowercase letters, no separators within a name | `runner`, `runner::render` |
+| Class, struct, enum, type alias | PascalCase | `VulkanRenderer`, `GPUThread` |
+| Function of any kind: free, member or static | PascalCase | `VulkanRenderer::BeginPass`, `RunnerQueryRuntime` |
+| Public data member, including function-pointer fields | PascalCase | `PassInfo::Color`, `RuntimeModule::Start` |
+| Private or protected data member | camelCase, without a prefix | `displayMutex` |
+| Static member, constant or variable with static storage, public or not | PascalCase, without a prefix | `Runner`, `Timed` |
+| `constexpr` variable, at any scope: namespace, class, function or template | PascalCase | `RuntimeABIVersion`, `Window::KeyCount` |
+| Enumerator | PascalCase | `WindowMode::Borderless` |
+| Local variable and parameter | camelCase | `windowAspect` |
+| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `RUNNER_API` |
 
 A `constexpr` variable is named in PascalCase wherever it is declared, as a value fixed at compile time, rather than by the rules for its scope.
 
-Reserve PascalCase function names for plain freestanding functions in the global namespace. Determine scope at the declaration, even when a call site uses an unqualified name. Constructors, destructors, operators and externally mandated entry point spellings retain their language or ABI names.
+Name an accessor for what it does: `Get` followed by what it returns, `Set` followed by what it changes, and `Is`, `Has` or `Can` for a question whose answer is true or false, as `GetPixelSize`, `SetFrameLimit`, `IsFocused` and `HasSurface`. Constructors, destructors, operators and externally mandated spellings such as `main` keep their language or ABI names.
 
+Private members and locals share camelCase, so a local or parameter must never take the name of a member it would hide. bRunner builds with `-Werror=shadow`, which refuses such code: name the parameter for its role instead, as `machine` for the `bjit::guest::Machine` a class keeps as `recompiler`.
 
-Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. Namespace names retain their lowercase spelling. Numeronyms are not acronyms: write them as words, as `I18n` and `L10n`. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
+Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. A camelCase name that starts with one writes it all lowercase, as `hdrOutput`. Namespace names retain their lowercase spelling. Numeronyms are not acronyms: write them as words, as `I18n` and `L10n`. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
 
 ## JSON
 
@@ -38,9 +39,29 @@ Name C++ files after the principal type or responsibility using PascalCase and t
 
 Code written once for each architecture or platform goes in a subfolder named for it, under the feature's folder, with the same file names in each, never in a suffix or behind `#ifdef`s: `src/platform/posix/Restart.cpp`, not `RestartPOSIX.cpp` or an `#ifdef` around each system's code. What every system shares stays in the feature's folder. Architectures are named `i386` (the title's), `amd64`, `aarch64` and `aarch32`; platforms `posix`, `windows` and `android`, which takes posix's file where it has none of its own. `#ifdef`s remain for a line or two, and for what differs by compiler.
 
+## Documentation comments
+
+Document code with Doxygen comments. Every namespace, class, struct, enum and its values, function, type alias, constant and data member declared in a header has one, public or internal; so do declarations in a source file that other code in it relies on, such as an anonymous namespace's helpers. Plain `//` comments are for implementation notes inside function bodies, and for nothing that documents a declaration.
+
+- Write them as `///` line comments directly above the declaration. A data member or enum value may take a trailing `///<` on its own line instead, where the comment is short.
+- The first sentence is the summary: what the thing is or does, ending with a period. It is used as the brief description, so do not write `@brief`. Further paragraphs follow after a `///` line of their own.
+- Name every parameter with `@param name` and what it is, every template parameter with `@tparam`, and the result with `@return`, unless the function returns nothing. Say which values make it fail and how, with `@return` or a paragraph of its own.
+- Use `@note` for what a caller must not miss, such as threading or lifetime requirements, `@see` to point at related declarations, and `@p name` to refer to a parameter in running text.
+- Record each assumption about BLACK the code relies on, with its evidence, in the comment of the declaration that relies on it, under `@note`.
+- Describe behaviour and contracts: what it does, what it needs, what it guarantees and why. Do not restate the declaration's name or type, and do not narrate the code line by line.
+
+```cpp
+/// Presents the frame the title finished, or repeats the last one while it has none.
+///
+/// @param pacing How long the frame stays on screen, from the title's swap interval.
+/// @return False where the device was lost; the caller then recreates the renderer.
+/// @note Called on the presentation thread only.
+bool PresentFrame(FramePacing pacing);
+```
+
 ## Game memory layouts
 
-Model game state with named types. Put verified game globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
+Model game state with named types. Put verified game globals on their owning type, for example `d3d::layout::RenderState::Dxt1NoiseEnable` for a field of the device's render state. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::guest::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
 
 Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
 
@@ -64,7 +85,7 @@ Do not chain the conditional operator (`a ? x : b ? y : z`): clang-format always
 
 ## Logs
 
-Logs are for someone reading a terminal or a log file to find what happened, not prose addressed to a reader. The documentation style of comments does not apply to them.
+Logs are for someone reading a terminal or a log file to find what happened, not prose addressed to a reader. The rules for Doxygen comments apply to declarations only.
 
 - Start with the subsystem as a lowercase tag, `vulkan:` or `[bKRNL file]`, then the event or state in as few words as carry it: `vulkan: HDR10 available`, not `vulkan: the window can show HDR10`.
 - Name things by their technical names, not by descriptions of them: `title mapped at native addresses`, not `title memory: at its own addresses`.

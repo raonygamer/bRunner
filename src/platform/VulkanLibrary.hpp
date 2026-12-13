@@ -7,5 +7,5 @@
 namespace runner::platform
 {
     // The system's Vulkan loader, by the names it goes by here; none where it has none.
-    std::optional<SharedLibrary> openVulkanLibrary();
+    std::optional<SharedLibrary> OpenVulkanLibrary();
 }

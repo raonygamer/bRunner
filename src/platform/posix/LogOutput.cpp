@@ -5,7 +5,7 @@
 
 namespace runner::platform
 {
-    void writeLogLine(std::string_view line)
+    void WriteLogLine(std::string_view line)
     {
         std::println(stderr, "{}", line);
     }

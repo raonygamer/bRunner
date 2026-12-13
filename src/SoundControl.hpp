@@ -24,19 +24,19 @@ namespace runner
     class SoundControl final : public Sound
     {
     public:
-        // mixer, output and kernel must outlive it.
-        SoundControl(apu::Mixer& mixer, platform::AudioOutput& output, bkrnl::Kernel& kernel) noexcept :
-            m_Mixer(mixer),
-            m_Output(output),
-            m_Kernel(kernel)
+        // audioMixer, audioOutput and guestKernel must outlive it.
+        SoundControl(apu::Mixer& audioMixer, platform::AudioOutput& audioOutput, bkrnl::Kernel& guestKernel) noexcept :
+            mixer(audioMixer),
+            output(audioOutput),
+            kernel(guestKernel)
         {
         }
 
-        void setSpeakerMode(SpeakerMode mode) override;
+        void SetSpeakerMode(SpeakerMode mode) override;
 
     private:
-        apu::Mixer& m_Mixer;
-        platform::AudioOutput& m_Output;
-        bkrnl::Kernel& m_Kernel;
+        apu::Mixer& mixer;
+        platform::AudioOutput& output;
+        bkrnl::Kernel& kernel;
     };
 }

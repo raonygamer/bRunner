@@ -1,45 +1,12 @@
-#include <runner/nv2a/MethodDecoder.hpp>
+#include "MethodDecoder.hpp"
 
 namespace runner::nv2a
 {
-    namespace
+    DecodeResult DecodeMethods(std::span<const std::uint32_t> words, MethodSink& sink)
     {
-        // A method header: the count in bits 18 to 28, the subchannel in 13 to 15, the
-        // method in 2 to 12. Bit 30 makes it non-increasing; bits 29, 31, 16, 17, 0 and 1
-        // are clear, or the word is a jump, call or return instead.
-        constexpr std::uint32_t KindMask = 0xE0030003;
-        constexpr std::uint32_t Increasing = 0x00000000;
-        constexpr std::uint32_t NonIncreasing = 0x40000000;
-    }
-
-    DecodeResult decodeMethods(std::span<const std::uint32_t> words, MethodSink& sink)
-    {
-        DecodeResult result;
-        std::size_t position = 0;
-        while (position < words.size())
+        return packets::Decode(words, sink, [](std::uint32_t, std::uint32_t, std::span<const std::uint32_t>)
         {
-            const std::uint32_t header = words[position];
-            const std::uint32_t kind = header & KindMask;
-            if (kind != Increasing && kind != NonIncreasing)
-            {
-                result.Unsupported = true;
-                break;
-            }
-            const std::uint32_t count = header >> 18 & 0x7FF;
-            if (words.size() - position - 1 < count)
-            {
-                break;
-            }
-            const std::uint32_t subchannel = header >> 13 & 7;
-            const std::uint32_t method = header & 0x1FFC;
-            const std::uint32_t step = kind == Increasing ? 4 : 0;
-            for (std::uint32_t i = 0; i < count; i++)
-            {
-                sink.method(subchannel, (method + i * step) & 0x1FFC, words[position + 1 + i]);
-            }
-            position += 1 + count;
-        }
-        result.Consumed = position;
-        return result;
+            return false;
+        });
     }
 }
