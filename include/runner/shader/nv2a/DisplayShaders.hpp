@@ -5,31 +5,44 @@
 #include <cstdint>
 #include <vector>
 
-// Shaders for what the console's display does with the frame after the GPU has drawn it:
-// the gamma ramp its palette applies on the way to the screen.
+/// @file
+/// Display passes for the console's palette gamma ramp, resampling and output color transforms.
+
+/// Generates SPIR-V for NV2A state and for the display, surface and native drawing passes.
 namespace runner::shader::nv2a
 {
-    // The bindings of the gamma pass's fragment shader.
+    /// Source texture for copying, gamma correction and output color transforms.
     constexpr std::uint32_t DisplaySourceBinding = 2;
-    // A 256 by 1 texture whose texel i holds the red, green and blue ramps' entry i.
+    /// A 256 by 1 texture whose texel i holds the red, green and blue ramps' entry i.
     constexpr std::uint32_t DisplayRampBinding = 3;
+    /// Number of texels in the display ramp, one per possible byte value.
     constexpr std::uint32_t DisplayRampEntries = 256;
 
-    // Draws a triangle covering the target from three vertices without attributes,
-    // passing texture coordinates from 0 to 1 across it.
+    /// Generates a full-screen triangle from three vertex indices without attributes, passing texture coordinates
+    /// from zero to one across the target.
+    ///
+    /// @return Vertex module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteDisplayVertexShader();
-    // Looks each channel of the source up in the ramp.
+    /// Builds a display pass that looks up each color channel separately in the ramp and preserves the source
+    /// alpha.
+    ///
+    /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteGammaFragmentShader();
-    // Writes the source's colour, at DisplaySourceBinding, as it is: for the surfaces bRunner
-    // resamples into targets of other sizes.
+    /// Builds a resampling pass that copies the color at DisplaySourceBinding to a target of another size.
+    ///
+    /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteCopyFragmentShader();
-    // Multiplies the source's colour, at DisplaySourceBinding, by a matrix whose red,
-    // green and blue rows are three vec4 at FragmentConstantsBinding, for the renderer's
-    // colour filter: not the console's, but what bRunner shows its frames through.
+    /// Builds the renderer's color filter, preserving the alpha at DisplaySourceBinding.
+    ///
+    /// Three vec4 rows at FragmentConstantsBinding map source RGB to the red, green and blue output channels.
+    ///
+    /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteColourMatrixFragmentShader();
-    // Encodes the source's colour, at DisplaySourceBinding, taken as SDR at gamma 2.2, as
-    // HDR10: PQ over BT.2020's primaries, its white at the paper white's nits and nothing
-    // past the peak's, its highlights lifted toward the peak where asked; for the
-    // renderer's HDR output (render::HDROutputConstants).
+    /// Builds the renderer's HDR10 output pass.
+    ///
+    /// The source at DisplaySourceBinding is SDR with gamma 2.2. The pass encodes BT.2020 color with PQ using the
+    /// paper white, optional highlight expansion and peak limit from render::HDROutputConstants.
+    ///
+    /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteHDR10FragmentShader();
 }

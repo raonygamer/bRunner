@@ -10,77 +10,92 @@
 
 namespace runner::shader::nv2a
 {
-    // One vertex program instruction: four words of NV2A microcode.
+    /// Four words of NV2A microcode forming one vertex program instruction.
     using VertexInstruction = std::array<std::uint32_t, 4>;
 
-    // The fog functions of NV097_SET_FOG_MODE, by what they compute.
+    /// The fog functions of NV097_SET_FOG_MODE, by what they compute.
     enum class FogFunction : std::uint8_t
     {
-        None,
-        Linear,
-        Exponential,
-        ExponentialSquared,
-        LinearAbsolute,
-        ExponentialAbsolute,
-        ExponentialSquaredAbsolute
+        None,                      ///< Use a factor of one regardless of distance.
+        Linear,                    ///< Apply the linear bias and distance scale.
+        Exponential,               ///< Use an exponential of the scaled fog distance.
+        ExponentialSquared,        ///< Use exponential falloff in the square of the scaled distance.
+        LinearAbsolute,            ///< Take the magnitude of the linear factor.
+        ExponentialAbsolute,       ///< Take the magnitude of the exponential factor.
+        ExponentialSquaredAbsolute ///< Take the magnitude of the squared-distance exponential factor.
     };
 
-    // Where the fixed-function pipeline takes its fog distance from (NV097_SET_FOG_GEN_MODE).
+    /// Where the fixed-function pipeline takes its fog distance from (NV097_SET_FOG_GEN_MODE).
     enum class FogSource : std::uint8_t
     {
-        SpecularAlpha,
-        Radial,
-        Planar,
-        AbsolutePlanar,
-        FogCoordinate
+        SpecularAlpha,  ///< Alpha component of the specular color input.
+        Radial,         ///< Length of the vertex's eye-space position.
+        Planar,         ///< Signed distance from the eye-space fog plane.
+        AbsolutePlanar, ///< Magnitude of the distance from the eye-space fog plane.
+        FogCoordinate   ///< First component of the explicit fog attribute.
     };
 
-    // How an attribute's data reaches the vertex shader.
+    /// How an attribute's data reaches the vertex shader.
     enum class AttributeDecode : std::uint8_t
     {
-        // Floats, or normalized integers the vertex fetch converts.
+        /// Floats, or normalized integers the vertex fetch converts.
         Plain,
-        // Read as four components, of which the fourth is another's: w is 1.
+        /// Ignore the fourth fetched component, which belongs to another attribute, and use one.
         ForceW1,
-        // NV2A CMP: three signed normalized components packed 11:11:10 in a uint.
+        /// NV2A CMP packs three signed normalized components as 11:11:10 in an unsigned word.
         Packed
     };
 
-    // Everything that changes the code of a vertex shader, and nothing else: constants
-    // and inline attribute values are uniforms.
+    /// State compiled into a specialized vertex shader. Constants and inline attribute values stay in uniforms.
     struct VertexShaderKey
     {
-        // A vertex program, rather than the fixed-function pipeline.
+        /// A vertex program, rather than the fixed-function pipeline.
         bool Program = false;
-        bool FlatShading = false;
-        FogFunction Fog = FogFunction::None;
-        // Fixed function only.
+        bool FlatShading = false;            ///< Whether color varyings use flat interpolation.
+        FogFunction Fog = FogFunction::None; ///< Function applied to the distance in the fog output register.
+        /// Source of fog distance in the fixed-function pipeline.
         FogSource FogFrom = FogSource::SpecularAlpha;
-        // Fixed function only: a bit per stage whose texture matrix applies.
+        /// One bit per texture stage applying a matrix in fixed-function mode.
         std::uint8_t TextureMatrices = 0;
-        // Attributes an array supplies; the rest read their inline value.
+        /// Set bits select array inputs. Other attributes read their inline values.
         std::uint16_t ArrayInputs = 0;
-        std::array<AttributeDecode, 16> Decode{};
-        // The program, from its start slot to its final instruction.
+        std::array<AttributeDecode, 16> Decode{}; ///< Conversion required for each attribute supplied by an array.
+        /// The program, from its start slot to its final instruction.
         std::vector<VertexInstruction> Instructions;
 
+        /// Compares all vertex state that determines shader code.
+        ///
+        /// @return True for matching instructions and input, transform and interpolation settings.
         friend bool operator==(const VertexShaderKey&, const VertexShaderKey&) = default;
     };
 
+    /// Hashes vertex code and input layout for the specialized shader cache.
     struct RUNNER_API VertexShaderKeyHash
     {
+        /// Combines the vertex settings, attribute conversions and raw program words.
+        ///
+        /// @param key Vertex state to look up.
+        /// @return Hash of the specialization key, independent of uniform values.
         std::size_t operator()(const VertexShaderKey& key) const noexcept;
     };
 
-    // The attributes a vertex shader for key reads, a bit each; ArrayInputs and Decode
-    // need only cover these.
+    /// Determines which attributes a vertex shader can read.
+    ///
+    /// @param key Program or fixed-function state to inspect.
+    /// @return Attribute mask that ArrayInputs and Decode need to cover.
     RUNNER_API std::uint16_t VertexShaderInputs(const VertexShaderKey& key);
 
-    // The program's instructions from start up to and including the one marked final; all
-    // of them if none is.
+    /// Copies a vertex program through the instruction marked final, or through the last slot if the marker is
+    /// absent.
+    ///
+    /// @param slots Instruction memory in slot order.
+    /// @param start First instruction slot.
+    /// @return Owned program words, empty if @p start is out of range.
     RUNNER_API std::vector<VertexInstruction> VertexProgram(std::span<const VertexInstruction> slots, std::uint32_t start);
 
-    // Translates a vertex program or the fixed-function state to a SPIR-V vertex shader
-    // that writes the varyings of ShaderInterface.hpp.
+    /// Specializes a vertex program or fixed-function state for the shared varying layout in ShaderInterface.hpp.
+    ///
+    /// @param key Code and input layout to translate.
+    /// @return Vertex module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> TranslateVertexShader(const VertexShaderKey& key);
 }

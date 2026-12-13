@@ -7,6 +7,7 @@
 
 namespace runner::shader
 {
+    /// Instruction encoding and module header constants.
     namespace
     {
         /// The generator word of the header: 0, no registered generator.

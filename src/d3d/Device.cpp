@@ -16,26 +16,37 @@
 
 namespace runner::d3d
 {
+    /// XDK device constants, surface decoding and register-preserving calls into the library.
     namespace
     {
+        /// HRESULT indicating successful device creation.
         constexpr std::uint32_t OK = 0;
+        /// HRESULT for invalid parameters or an already created device.
         constexpr std::uint32_t InvalidCall = 0x8876086C;
+        /// HRESULT when the kernel cannot allocate device storage.
         constexpr std::uint32_t OutOfMemory = 0x8007000E;
 
-        // Contiguous memory is mapped at 0x80000000 plus its physical address.
+        /// Contiguous memory is mapped at 0x80000000 plus its physical address.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
-        // Rows of render targets start at multiples of 64 bytes.
+        /// Rows of render targets start at multiples of 64 bytes.
         constexpr std::uint32_t PitchAlignment = 64;
-        // Linear 2D, one level, in DMA context A; the format goes in bits 8 to 15.
+        /// Linear 2D surface with one level in DMA context A. The format occupies bits 8 to 15.
         constexpr std::uint32_t SurfaceFormatBits = 0x00010021;
-        // The GPU's time, and what the library keeps beside it.
+        /// Bytes reserved for the GPU time and adjacent library data.
         constexpr std::uint32_t GPUTimeBlock = 0x60;
-        constexpr std::uint32_t PureDevice = 0x10; // D3DCREATE_PUREDEVICE
+        /// D3DCREATE_PUREDEVICE bit retained in the device flags.
+        ///
+        /// @note Direct3D_CreateDevice masks BehaviorFlags at 0x26C656 to 0x26C672.
+        constexpr std::uint32_t PureDevice = 0x10;
 
-        // D3DPRESENT_INTERVAL_ONE, TWO, THREE and FOUR are the bits 1, 2, 4 and 8, which
-        // D3DPRESENT_INTERVAL_IMMEDIATE, 0x80000000, may join: then a frame late for its
-        // vertical blank is shown at once, as a frame already past its blank is here. Default,
-        // 0, is one blank. Returns the vertical blanks between frames shown, 0 for none.
+        /// Converts the presentation interval into a display wait.
+        ///
+        /// D3DPRESENT_INTERVAL_ONE, TWO, THREE and FOUR are the bits 1, 2, 4 and 8. D3DPRESENT_INTERVAL_IMMEDIATE
+        /// (0x80000000) may join them so a frame already past its blank can go straight to the display.
+        ///
+        /// @param interval D3DRS_PRESENTATIONINTERVAL read at swap time.
+        /// @return Blanks per frame, zero for immediate alone and one for the default or unrecognized
+        ///         combinations.
         std::uint32_t VerticalBlanksOf(std::uint32_t interval)
         {
             constexpr std::uint32_t Immediate = 0x80000000;
@@ -54,17 +65,28 @@ namespace runner::d3d
             }
         }
 
-        // D3DSWAP_DEFAULT is D3DSWAP_COPY | D3DSWAP_FINISH (0x2773CA); D3DSWAP_FINISH ends the
-        // frame and shows it (0x277415 to 0x27744B).
+        /// Flags used when the caller passes zero to Swap.
+        ///
+        /// @note D3DSWAP_DEFAULT combines D3DSWAP_COPY and D3DSWAP_FINISH at 0x2773CA.
         constexpr std::uint32_t SwapDefault = 0x5;
+        /// Flag that closes the frame and shows the back buffer.
+        ///
+        /// @note D3DDevice_Swap handles D3DSWAP_FINISH at 0x277415 to 0x27744B.
         constexpr std::uint32_t SwapFinish = 0x4;
 
-        // A method of the 3D class with one value, as the library pushes it: subchannel 0.
+        /// Encodes a single-value method of the 3D class.
+        ///
+        /// @param method Byte offset of the NV2A method.
+        /// @return Push header for subchannel zero.
         constexpr std::uint32_t MethodHeader(std::uint32_t method)
         {
             return 0x00040000 | method;
         }
 
+        /// Determines whether to set the floating-point depth control bit.
+        ///
+        /// @param format Depth surface format.
+        /// @return True for F16 and F24S8 in either memory layout.
         bool IsFloatDepth(Format format)
         {
             return format == Format::F24S8 || format == Format::F16 || format == Format::LIN_F24S8 || format == Format::LIN_F16;
@@ -104,13 +126,18 @@ namespace runner::d3d
             return result.EAX;
         }
 
+        /// Dimensions and byte stride decoded from an XDK surface.
         struct SurfaceShape
         {
-            std::uint32_t Width;
-            std::uint32_t Height;
-            std::uint32_t Pitch;
+            std::uint32_t Width;  ///< Pixels across a row.
+            std::uint32_t Height; ///< Rows of pixels.
+            std::uint32_t Pitch;  ///< Bytes between successive rows.
         };
 
+        /// Decodes a linear surface's packed size or a swizzled surface's power-of-two dimensions.
+        ///
+        /// @param surface Title's surface header.
+        /// @return Pixel extent and pitch, using tightly packed rows for a swizzled level.
         SurfaceShape ShapeOf(const layout::Surface& surface)
         {
             if (surface.Size == 0)

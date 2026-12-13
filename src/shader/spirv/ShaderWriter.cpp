@@ -5,6 +5,7 @@
 
 namespace runner::shader
 {
+    /// Layout and operand helpers for typed shader instructions.
     namespace
     {
         /// The size of a vec4 of 32-bit components, the array stride of uniform block members.

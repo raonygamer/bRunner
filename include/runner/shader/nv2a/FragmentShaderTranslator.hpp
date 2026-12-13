@@ -13,88 +13,121 @@
 
 namespace runner::shader::nv2a
 {
-    // What a texture stage samples, as far as the shader's code is concerned.
+    /// What a texture stage samples, as far as the shader's code is concerned.
     enum class TextureKind : std::uint8_t
     {
-        None,
-        // Addressed with coordinates from 0 to 1.
+        None, ///< No bound image, leaving sampling to return opaque black.
+        /// Addressed with coordinates from 0 to 1.
         Normalized2D,
-        // Addressed in texels: the NV2A's linear formats.
+        /// Addresses linear NV2A formats in texel units.
         Texel2D,
-        Cube,
-        Volume
+        Cube,  ///< Cube map addressed by a direction.
+        Volume ///< Three-dimensional image addressed by three coordinates.
     };
 
-    // Everything that changes the code of a fragment shader, and nothing else: the
-    // combiners' constants, the fog color and the alpha reference are uniforms.
+    /// State compiled into a specialized fragment shader. Combiner constants, fog color and alpha reference stay
+    /// in uniforms.
     struct FragmentShaderKey
     {
-        // NV097_SET_COMBINER_CONTROL: stage count in bits 0 to 7, the mux's bit in 8,
-        // separate constants per stage in 12 (factor 0) and 16 (factor 1).
+        /// NV097_SET_COMBINER_CONTROL holds the stage count in bits 0 to 7 and the mux selector in bit 8. Bits 12
+        /// and 16 select separate constants per stage for factors zero and one.
         std::uint32_t CombinerControl = 0;
-        std::array<std::uint32_t, CombinerStages> ColorInputs{};
+        std::array<std::uint32_t, CombinerStages> ColorInputs{}; ///< Packed A through D sources for each RGB portion.
+        /// RGB destinations, operations, scale and bias by stage.
         std::array<std::uint32_t, CombinerStages> ColorOutputs{};
-        std::array<std::uint32_t, CombinerStages> AlphaInputs{};
+        std::array<std::uint32_t, CombinerStages> AlphaInputs{}; ///< Packed A through D sources for each alpha portion.
+        /// Alpha destinations, operations, scale and bias by stage.
         std::array<std::uint32_t, CombinerStages> AlphaOutputs{};
-        std::uint32_t FinalInputs0 = 0;
-        std::uint32_t FinalInputs1 = 0;
-        // NV097_SET_SHADER_STAGE_PROGRAM: each stage's mode in 5 bits, the stage's
-        // texture considered.
+        std::uint32_t FinalInputs0 = 0; ///< Packed A through D sources of the final combiner.
+        std::uint32_t FinalInputs1 = 0; ///< Final combiner E, F and G sources and sum controls.
+        /// NV097_SET_SHADER_STAGE_PROGRAM packs five bits per stage after accounting for its texture.
         std::uint32_t StageProgram = 0;
-        // NV097_SET_SHADER_OTHER_STAGE_INPUT, NV097_SET_DOT_RGBMAPPING and
-        // NV097_SET_SHADER_CLIP_PLANE_MODE.
+        /// Earlier texture registers selected by NV097_SET_SHADER_OTHER_STAGE_INPUT.
         std::uint32_t OtherStageInput = 0;
-        std::uint32_t DotMapping = 0;
-        std::uint32_t ClipPlaneMode = 0;
+        std::uint32_t DotMapping = 0;    ///< NV097_SET_DOT_RGBMAPPING conversion for each dot product.
+        std::uint32_t ClipPlaneMode = 0; ///< NV097_SET_SHADER_CLIP_PLANE_MODE sign test per coordinate.
+        /// Sampler dimensions and coordinate conventions by texture stage.
         std::array<TextureKind, TextureStages> Textures{};
-        // A bit per stage whose texels of alpha 0 are discarded.
+        /// A bit per stage whose texels of alpha 0 are discarded.
         std::uint8_t AlphaKill = 0;
-        // A bit per 2D stage that averages a box of taps for each, as TextureSpread says.
+        /// A bit per 2D stage that averages a box of taps for each, as TextureSpread says.
         std::uint8_t BoxTaps = 0;
-        // Per 2D stage: the texture material it samples through, by its number; 0 for none.
+        /// Material number for each 2D stage, zero for an ordinary texture lookup.
         std::array<std::uint32_t, TextureStages> Materials{};
-        // The alpha test's function, NV2A's 0 (never) to 7 (always), when enabled.
+        /// Whether to compare the final alpha against the uniform reference.
         bool AlphaTest = false;
-        std::uint8_t AlphaFunction = 7;
-        bool FlatShading = false;
-        // Back faces take the back colors.
+        std::uint8_t AlphaFunction = 7; ///< NV2A alpha comparison from 0 (never) to 7 (always).
+        bool FlatShading = false;       ///< Whether color varyings use flat interpolation.
+        /// Back faces take the back colors.
         bool TwoSidedLighting = false;
 
+        /// Compares the state compiled into the fragment shader.
+        ///
+        /// @return True when all combiner, texture, material and shading settings agree.
         friend bool operator==(const FragmentShaderKey&, const FragmentShaderKey&) = default;
     };
 
-    // Writes how a stage samples through a texture material, in place of reading the
-    // title's texture: the color the stage reads, from coordinates normalized to the
-    // title's texture, the material's data texture bound to sampler as 2D, and its
-    // parameters, MaterialParameters' vec4.
+    /// Emits the lookup for a 2D stage using a texture material.
+    ///
+    /// @param writer Writer for the fragment module.
+    /// @param sampler Bound 2D sampler holding the material's data texture.
+    /// @param coordinates Coordinates normalized to the title's texture.
+    /// @param parameters Stage's vec4 from MaterialParameters.
+    /// @return Color the stage reads in place of the title texture.
     using MaterialWriter = ShaderValue (*)(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters);
-    // The writer of the material of a number a key names; none where it has none.
+    /// Resolves a material number to the code generator used during translation.
+    ///
+    /// @param material Nonzero number from the fragment key.
+    /// @return Writer for the requested material, or null when unknown.
     using MaterialLookup = std::function<MaterialWriter(std::uint32_t material)>;
 
+    /// Hashes fragment state for the specialized shader cache.
     struct RUNNER_API FragmentShaderKeyHash
     {
+        /// Hashes combiner settings, texture state, material numbers and test modes.
+        ///
+        /// @param key Fragment state to look up.
+        /// @return Hash of the specialization key, independent of uniform values.
         std::size_t operator()(const FragmentShaderKey& key) const noexcept;
     };
 
-    // A stage's mode, from StageProgram.
+    /// Extracts a single texture stage's operation.
+    ///
+    /// @param stageProgram NV097_SET_SHADER_STAGE_PROGRAM value after accounting for bound textures.
+    /// @param stage Zero-based texture stage below TextureStages.
+    /// @return Five-bit mode for the selected stage.
     constexpr std::uint32_t GetStageMode(std::uint32_t stageProgram, std::uint32_t stage) noexcept
     {
         return stageProgram >> (stage * 5) & 0x1F;
     }
 
-    // Whether a stage mode samples its stage's texture.
+    /// Classifies texture modes for sampling and alpha kill.
+    ///
+    /// @param mode Five-bit value from GetStageMode.
+    /// @return False for disabled, pass-through, clip and dot-only modes, true otherwise.
     RUNNER_API bool StageSamples(std::uint32_t mode) noexcept;
 
-    // The mean of a box of taps of a 2D sampler around coordinates, as spread, a stage's
-    // TextureSpread, lays them out.
+    /// Emits a square grid of 2D samples centered on the requested coordinates.
+    ///
+    /// @param writer Writer for the fragment module.
+    /// @param sampler Bound 2D sampler.
+    /// @param coordinates Normalized center of the box.
+    /// @param spread TextureSpread with normalized step in xy and a positive integral tap count per axis in z.
+    /// @return Mean of all tap colors.
     RUNNER_API ShaderValue SampleBox(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue spread);
 
-    // Translates the combiners and texture stages to a SPIR-V fragment shader that reads
-    // the varyings of ShaderInterface.hpp and writes one color.
-    // Stages whose material materials does not know read as transparent black.
+    /// Specializes texture stages and combiners for the varyings of ShaderInterface.hpp and one color output.
+    ///
+    /// @param key Fragment state to translate.
+    /// @param materials Resolves material numbers during translation. Unresolved materials read as transparent
+    ///        black.
+    /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> TranslateFragmentShader(const FragmentShaderKey& key, const MaterialLookup& materials = {});
 
-    // Whether a key samples through a texture material.
+    /// Tests whether fragment translation needs a material lookup.
+    ///
+    /// @param key Fragment settings for the draw.
+    /// @return True if any stage has a nonzero material number.
     constexpr bool UsesMaterials(const FragmentShaderKey& key) noexcept
     {
         for (const std::uint32_t material : key.Materials)

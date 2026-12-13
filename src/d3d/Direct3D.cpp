@@ -13,6 +13,7 @@ namespace runner::d3d
     using bjit::guest::CallingConvention;
     using bjit::guest::Register;
 
+    /// @copydoc runner::d3d::Direct3D::Bind
     template <typename Function>
     void Direct3D::Bind(bjit::guest::Address address, CallingConvention convention, std::uint32_t argumentCount, Function function)
     {

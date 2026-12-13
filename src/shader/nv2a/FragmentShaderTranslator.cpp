@@ -28,69 +28,82 @@
 
 namespace runner::shader::nv2a
 {
+    /// Translates texture operations and register combiners for a specialized fragment shader.
     namespace
     {
+        /// Identifier of a variable or descriptor in the fragment module.
         using ID = ShaderWriter::ID;
 
-        // PS_TEXTUREMODES.
+        /// PS_TEXTUREMODES operations selected by each five-bit texture stage field.
         enum StageMode : std::uint32_t
         {
-            ModeNone = 0x00,
-            ModeProject2D = 0x01,
-            ModeProject3D = 0x02,
-            ModeCubeMap = 0x03,
-            ModePassThrough = 0x04,
-            ModeClipPlane = 0x05,
-            ModeBumpEnvironment = 0x06,
-            ModeBumpEnvironmentLuminance = 0x07,
-            ModeDotST = 0x09,
-            ModeDotZW = 0x0A,
-            ModeDotReflectDiffuse = 0x0B,
+            ModeNone = 0x00,                     ///< Supply opaque black without sampling.
+            ModeProject2D = 0x01,                ///< Sample using xy divided by w.
+            ModeProject3D = 0x02,                ///< Sample using xyz divided by w.
+            ModeCubeMap = 0x03,                  ///< Sample using the xyz direction.
+            ModePassThrough = 0x04,              ///< Use the interpolated coordinates clamped to the unit interval.
+            ModeClipPlane = 0x05,                ///< Discard fragments according to the configured coordinate signs.
+            ModeBumpEnvironment = 0x06,          ///< Offset a 2D lookup using a transformed signed texture delta.
+            ModeBumpEnvironmentLuminance = 0x07, ///< Scale the bumped sample by the source luminance.
+            ModeDotST = 0x09,                    ///< Use the previous and current dot products as 2D coordinates.
+            ModeDotZW = 0x0A,                    ///< Retain the dot product for a dependent stage without sampling.
+            ModeDotReflectDiffuse = 0x0B,        ///< Form a normal with the next stage's dot product computed early.
+            /// Reflect the eye vector from the three w coordinates around the computed normal.
             ModeDotReflectSpecular = 0x0C,
-            ModeDotSTR3D = 0x0D,
-            ModeDotSTRCube = 0x0E,
-            ModeDependentAR = 0x0F,
-            ModeDependentGB = 0x10,
-            ModeDotProduct = 0x11
+            ModeDotSTR3D = 0x0D,    ///< Address a volume using three successive dot products.
+            ModeDotSTRCube = 0x0E,  ///< Address a cube map using three successive dot products.
+            ModeDependentAR = 0x0F, ///< Use an earlier stage's alpha and red as 2D coordinates.
+            ModeDependentGB = 0x10, ///< Use an earlier stage's green and blue as 2D coordinates.
+            ModeDotProduct = 0x11   ///< Compute a dot product for later dependent reads.
         };
 
-        // Combiner registers.
+        /// Register numbers encoded in combiner inputs and destinations.
         enum Register : std::uint32_t
         {
-            RegisterZero = 0x0,
-            RegisterFactor0 = 0x1,
-            RegisterFactor1 = 0x2,
-            RegisterFog = 0x3,
-            RegisterDiffuse = 0x4,
-            RegisterSpecular = 0x5,
-            RegisterTexture0 = 0x8,
-            RegisterTexture3 = 0xB,
-            RegisterSpare0 = 0xC,
-            RegisterSpare1 = 0xD,
-            RegisterSumSpecularSpare0 = 0xE,
-            RegisterProductEF = 0xF
+            RegisterZero = 0x0,              ///< Constant zero as a source, discarded as a destination.
+            RegisterFactor0 = 0x1,           ///< First constant color for the current stage.
+            RegisterFactor1 = 0x2,           ///< Second constant color for the current stage.
+            RegisterFog = 0x3,               ///< Fog color and interpolated factor.
+            RegisterDiffuse = 0x4,           ///< Primary color selected for the current face.
+            RegisterSpecular = 0x5,          ///< Secondary color selected for the current face.
+            RegisterTexture0 = 0x8,          ///< First writable texture result.
+            RegisterTexture3 = 0xB,          ///< Last writable texture result.
+            RegisterSpare0 = 0xC,            ///< First scratch register and default output.
+            RegisterSpare1 = 0xD,            ///< Second scratch register.
+            RegisterSumSpecularSpare0 = 0xE, ///< Final combiner sum of specular and spare zero.
+            RegisterProductEF = 0xF          ///< Final combiner product of inputs E and F.
         };
 
-        // The final combiner reads the stage-8 constants.
+        /// The final combiner reads the stage-8 constants.
         constexpr std::uint32_t FinalStage = 8;
 
+        /// Register selection and PS_INPUTMAPPING modifiers packed into one byte.
         struct Input
         {
-            std::uint32_t Register;
-            // Alpha rather than color (blue in the alpha portion).
+            std::uint32_t Register; ///< Register number in bits zero through three.
+            /// Selects alpha in place of RGB, or in place of blue for the alpha portion.
             bool Alpha;
-            // PS_INPUTMAPPING, in bits 5 to 7.
+            /// PS_INPUTMAPPING, in bits 5 to 7.
             std::uint32_t Mapping;
         };
 
+        /// Splits an encoded combiner operand into its register and modifiers.
+        ///
+        /// @param byte Low byte of a shifted combiner input word.
+        /// @return Decoded selection with the mapping bits in their original position.
         Input ParseInput(std::uint32_t byte)
         {
             return { byte & 0xF, (byte & 0x10) != 0, byte & 0xE0 };
         }
 
+        /// Builds a fragment module specialized for one texture and register combiner setup.
         class FragmentTranslator
         {
         public:
+            /// Starts a fragment shader from the supplied state.
+            ///
+            /// @param shaderKey Key borrowed until translation completes.
+            /// @param materialLookup Material resolver borrowed for the same translation.
             FragmentTranslator(const FragmentShaderKey& shaderKey, const MaterialLookup& materialLookup) :
                 key(shaderKey),
                 materials(materialLookup),
@@ -98,6 +111,9 @@ namespace runner::shader::nv2a
             {
             }
 
+            /// Emits texture stages, alpha kills, register combiners and the final alpha test.
+            ///
+            /// @return SPIR-V words for the completed single-color fragment module.
             std::vector<std::uint32_t> Translate()
             {
                 ShaderWriter& w = writer;
@@ -144,6 +160,10 @@ namespace runner::shader::nv2a
             }
 
         private:
+            /// Chooses the SPIR-V sampler dimension.
+            ///
+            /// @param kind Texture kind at the bound stage.
+            /// @return Cube or 3D for the corresponding texture kind, otherwise 2D.
             static spv::Dim Dimension(TextureKind kind)
             {
                 switch (kind)
@@ -157,6 +177,7 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Loads coordinates and fog and selects front or back colors according to the lighting mode.
             void DeclareInputs()
             {
                 ShaderWriter& w = writer;
@@ -186,18 +207,29 @@ namespace runner::shader::nv2a
                 fog = w.Compose({ w.Swizzle(fogColor, { 0, 1, 2 }), w.Clamp(fogAmount, 0.0f, 1.0f) });
             }
 
+            /// Reads a texture register, including writes by earlier combiners.
+            ///
+            /// @param stage Texture stage number.
+            /// @return Four current register components.
             ShaderValue Texture(std::uint32_t stage)
             {
                 return writer.Load(texture[stage], ScalarKind::Float, 4);
             }
 
+            /// Reads the scale for an image addressed in texels.
+            ///
+            /// @param stage Texture stage number.
+            /// @return Pair of multipliers converting texel coordinates to normalized coordinates.
             ShaderValue Scale(std::uint32_t stage)
             {
                 return writer.Swizzle(writer.Member(constants, 5, stage), { 0, 1 });
             }
 
-            // A 2D texture's tap at normalized coordinates: through its material, one, or a
-            // box of them.
+            /// Emits a 2D lookup through the stage's material, a box filter or a single sample.
+            ///
+            /// @param stage Stage owning the sampler and material parameters.
+            /// @param location Normalized 2D coordinates.
+            /// @return Sample color, or transparent black if a requested material has no writer.
             ShaderValue Tap2D(std::uint32_t stage, ShaderValue location)
             {
                 if (const std::uint32_t material = key.Materials[stage])
@@ -216,7 +248,11 @@ namespace runner::shader::nv2a
                 return writer.Sample(samplers[stage], spv::Dim::Dim2D, location);
             }
 
-            // Samples stage's texture at 2D coordinates, in the way its kind needs.
+            /// Adapts a coordinate pair to the stage's texture kind.
+            ///
+            /// @param stage Texture stage number.
+            /// @param location Normalized or texel coordinates as required by the stage.
+            /// @return Sample color, or opaque black if the stage has no image.
             ShaderValue Sample2D(std::uint32_t stage, ShaderValue location)
             {
                 ShaderWriter& w = writer;
@@ -236,6 +272,11 @@ namespace runner::shader::nv2a
                 return w.Constant({ 0.0f, 0.0f, 0.0f, 1.0f });
             }
 
+            /// Samples a cube or volume, falling back to the first two components for a 2D stage.
+            ///
+            /// @param stage Texture stage number.
+            /// @param location Direction or three-dimensional texture coordinate.
+            /// @return Sample color, or opaque black if the stage has no image.
             ShaderValue Sample3D(std::uint32_t stage, ShaderValue location)
             {
                 ShaderWriter& w = writer;
@@ -250,8 +291,13 @@ namespace runner::shader::nv2a
                 }
             }
 
-            // Bytes read back as signed: b less low under 128 or high from 128, over
-            // divisor.
+            /// Converts normalized byte channels to the signed values used by dot and bump operations.
+            ///
+            /// @param unsignedValue Normalized unsigned channels.
+            /// @param low Offset below byte value 128.
+            /// @param high Offset at and above 128.
+            /// @param divisor Nonzero normalization scale.
+            /// @return Byte components after offset subtraction and division.
             ShaderValue SignedBytes(ShaderValue unsignedValue, float low, float high, float divisor)
             {
                 ShaderWriter& w = writer;
@@ -261,7 +307,11 @@ namespace runner::shader::nv2a
                 return w.Divide(w.Subtract(bytes, offset), w.Constant(divisor));
             }
 
-            // A dot stage's operand: the source stage's color, raw or read back signed.
+            /// Selects and maps a texture register for a dot product.
+            ///
+            /// @param mapping Three-bit dot mapping.
+            /// @param source Texture stage providing the color.
+            /// @return Source RGB in the selected signed mapping or unchanged for an unrecognized mapping.
             ShaderValue DotInput(std::uint32_t mapping, std::uint32_t source)
             {
                 const ShaderValue color = writer.Swizzle(Texture(source), { 0, 1, 2 });
@@ -278,6 +328,10 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Decodes the dependency of a texture stage.
+            ///
+            /// @param stage Texture stage requesting the operation.
+            /// @return Selected source for stage two or three, otherwise stage zero.
             std::uint32_t InputStage(std::uint32_t stage) const
             {
                 switch (stage)
@@ -291,17 +345,30 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Extracts the signed-byte conversion for a dot operation.
+            ///
+            /// @param stage Texture stage requesting the operation.
+            /// @return Three-bit mapping or zero for stage zero.
             std::uint32_t DotMapping(std::uint32_t stage) const
             {
                 return stage == 0 ? 0 : key.DotMapping >> ((stage - 1) * 4) & 0x7;
             }
 
+            /// Combines a coordinate vector with the selected earlier texture color.
+            ///
+            /// @param coordinateStage Stage providing the coordinate vector.
+            /// @param mappingStage Stage selecting the source register and mapping.
+            /// @return Scalar dot product of the xyz and mapped RGB components.
             ShaderValue DotProduct(std::uint32_t coordinateStage, std::uint32_t mappingStage)
             {
                 return writer.Dot(writer.Swizzle(coordinates[coordinateStage], { 0, 1, 2 }), DotInput(DotMapping(mappingStage), InputStage(mappingStage)));
             }
 
-            // An earlier stage's dot product; 0 where that stage made none.
+            /// Reads a saved dot product for a dependent texture lookup.
+            ///
+            /// @param stage Current texture stage.
+            /// @param back Number of stages to look back.
+            /// @return Previously computed scalar, or zero if the stage did not exist or produced no dot product.
             ShaderValue EarlierDot(std::uint32_t stage, std::uint32_t back)
             {
                 if (stage < back || dot[stage - back].ID == 0)
@@ -311,6 +378,9 @@ namespace runner::shader::nv2a
                 return dot[stage - back];
             }
 
+            /// Emits the texture operation, retaining the stage register and any dot product for later stages.
+            ///
+            /// @param stage Stage to evaluate after its dependencies.
             void Fetch(std::uint32_t stage)
             {
                 ShaderWriter& w = writer;
@@ -403,6 +473,12 @@ namespace runner::shader::nv2a
                 w.Store(texture[stage], result);
             }
 
+            /// Reads a shared, stage-specific or final combiner constant.
+            ///
+            /// @param member Factor index, zero or one.
+            /// @param stage Combiner stage or FinalStage.
+            /// @param uniqueBit Bit of CombinerControl selecting separate constants for each stage.
+            /// @return Selected four-component factor.
             ShaderValue Factor(std::uint32_t member, std::uint32_t stage, std::uint32_t uniqueBit)
             {
                 if (stage == FinalStage)
@@ -413,6 +489,11 @@ namespace runner::shader::nv2a
                 return writer.Member(constants, member, unique ? stage : 0);
             }
 
+            /// Resolves a register number in the current combiner context.
+            ///
+            /// @param reg Encoded source register.
+            /// @param stage Combiner stage or FinalStage.
+            /// @return Four register components, zero for an unavailable source.
             ShaderValue Variable(std::uint32_t reg, std::uint32_t stage)
             {
                 ShaderWriter& w = writer;
@@ -454,7 +535,12 @@ namespace runner::shader::nv2a
                 return w.Constant({ 0.0f, 0.0f, 0.0f, 0.0f });
             }
 
-            // A combiner input: its register's color or alpha, mapped (PS_INPUTMAPPING).
+            /// Reads the selected color or alpha lanes and applies PS_INPUTMAPPING.
+            ///
+            /// @param in Decoded register selection and modifiers.
+            /// @param alphaPortion True for alpha or blue, false for RGB or replicated alpha.
+            /// @param stage Combiner stage or FinalStage.
+            /// @return Mapped RGB triplet or scalar alpha input.
             ShaderValue Input(Input in, bool alphaPortion, std::uint32_t stage)
             {
                 ShaderWriter& w = writer;
@@ -490,7 +576,11 @@ namespace runner::shader::nv2a
                 }
             }
 
-            // PS_COMBINEROUTPUT's bias and shift.
+            /// Applies PS_COMBINEROUTPUT bias and shift before clamping.
+            ///
+            /// @param v Raw color or alpha result.
+            /// @param mapping Bias and scale bits of the output flags.
+            /// @return Mapped result, unchanged for an unrecognized mapping.
             ShaderValue MapOutput(ShaderValue v, std::uint32_t mapping)
             {
                 ShaderWriter& w = writer;
@@ -511,6 +601,10 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Resolves a writable color, spare or texture register.
+            ///
+            /// @param reg Encoded destination number.
+            /// @return Variable ID, zero for a discarded or read-only destination.
             ID Destination(std::uint32_t reg)
             {
                 switch (reg)
@@ -528,15 +622,21 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Deferred register update so both portions read the preceding stage's values.
             struct Write
             {
-                ID Destination;
-                ShaderValue Value;
-                std::uint32_t Mask;
+                ID Destination;     ///< Pointer to the selected writable register.
+                ShaderValue Value;  ///< Four lanes containing the result to commit.
+                std::uint32_t Mask; ///< Component mask, including any blue-to-alpha write.
             };
 
-            // One portion of a stage, whose writes come back to the caller: both portions
-            // read the registers before either writes.
+            /// Computes one stage's RGB or alpha results without changing input registers.
+            ///
+            /// @param inputs Packed A through D input bytes.
+            /// @param outputs Destinations and operation flags.
+            /// @param alpha True to emit the alpha portion.
+            /// @param stage Regular combiner stage selecting the factors.
+            /// @param writes Receives the masked updates to commit after both portions have read their operands.
             void Portion(std::uint32_t inputs, std::uint32_t outputs, bool alpha, std::uint32_t stage, std::vector<Write>& writes)
             {
                 ShaderWriter& w = writer;
@@ -601,6 +701,9 @@ namespace runner::shader::nv2a
                 record(outputs >> 8 & 0xF, combined);
             }
 
+            /// Emits both portions of a regular combiner and commits their register writes.
+            ///
+            /// @param stage Regular combiner stage number.
             void CombinerStage(std::uint32_t stage)
             {
                 std::vector<Write> writes;
@@ -612,6 +715,9 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Evaluates the final sum, product and color mix.
+            ///
+            /// @return Clamped RGBA output, or fogged spare register zero when no final combiner is defined.
             ShaderValue FinalCombiner()
             {
                 ShaderWriter& w = writer;
@@ -651,6 +757,9 @@ namespace runner::shader::nv2a
                 return w.Compose({ w.Clamp(rgb, 0.0f, 1.0f), w.Clamp(g, 0.0f, 1.0f) });
             }
 
+            /// Discards fragments that fail the selected comparison after rounding alpha to the byte range.
+            ///
+            /// @param alpha Normalized final alpha.
             void AlphaTest(ShaderValue alpha)
             {
                 ShaderWriter& w = writer;
@@ -686,21 +795,23 @@ namespace runner::shader::nv2a
                 w.DiscardIf(w.LogicalNot(w.Compare(passes, value, reference)));
             }
 
-            const FragmentShaderKey& key;
-            const MaterialLookup& materials;
-            ShaderWriter writer;
-            ID constants = 0;
-            std::array<ID, TextureStages> samplers{};
+            const FragmentShaderKey& key;             ///< Borrowed state that determines the generated fragment code.
+            const MaterialLookup& materials;          ///< Borrowed lookup for optional texture material writers.
+            ShaderWriter writer;                      ///< Owns the fragment module during translation.
+            ID constants = 0;                         ///< Block containing factors, fog, alpha reference and per-stage sampling data.
+            std::array<ID, TextureStages> samplers{}; ///< Combined image and sampler IDs for bound texture stages.
+            /// Interpolated coordinate vectors, including the projection divisor.
             std::array<ShaderValue, TextureStages> coordinates{};
+            /// Mutable texture register pointers, initialized by the fetch stages.
             std::array<ID, TextureStages> texture{};
-            std::array<ShaderValue, TextureStages> dot{};
-            ID diffuse = 0;
-            ID specular = 0;
-            ID spare0 = 0;
-            ID spare1 = 0;
-            ShaderValue fog;
-            ShaderValue sum;
-            ShaderValue product;
+            std::array<ShaderValue, TextureStages> dot{}; ///< Dot products available to subsequent texture stages.
+            ID diffuse = 0;                               ///< Mutable primary color register.
+            ID specular = 0;                              ///< Mutable secondary color register.
+            ID spare0 = 0;                                ///< First scratch register, initialized with stage zero's alpha or one.
+            ID spare1 = 0;                                ///< Second scratch register, initially zero.
+            ShaderValue fog;                              ///< Fog RGB with the clamped interpolated fog amount in alpha.
+            ShaderValue sum;                              ///< Final combiner's optionally complemented and clamped specular plus spare zero.
+            ShaderValue product;                          ///< Final combiner's E times F with zero alpha.
         };
     }
 

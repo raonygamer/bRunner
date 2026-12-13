@@ -21,47 +21,79 @@
 
 namespace runner::shader::nv2a
 {
+    /// Builds fallback shaders that interpret NV2A state supplied in uniforms.
     namespace
     {
+        /// Module-local identifier for a shader variable or resource.
         using ID = ShaderWriter::ID;
 
+        /// Component kind for coordinates, colors and arithmetic registers.
         constexpr ScalarKind Float = ScalarKind::Float;
+        /// Component kind for encoded instructions and bit fields.
         constexpr ScalarKind UInt = ScalarKind::UInt;
 
-        // Shared by both writers.
+        /// Emits register access, comparisons and literals common to both general shaders.
         class GeneralWriter
         {
         protected:
+            /// Opens a SPIR-V entry point for the fallback shader.
+            ///
+            /// @param model Stage in which the interpreter will run.
             explicit GeneralWriter(spv::ExecutionModel model) :
                 writer(model)
             {
             }
 
+            /// Provides an initial value for empty registers.
+            ///
+            /// @return Float vector with four zero lanes.
             ShaderValue Zero4()
             {
                 return writer.Constant({ 0.0f, 0.0f, 0.0f, 0.0f });
             }
 
+            /// Emits an unsigned literal for indices and bit fields.
+            ///
+            /// @param value 32-bit word to encode.
+            /// @return Unsigned scalar in the module.
             ShaderValue U(std::uint32_t value)
             {
                 return writer.ConstantUInt(value);
             }
 
+            /// Emits a signed literal for counters and address arithmetic.
+            ///
+            /// @param value Integer to encode.
+            /// @return Signed scalar in the module.
             ShaderValue I(std::int32_t value)
             {
                 return writer.ConstantInt(value);
             }
 
+            /// Tests an integer against a constant.
+            ///
+            /// @param value Shader value to test.
+            /// @param number Constant interpreted with the same signedness.
+            /// @return True where the operands differ.
             ShaderValue NotEquals(ShaderValue value, std::uint32_t number)
             {
                 return writer.LogicalNot(writer.Equals(value, number));
             }
 
+            /// Tests an unsigned field against an inclusive upper bound.
+            ///
+            /// @param value Unsigned shader value.
+            /// @param number Maximum accepted value.
+            /// @return True where the field does not exceed the bound.
             ShaderValue LessEqual(ShaderValue value, std::uint32_t number)
             {
                 return writer.Compare(spv::Op::OpULessThanEqual, value, U(number));
             }
 
+            /// Combines tests into one conjunction.
+            ///
+            /// @param conditions Nonempty list of Boolean shader expressions.
+            /// @return Predicate true where every input holds.
             ShaderValue All(std::initializer_list<ShaderValue> conditions)
             {
                 ShaderValue result = *conditions.begin();
@@ -72,6 +104,10 @@ namespace runner::shader::nv2a
                 return result;
             }
 
+            /// Combines tests into one disjunction.
+            ///
+            /// @param conditions Nonempty list of Boolean shader expressions.
+            /// @return Predicate true where at least one input holds.
             ShaderValue Any(std::initializer_list<ShaderValue> conditions)
             {
                 ShaderValue result = *conditions.begin();
@@ -82,22 +118,40 @@ namespace runner::shader::nv2a
                 return result;
             }
 
+            /// Reads a shader register.
+            ///
+            /// @param pointer Pointer to a float vec4.
+            /// @return Current four floating-point components.
             ShaderValue Load4(ID pointer)
             {
                 return writer.Load(pointer, Float, 4);
             }
 
+            /// Reads a fixed register slot.
+            ///
+            /// @param array Pointer to a local vec4 array.
+            /// @param index Constant index in the array.
+            /// @return Four floats in the selected element.
             ShaderValue At(ID array, std::uint32_t index)
             {
                 return Load4(writer.Element(array, U(index)));
             }
 
+            /// Reads a register selected by the shader.
+            ///
+            /// @param array Pointer to a local vec4 array.
+            /// @param index Integer expression in the array's index range.
+            /// @return Four floats in the selected element.
             ShaderValue At(ID array, ShaderValue index)
             {
                 return Load4(writer.Element(array, index));
             }
 
-            // Stores the components of value that a computed mask selects, x in bit 3.
+            /// Updates the lanes selected by a runtime write mask, preserving the others.
+            ///
+            /// @param pointer Pointer to the destination float vec4.
+            /// @param value New register contents, widened to four lanes.
+            /// @param mask Computed mask, with x in bit 3 and w in bit 0.
             void StoreMasked(ID pointer, ShaderValue value, ShaderValue mask)
             {
                 value = writer.Resize(value, 4);
@@ -110,19 +164,25 @@ namespace runner::shader::nv2a
                 writer.Store(pointer, writer.Compose(lanes));
             }
 
-            ShaderWriter writer;
+            ShaderWriter writer; ///< Builds the current stage's module and owns the emitted IDs.
         };
 
-        // The general vertex shader; see VertexTranslator.
+        /// Generates a vertex shader that interprets the state specialized by VertexTranslator.
         class GeneralVertexWriter : GeneralWriter
         {
         public:
+            /// Starts a general vertex module and copies its interface requirements.
+            ///
+            /// @param shaderVariant Color interpolation matching the fragment variant.
             explicit GeneralVertexWriter(const GeneralVertexVariant& shaderVariant) :
                 GeneralWriter(spv::ExecutionModel::Vertex),
                 variant(shaderVariant)
             {
             }
 
+            /// Reads the appended vertex uniforms and emits both program and fixed-function paths.
+            ///
+            /// @return Completed SPIR-V vertex module in word order.
             std::vector<std::uint32_t> Write()
             {
                 constexpr std::array<std::uint32_t, 6> Lengths = { ConstantRegisters, AttributeCount, 1, 1, 1, VertexProgramSlots };
@@ -151,26 +211,40 @@ namespace runner::shader::nv2a
             }
 
         private:
-            static constexpr std::uint32_t Position = 12;
-            // Output register a at Outputs + a; oPos is Position, which R12 reads.
+            static constexpr std::uint32_t Position = 12; ///< Slot shared by the position output and R12.
+            /// Base index added to each output address except oPos, which shares Position with R12.
             static constexpr std::uint32_t Outputs = 16;
+            /// Number of vec4 slots reserved for temporary and output registers.
             static constexpr std::uint32_t Registers = 32;
 
+            /// Reads a fixed slot from the transform constants.
+            ///
+            /// @param index Index in the uniform register bank.
+            /// @return Four components of the transform row.
             ShaderValue ConstantRegister(std::uint32_t index)
             {
                 return writer.Member(block, 0, index);
             }
 
+            /// Loads a decoded attribute from the local input array.
+            ///
+            /// @param attribute Attribute number.
+            /// @return Value selected from vertex input or inline constants.
             ShaderValue Input(std::uint32_t attribute)
             {
                 return At(inputs, attribute);
             }
 
+            /// Reads a vertex output, accounting for the R12 position alias.
+            ///
+            /// @param outputAddress NV2A output address.
+            /// @return Four components stored by the current vertex path.
             ShaderValue Output(std::uint32_t outputAddress)
             {
                 return At(registers, outputAddress == 0 ? Position : Outputs + outputAddress);
             }
 
+            /// Decodes the fetched attributes and selects their inline replacements using the per-draw mask.
             void DeclareInputs()
             {
                 inputs = writer.ArrayVariable(AttributeCount, writer.Constant({ 0.0f, 0.0f, 0.0f, 1.0f }));
@@ -186,7 +260,10 @@ namespace runner::shader::nv2a
                 }
             }
 
-            // VertexTranslator::unpack.
+            /// Converts packed 11:11:10 data as in VertexTranslator::Unpack.
+            ///
+            /// @param packed Raw bits of the first attribute lane.
+            /// @return Signed normalized xyz components with w set to one.
             ShaderValue Unpack(ShaderValue packed)
             {
                 const ShaderValue bits = writer.Bitcast(packed, ScalarKind::Int);
@@ -200,7 +277,7 @@ namespace runner::shader::nv2a
                 return writer.Compose({ normalized, writer.Constant(1.0f) });
             }
 
-            // VertexTranslator::DeclareRegisters.
+            /// Initializes local storage to the same defaults as VertexTranslator::DeclareRegisters.
             void DeclareRegisters()
             {
                 registers = writer.ArrayVariable(Registers, Zero4());
@@ -213,13 +290,22 @@ namespace runner::shader::nv2a
                 address = writer.Variable(ScalarKind::Int, 1, I(0));
             }
 
-            // R12 reads back as oPos.
+            /// Maps R12 to oPos and wraps other temporary numbers into the first twelve slots.
+            ///
+            /// @param index Encoded temporary number.
+            /// @return Index in the combined register array.
             ShaderValue TemporaryIndex(ShaderValue index)
             {
                 return writer.Select(writer.Equals(index, 12), U(Position), writer.Integer(spv::Op::OpUMod, index, U(12)));
             }
 
-            // VertexTranslator::source and operand.
+            /// Decodes and reads one operand as in VertexTranslator::Source, including relative constants and
+            /// scalar swizzles.
+            ///
+            /// @param words Four instruction words from the vertex uniform block.
+            /// @param which Operand A, B or C numbered from zero.
+            /// @param ilu Runtime ILU opcode determining whether operand C uses only x.
+            /// @return Selected vector after swizzling and optional negation.
             ShaderValue Source(const std::array<ShaderValue, 4>& words, std::uint32_t which, ShaderValue ilu)
             {
                 ShaderValue negate;
@@ -268,6 +354,11 @@ namespace runner::shader::nv2a
                 return writer.Select(negate, writer.Negate(swizzled), swizzled);
             }
 
+            /// Applies NV2A multiplication where a zero factor takes precedence over infinity and NaN.
+            ///
+            /// @param a First vector factor.
+            /// @param b Second vector factor.
+            /// @return Product with zero in every lane having a zero factor.
             ShaderValue MultiplyGuarded(ShaderValue a, ShaderValue b)
             {
                 const ShaderValue zero = Zero4();
@@ -275,13 +366,23 @@ namespace runner::shader::nv2a
                 return writer.Select(eitherZero, zero, writer.Multiply(a, b));
             }
 
+            /// Restricts nonzero magnitude between two to the powers of minus 64 and 64.
+            ///
+            /// @param v Value to restrict.
+            /// @return Bounded result retaining the input sign.
             ShaderValue ClampMagnitude(ShaderValue v)
             {
                 const ShaderValue magnitude = writer.Clamp(writer.Absolute(v), 5.42101e-20f, 1.84467e+19f);
                 return writer.Multiply(writer.Extended(GLSLstd450FSign, v), magnitude);
             }
 
-            // VertexTranslator::MACResult, operation by operation.
+            /// Emits the runtime selection of vector operations corresponding to VertexTranslator::MACResult.
+            ///
+            /// @param result Pointer to the zero-initialized result vector.
+            /// @param op MAC opcode from the instruction.
+            /// @param a Decoded operand A.
+            /// @param b Decoded operand B.
+            /// @param c Decoded operand C.
             void MACResult(ID result, ShaderValue op, ShaderValue a, ShaderValue b, ShaderValue c)
             {
                 const auto when = [&](std::initializer_list<std::uint32_t> ops, auto&& value)
@@ -346,7 +447,11 @@ namespace runner::shader::nv2a
                 });
             }
 
-            // VertexTranslator::ILUResult.
+            /// Emits the runtime selection of special operations corresponding to VertexTranslator::ILUResult.
+            ///
+            /// @param result Pointer to the zero-initialized result vector.
+            /// @param op ILU opcode from the instruction.
+            /// @param c Decoded operand C.
             void ILUResult(ID result, ShaderValue op, ShaderValue c)
             {
                 const ShaderValue x = writer.Component(c, 0);
@@ -399,7 +504,9 @@ namespace runner::shader::nv2a
                 });
             }
 
-            // VertexTranslator::program; the instructions end at the final one.
+            /// Interprets the active slots in order as in VertexTranslator::Program.
+            ///
+            /// @note The supplied count must already end at the program's final instruction.
             void Program()
             {
                 writer.Loop(count, [&](ShaderValue index)
@@ -415,7 +522,12 @@ namespace runner::shader::nv2a
                 });
             }
 
-            // VertexTranslator::instruction.
+            /// Applies the paired writes of VertexTranslator::Instruction after both operations have read their
+            /// inputs.
+            ///
+            /// @param words Four instruction words loaded from the uniform block.
+            /// @param mac Vector opcode, zero when idle.
+            /// @param ilu Parallel ILU opcode, zero when idle.
             void Execute(const std::array<ShaderValue, 4>& words, ShaderValue mac, ShaderValue ilu)
             {
                 const ShaderValue a = Source(words, 0, ilu);
@@ -464,17 +576,27 @@ namespace runner::shader::nv2a
                 });
             }
 
+            /// Applies four consecutive rows of the transform constant bank.
+            ///
+            /// @param vector Vector to transform.
+            /// @param firstRow First row of the matrix.
+            /// @return Vector of dot products in row order.
             ShaderValue Transform(ShaderValue vector, std::uint32_t firstRow)
             {
                 return writer.Compose({ writer.Dot(vector, ConstantRegister(firstRow)), writer.Dot(vector, ConstantRegister(firstRow + 1)), writer.Dot(vector, ConstantRegister(firstRow + 2)), writer.Dot(vector, ConstantRegister(firstRow + 3)) });
             }
 
+            /// Writes a fixed-function result, accounting for the position alias.
+            ///
+            /// @param outputAddress NV2A output register address.
+            /// @param value Four-component register value.
             void SetOutput(std::uint32_t outputAddress, ShaderValue value)
             {
                 writer.Store(writer.Element(registers, U(outputAddress == 0 ? Position : Outputs + outputAddress)), value);
             }
 
-            // VertexTranslator::FixedFunction.
+            /// Reproduces VertexTranslator::FixedFunction using uniform selectors for texture matrices and fog
+            /// distance.
             void FixedFunction()
             {
                 const ShaderValue position = Input(0);
@@ -508,7 +630,9 @@ namespace runner::shader::nv2a
                 });
             }
 
-            // VertexTranslator::FogFactor.
+            /// Selects the fog curve and exceptional-value limits of VertexTranslator::FogFactor.
+            ///
+            /// @return Fog factor before fragment clamping, one when fog is disabled.
             ShaderValue FogFactor()
             {
                 const auto is = [&](FogFunction function)
@@ -535,7 +659,10 @@ namespace runner::shader::nv2a
                 return writer.Select(is(FogFunction::None), writer.Constant(1.0f), factor);
             }
 
-            // VertexTranslator::ClipPosition.
+            /// Applies the screen and depth conversion of VertexTranslator::ClipPosition for the active transform
+            /// path.
+            ///
+            /// @return Homogeneous clip position.
             ShaderValue ClipPosition()
             {
                 const ShaderValue position = Output(0);
@@ -554,7 +681,8 @@ namespace runner::shader::nv2a
                 return writer.Compose({ clipXY, clipZ, clipW });
             }
 
-            // VertexTranslator::WriteOutputs.
+            /// Publishes position, unit point size, clamped colors, coordinates and fog as in
+            /// VertexTranslator::WriteOutputs.
             void WriteOutputs()
             {
                 const ShaderValue fogAmount = FogFactor();
@@ -576,30 +704,36 @@ namespace runner::shader::nv2a
                 writer.Store(writer.Output(Float, 4, FogVarying), writer.Splat(fogAmount, 4));
             }
 
-            GeneralVertexVariant variant;
-            ID block = 0;
-            ShaderValue arrayInputs;
-            ShaderValue count;
-            ShaderValue decode;
-            ShaderValue program;
-            ShaderValue fog;
-            ShaderValue fogFrom;
-            ShaderValue textureMatrices;
-            ID inputs = 0;
-            ID registers = 0;
-            ID address = 0;
+            GeneralVertexVariant variant; ///< Interpolation mode fixed when building this vertex module.
+            ID block = 0;                 ///< Uniform block containing VertexConstants followed by GeneralVertexData.
+            ShaderValue arrayInputs;      ///< Mask choosing vertex arrays over inline values.
+            ShaderValue count;            ///< Signed upper bound of the instruction loop.
+            ShaderValue decode;           ///< Two bits of input conversion mode per attribute.
+            ShaderValue program;          ///< Predicate selecting microcode over fixed-function processing.
+            ShaderValue fog;              ///< Fog curve selected for this draw.
+            ShaderValue fogFrom;          ///< Source of the fixed-function fog distance.
+            ShaderValue textureMatrices;  ///< Stages whose coordinates require their texture transform.
+            ID inputs = 0;                ///< Local array of decoded vertex input values.
+            ID registers = 0;             ///< Shared storage for temporaries and vertex outputs.
+            ID address = 0;               ///< Signed offset for relative reads of transform constants.
         };
 
-        // The general fragment shader; see FragmentTranslator.
+        /// Generates the uniform-driven counterpart of FragmentTranslator for one set of sampler dimensions.
         class GeneralFragmentWriter : GeneralWriter
         {
         public:
+            /// Opens a fragment module and copies its fixed interface requirements.
+            ///
+            /// @param shaderVariant Sampler dimensions and color interpolation for the module.
             explicit GeneralFragmentWriter(const GeneralFragmentVariant& shaderVariant) :
                 GeneralWriter(spv::ExecutionModel::Fragment),
                 variant(shaderVariant)
             {
             }
 
+            /// Emits texture evaluation, the bounded combiner loop and the final alpha test.
+            ///
+            /// @return Completed SPIR-V fragment module in word order.
             std::vector<std::uint32_t> Write()
             {
                 constexpr std::array<std::uint32_t, 13> Lengths = { CombinerStages, CombinerStages, 2, 1, 1, TextureStages, TextureStages, TextureStages, TextureStages, TextureStages, CombinerStages, 1, 1 };
@@ -648,19 +782,25 @@ namespace runner::shader::nv2a
             }
 
         private:
-            // The combiner registers by number; the texture registers hold the stages'
-            // texels.
+            /// Size of the register bank addressed by four-bit combiner selectors.
             static constexpr std::uint32_t Registers = 16;
-            static constexpr std::uint32_t Factor0 = 0x1;
-            static constexpr std::uint32_t Factor1 = 0x2;
-            static constexpr std::uint32_t Fog = 0x3;
-            static constexpr std::uint32_t Diffuse = 0x4;
-            static constexpr std::uint32_t Specular = 0x5;
+            static constexpr std::uint32_t Factor0 = 0x1;  ///< First constant color slot, updated for each combiner.
+            static constexpr std::uint32_t Factor1 = 0x2;  ///< Second constant color slot, updated for each combiner.
+            static constexpr std::uint32_t Fog = 0x3;      ///< Fog RGB and the interpolated factor in alpha.
+            static constexpr std::uint32_t Diffuse = 0x4;  ///< Writable primary color slot.
+            static constexpr std::uint32_t Specular = 0x5; ///< Writable secondary color slot.
+            /// First of four consecutive slots holding texture stage results.
             static constexpr std::uint32_t Texture0 = 0x8;
+            /// Scratch register supplying the mux predicate and default final color.
             static constexpr std::uint32_t Spare0 = 0xC;
+            /// Final combiner slot holding the adjusted sum of specular and spare zero.
             static constexpr std::uint32_t Sum = 0xE;
-            static constexpr std::uint32_t Product = 0xF;
+            static constexpr std::uint32_t Product = 0xF; ///< Final combiner slot holding the RGB product of E and F.
 
+            /// Chooses the sampler type at module generation time.
+            ///
+            /// @param stage Texture stage selected at module generation time.
+            /// @return Cube, 3D or default 2D dimension for this variant.
             spv::Dim Dimension(std::uint32_t stage) const
             {
                 switch (variant.Dimensions[stage])
@@ -674,43 +814,70 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Reads the operation assigned to one texture stage.
+            ///
+            /// @param stage Texture stage selected at module generation time.
+            /// @return Five-bit mode from the packed texture program.
             ShaderValue Mode(std::uint32_t stage)
             {
                 return writer.Bits(stageProgram, stage * 5, 5);
             }
 
+            /// Reads the per-draw texture addressing mode.
+            ///
+            /// @param stage Texture stage selected at module generation time.
+            /// @return Two-bit code for absent, normalized, texel-addressed or other textures.
             ShaderValue Kind(std::uint32_t stage)
             {
                 return writer.Bits(flags, 16 + stage * 2, 2);
             }
 
-            // StageSamples.
+            /// Emits the runtime equivalent of StageSamples.
+            ///
+            /// @param stageMode Five-bit texture operation.
+            /// @return Predicate true for modes that read a texture and can trigger alpha kill.
             ShaderValue Samples(ShaderValue stageMode)
             {
                 return writer.LogicalNot(Any({ writer.Equals(stageMode, 0x00), writer.Equals(stageMode, 0x04), writer.Equals(stageMode, 0x05), writer.Equals(stageMode, 0x0A), writer.Equals(stageMode, 0x11) }));
             }
 
+            /// Reads a fixed slot of the combiner register bank.
+            ///
+            /// @param number Combiner register number.
+            /// @return Current four-component register contents.
             ShaderValue Reg(std::uint32_t number)
             {
                 return At(registers, number);
             }
 
+            /// Replaces all four components of a combiner register.
+            ///
+            /// @param number Combiner register number.
+            /// @param value New RGBA contents.
             void Set(std::uint32_t number, ShaderValue value)
             {
                 writer.Store(writer.Element(registers, U(number)), value);
             }
 
+            /// Reads a texture register selected when generating the module.
+            ///
+            /// @param stage Texture stage selected at module generation time.
+            /// @return Current contents of the stage register.
             ShaderValue Texture(std::uint32_t stage)
             {
                 return Reg(Texture0 + stage);
             }
 
+            /// Reads a texture register selected at shader runtime.
+            ///
+            /// @param stage Computed texture stage index.
+            /// @return Current contents of the stage register.
             ShaderValue Texture(ShaderValue stage)
             {
                 return At(registers, writer.Add(stage, U(Texture0)));
             }
 
-            // FragmentTranslator::DeclareInputs.
+            /// Loads the varyings and selects face colors and fog as in FragmentTranslator::DeclareInputs.
             void DeclareInputs()
             {
                 const bool flat = variant.FlatShading;
@@ -735,7 +902,11 @@ namespace runner::shader::nv2a
                 Set(Fog, writer.Compose({ writer.Swizzle(fogColor, { 0, 1, 2 }), writer.Clamp(fog, 0.0f, 1.0f) }));
             }
 
-            // FragmentTranslator::Sample2D: no texture reads as opaque black.
+            /// Adapts 2D coordinates to the sampler dimension as in FragmentTranslator::Sample2D.
+            ///
+            /// @param stage Stage owning the sampler.
+            /// @param location Coordinate pair in the units selected by the stage.
+            /// @return Filtered sample or opaque black for an absent image.
             ShaderValue Sample2D(std::uint32_t stage, ShaderValue location)
             {
                 switch (variant.Dimensions[stage])
@@ -754,6 +925,11 @@ namespace runner::shader::nv2a
                 return writer.Select(writer.Equals(Kind(stage), 0), writer.Constant({ 0.0f, 0.0f, 0.0f, 1.0f }), texel);
             }
 
+            /// Samples a cube or volume using all three supplied components.
+            ///
+            /// @param stage Stage owning the sampler.
+            /// @param location Direction or three-dimensional texture coordinate.
+            /// @return Sample color, using xy only for a 2D stage.
             ShaderValue Sample3D(std::uint32_t stage, ShaderValue location)
             {
                 switch (variant.Dimensions[stage])
@@ -767,6 +943,13 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Decodes normalized byte channels using offsets on either side of 128.
+            ///
+            /// @param unsignedValue Normalized unsigned components.
+            /// @param low Offset for bytes below 128.
+            /// @param high Offset for bytes from 128 upward.
+            /// @param divisor Nonzero normalization scale.
+            /// @return Adjusted channel values divided by the normalization scale.
             ShaderValue SignedBytes(ShaderValue unsignedValue, float low, float high, float divisor)
             {
                 const ShaderValue bytes = writer.Multiply(unsignedValue, writer.Constant(255.0f));
@@ -781,7 +964,11 @@ namespace runner::shader::nv2a
                 return writer.Divide(writer.Subtract(bytes, offset), writer.Constant(divisor));
             }
 
-            // FragmentTranslator::DotInput.
+            /// Interprets a previous stage's RGB using the mappings of FragmentTranslator::DotInput.
+            ///
+            /// @param mapping Three-bit conversion selector.
+            /// @param source Texture register index.
+            /// @return Mapped three-component operand or raw RGB for the default mapping.
             ShaderValue DotInput(ShaderValue mapping, ShaderValue source)
             {
                 const ShaderValue color = writer.Swizzle(Texture(source), { 0, 1, 2 });
@@ -792,6 +979,10 @@ namespace runner::shader::nv2a
                 return result;
             }
 
+            /// Extracts the dependency of a texture stage.
+            ///
+            /// @param stage Texture stage selected at module generation time.
+            /// @return Source stage encoded for stages two and three, otherwise zero.
             ShaderValue InputStage(std::uint32_t stage)
             {
                 switch (stage)
@@ -805,22 +996,39 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Decodes the signed conversion applied to the dot operand.
+            ///
+            /// @param stage Texture stage selected at module generation time.
+            /// @return Three-bit mapping or zero for the first stage.
             ShaderValue DotMapping(std::uint32_t stage)
             {
                 return stage == 0 ? U(0) : writer.Bits(dotMapping, (stage - 1) * 4, 3);
             }
 
+            /// Combines interpolated coordinates with a mapped texture register.
+            ///
+            /// @param coordinateStage Stage supplying the coordinates.
+            /// @param mappingStage Stage choosing the source register and mapping.
+            /// @return Scalar product of xyz and the selected RGB components.
             ShaderValue DotProduct(std::uint32_t coordinateStage, std::uint32_t mappingStage)
             {
                 return writer.Dot(writer.Swizzle(coordinates[coordinateStage], { 0, 1, 2 }), DotInput(DotMapping(mappingStage), InputStage(mappingStage)));
             }
 
+            /// Recovers a previous dot result for a dependent lookup.
+            ///
+            /// @param stage Current texture stage.
+            /// @param back Number of stages to look back.
+            /// @return Saved scalar, zero before the first stage or if no product was written.
             ShaderValue EarlierDot(std::uint32_t stage, std::uint32_t back)
             {
                 return stage < back ? writer.Constant(0.0f) : writer.Load(dot[stage - back], Float, 1);
             }
 
-            // FragmentTranslator::fetch, a branch per mode.
+            /// Emits a runtime branch for each operation handled by FragmentTranslator::Fetch and saves the
+            /// resulting texture register.
+            ///
+            /// @param stage Texture stage selected at module generation time.
             void Fetch(std::uint32_t stage)
             {
                 const ShaderValue stageCoordinates = coordinates[stage];
@@ -929,7 +1137,11 @@ namespace runner::shader::nv2a
                 Set(Texture0 + stage, Load4(result));
             }
 
-            // FragmentTranslator::input.
+            /// Applies the register selection and conversion rules of FragmentTranslator::Input.
+            ///
+            /// @param byte Combiner input byte containing register and mapping bits.
+            /// @param alphaPortion True for alpha or blue, false for RGB or replicated alpha.
+            /// @return Mapped RGB triplet or scalar for the alpha portion.
             ShaderValue Input(ShaderValue byte, bool alphaPortion)
             {
                 const ShaderValue whole = At(registers, writer.Bits(byte, 0, 4));
@@ -956,12 +1168,21 @@ namespace runner::shader::nv2a
                 return result;
             }
 
+            /// Selects one packed combiner operand.
+            ///
+            /// @param inputs Word of input selectors.
+            /// @param shift Bit offset of the byte within the word.
+            /// @return Eight bits containing the register, channel and mapping.
             ShaderValue InputByte(ShaderValue inputs, std::uint32_t shift)
             {
                 return writer.Bits(inputs, shift, 8);
             }
 
-            // FragmentTranslator::MapOutput.
+            /// Selects the bias and shift of FragmentTranslator::MapOutput at runtime.
+            ///
+            /// @param v Raw color or alpha result.
+            /// @param mapping Scale and bias flags.
+            /// @return Adjusted value before clamping, unchanged for unrecognized mappings.
             ShaderValue MapOutput(ShaderValue v, ShaderValue mapping)
             {
                 ShaderValue result = v;
@@ -973,21 +1194,32 @@ namespace runner::shader::nv2a
                 return result;
             }
 
+            /// Conditional register update held until both portions have read the previous stage.
             struct PortionWrite
             {
-                ShaderValue Register;
-                ShaderValue Value;
-                std::uint32_t Mask;
-                // Whether the write happens, beyond its register being writable.
+                ShaderValue Register; ///< Computed destination in the combiner register bank.
+                ShaderValue Value;    ///< Four-lane result prepared for a masked store.
+                std::uint32_t Mask;   ///< Component bits to update, with alpha in bit zero.
+                /// Whether the write happens, beyond its register being writable.
                 ShaderValue Condition;
             };
 
+            /// Tests whether a combiner can modify a register.
+            ///
+            /// @param number Destination number decoded from the output word.
+            /// @return True for primary or secondary color, texture and spare registers.
             ShaderValue Writable(ShaderValue number)
             {
                 return Any({ writer.Equals(number, Diffuse), writer.Equals(number, Specular), writer.LogicalAnd(writer.Compare(spv::Op::OpUGreaterThanEqual, number, U(Texture0)), LessEqual(number, 0xD)) });
             }
 
-            // FragmentTranslator::portion.
+            /// Computes the RGB or alpha results of FragmentTranslator::Portion without updating the register
+            /// bank.
+            ///
+            /// @param inputs Packed A through D operands.
+            /// @param outputs Encoded destinations and operation flags.
+            /// @param alpha True for the scalar alpha portion.
+            /// @param writes Receives updates for later conditional stores.
             void Portion(ShaderValue inputs, ShaderValue outputs, bool alpha, std::vector<PortionWrite>& writes)
             {
                 const ShaderValue a = Input(InputByte(inputs, 24), alpha);
@@ -1034,7 +1266,10 @@ namespace runner::shader::nv2a
                 record(writer.Bits(outputs, 8, 4), sum);
             }
 
-            // FragmentTranslator::CombinerStage, for a stage the loop counts.
+            /// Loads per-stage factors and commits both portions together as in
+            /// FragmentTranslator::CombinerStage.
+            ///
+            /// @param stage Unsigned index supplied by the combiner loop.
             void CombinerStage(ShaderValue stage)
             {
                 const ShaderValue factor0 = writer.Select(writer.BitSet(combinerControl, 12), stage, U(0));
@@ -1054,7 +1289,9 @@ namespace runner::shader::nv2a
                 }
             }
 
-            // FragmentTranslator::FinalCombiner.
+            /// Evaluates the final expression and fallback of FragmentTranslator::FinalCombiner.
+            ///
+            /// @return Clamped RGBA color or fogged spare zero when both final input words are zero.
             ShaderValue FinalCombiner()
             {
                 Set(Factor0, writer.Member(block, 2, 0u));
@@ -1085,7 +1322,9 @@ namespace runner::shader::nv2a
                 return writer.Select(writer.LogicalAnd(writer.Equals(finalInputs0, 0), writer.Equals(finalInputs1, 0)), plain, combined);
             }
 
-            // FragmentTranslator::AlphaTest.
+            /// Emits the byte-range comparison of FragmentTranslator::AlphaTest and discards failing fragments.
+            ///
+            /// @param alpha Normalized final alpha.
             void AlphaTest(ShaderValue alpha)
             {
                 const ShaderValue value = writer.Extended(GLSLstd450Round, writer.Multiply(alpha, writer.Constant(255.0f)));
@@ -1106,20 +1345,21 @@ namespace runner::shader::nv2a
                 writer.DiscardIf(writer.LogicalNot(passes));
             }
 
-            GeneralFragmentVariant variant;
-            ID block = 0;
-            ShaderValue combinerControl;
-            ShaderValue finalInputs0;
-            ShaderValue finalInputs1;
-            ShaderValue stageProgram;
-            ShaderValue otherStageInput;
-            ShaderValue dotMapping;
-            ShaderValue clipPlaneMode;
-            ShaderValue flags;
-            std::array<ID, TextureStages> samplers{};
+            GeneralFragmentVariant variant;           ///< Color interpolation and sampler dimensions fixed for this module.
+            ID block = 0;                             ///< Uniform block containing FragmentConstants followed by GeneralFragmentData.
+            ShaderValue combinerControl;              ///< Stage count, mux selector and per-stage factor controls.
+            ShaderValue finalInputs0;                 ///< Packed final operands A through D.
+            ShaderValue finalInputs1;                 ///< Packed final operands E through G and sum flags.
+            ShaderValue stageProgram;                 ///< Five-bit texture operation for each stage.
+            ShaderValue otherStageInput;              ///< Source texture selectors for dependent reads.
+            ShaderValue dotMapping;                   ///< Signed RGB conversions for texture dot products.
+            ShaderValue clipPlaneMode;                ///< Discard sign selected for each coordinate by the clip plane mode.
+            ShaderValue flags;                        ///< Alpha kill and comparison modes, two-sided lighting and texture kinds.
+            std::array<ID, TextureStages> samplers{}; ///< Combined image and sampler variables per texture stage.
+            /// Interpolated texture vectors including the projection divisor.
             std::array<ShaderValue, TextureStages> coordinates{};
-            std::array<ID, TextureStages> dot{};
-            ID registers = 0;
+            std::array<ID, TextureStages> dot{}; ///< Pointers to scalar dot results initially set to zero.
+            ID registers = 0;                    ///< Local array of four-component combiner registers.
         };
     }
 

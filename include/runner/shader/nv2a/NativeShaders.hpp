@@ -5,16 +5,23 @@
 #include <cstdint>
 #include <vector>
 
-// Shaders for what bRunner draws itself in order with the title (nv2a::NativeVertex).
+/// @file
+/// Shaders for what bRunner draws itself in order with the title (nv2a::NativeVertex).
+
 namespace runner::shader::nv2a
 {
-    // The image the fragment shader samples.
+    /// Texture binding for the image sampled by the native triangle pass.
     constexpr std::uint32_t NativeImageBinding = 2;
 
-    // Takes a vertex's position in the surface's pixels (location 0) to clip space by the
-    // vec4 at VertexConstantsBinding, its scale in x and y and its offset in z and w, and
-    // passes its image coordinates (location 1) and colour (location 2) on.
+    /// Transforms native draw positions from surface pixels to clip space.
+    ///
+    /// The vec4 at VertexConstantsBinding scales location 0 by xy and offsets it by zw. Image coordinates at
+    /// location 1 and color at location 2 pass through to the fragment stage.
+    ///
+    /// @return Vertex module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteNativeVertexShader();
-    // The image at NativeImageBinding at the coordinates, times the colour.
+    /// Multiplies the sample from NativeImageBinding by the interpolated vertex color.
+    ///
+    /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteNativeFragmentShader();
 }

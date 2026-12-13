@@ -30,132 +30,187 @@
 
 namespace runner::shader::nv2a
 {
+    /// Decodes NV2A vertex microcode and emits specialized SPIR-V operations.
     namespace
     {
+        /// Module-local identifier of a register variable, uniform block or instruction result.
         using ID = ShaderWriter::ID;
 
-        // The fields of an instruction (xemu's field_mapping).
+        /// The fields of an instruction (xemu's field_mapping).
         struct Fields
         {
-            const VertexInstruction& Words;
+            const VertexInstruction& Words; ///< Raw four-word instruction, borrowed while decoding its fields.
 
+            /// Extracts an unsigned field contained within one instruction word.
+            ///
+            /// @param word Word index from zero to three.
+            /// @param bit Least significant bit of the field.
+            /// @param length Field width below 32 bits.
+            /// @return Selected bits shifted down to bit zero.
             std::uint32_t GetBits(std::uint32_t word, std::uint32_t bit, std::uint32_t length) const noexcept
             {
                 return Words[word] >> bit & ((1u << length) - 1);
             }
 
+            /// Selects the operation on operand C.
+            ///
+            /// @return Three-bit ILU opcode.
             std::uint32_t GetILU() const noexcept
             {
                 return GetBits(1, 25, 3);
             }
 
+            /// Selects the vector arithmetic operation.
+            ///
+            /// @return Four-bit MAC opcode.
             std::uint32_t GetMAC() const noexcept
             {
                 return GetBits(1, 21, 4);
             }
 
+            /// Decodes the constant index shared by all constant operands.
+            ///
+            /// @return Base index before any relative addressing.
             std::uint32_t GetConstant() const noexcept
             {
                 return GetBits(1, 13, 8);
             }
 
+            /// Selects the vertex input shared by input operands.
+            ///
+            /// @return Attribute number from zero to fifteen.
             std::uint32_t GetInput() const noexcept
             {
                 return GetBits(1, 9, 4);
             }
 
+            /// Selects temporary components written by the MAC.
+            ///
+            /// @return Four write bits, x in bit three.
             std::uint32_t GetOutputMACMask() const noexcept
             {
                 return GetBits(3, 24, 4);
             }
 
+            /// Decodes the shared temporary destination.
+            ///
+            /// @return Temporary number before the paired ILU override.
             std::uint32_t GetOutputRegister() const noexcept
             {
                 return GetBits(3, 20, 4);
             }
 
+            /// Selects temporary components written by the ILU.
+            ///
+            /// @return Four write bits, x in bit three.
             std::uint32_t GetOutputILUMask() const noexcept
             {
                 return GetBits(3, 16, 4);
             }
 
+            /// Selects lanes written separately to the output or constant destination.
+            ///
+            /// @return Four-bit mask, zero to suppress this write.
             std::uint32_t GetOutputMask() const noexcept
             {
                 return GetBits(3, 12, 4);
             }
 
-            // Set: the output goes to an output register, rather than a constant.
+            /// Distinguishes the output and constant register banks.
+            ///
+            /// @return True for an output register, false for a constant.
             bool IsOutputToRegister() const noexcept
             {
                 return GetBits(3, 11, 1) != 0;
             }
 
+            /// Decodes the destination selected by the output mask.
+            ///
+            /// @return Eight-bit address whose low nibble selects an output register.
             std::uint32_t GetOutputAddress() const noexcept
             {
                 return GetBits(3, 3, 8);
             }
 
-            // Set: the output register takes the ILU's result, rather than the MAC's.
+            /// Chooses the arithmetic unit driving the output port.
+            ///
+            /// @return True for the ILU result, false for the MAC result.
             bool IsOutputFromILU() const noexcept
             {
                 return GetBits(3, 2, 1) != 0;
             }
 
+            /// Tests how constant operands are addressed.
+            ///
+            /// @return True to add the address register to the constant index.
             bool IsRelative() const noexcept
             {
                 return GetBits(3, 1, 1) != 0;
             }
 
+            /// Tests the program terminator.
+            ///
+            /// @return True if execution ends after this instruction.
             bool IsFinal() const noexcept
             {
                 return GetBits(3, 0, 1) != 0;
             }
         };
 
-        // Operand A, B or C.
+        /// Decoded source selection and modifiers for operand A, B or C.
         struct Operand
         {
-            bool Negate;
-            std::array<std::uint32_t, 4> Swizzle;
-            std::uint32_t Register;
-            // 1 a temporary, 2 an input, 3 a constant.
+            bool Negate;                          ///< Whether to reverse the sign after swizzling.
+            std::array<std::uint32_t, 4> Swizzle; ///< Source component for each result lane in xyzw order.
+            std::uint32_t Register;               ///< Temporary register number when Mux selects a temporary.
+            /// 1 a temporary, 2 an input, 3 a constant.
             std::uint32_t Mux;
         };
 
+        /// Read the temporary named in the operand.
         constexpr std::uint32_t MuxTemporary = 1;
+        /// Read the instruction's vertex attribute.
         constexpr std::uint32_t MuxInput = 2;
+        /// Read the instruction's transform constant.
         constexpr std::uint32_t MuxConstant = 3;
 
+        /// Vector arithmetic opcodes of the vertex program's multiply-add unit.
         enum MAC : std::uint32_t
         {
-            MACNone,
-            MACMove,
-            MACMultiply,
-            MACAdd,
-            MACMultiplyAdd,
-            MACDot3,
-            MACDotHomogeneous,
-            MACDot4,
-            MACDistance,
-            MACMinimum,
-            MACMaximum,
-            MACSetLess,
-            MACSetGreaterEqual,
-            MACAddressLoad
+            MACNone,            ///< Leave the vector unit idle.
+            MACMove,            ///< Copy A without arithmetic.
+            MACMultiply,        ///< Multiply A and B with zero guarding.
+            MACAdd,             ///< Add A and C.
+            MACMultiplyAdd,     ///< Add C to the guarded product of A and B.
+            MACDot3,            ///< Broadcast the dot product of the xyz components.
+            MACDotHomogeneous,  ///< Dot A with B using one for A.w.
+            MACDot4,            ///< Broadcast the four-component dot product.
+            MACDistance,        ///< Form the distance vector (1, A.y times B.y, A.z, B.w).
+            MACMinimum,         ///< Select the smaller lane of A and B.
+            MACMaximum,         ///< Select the larger lane of A and B.
+            MACSetLess,         ///< Write one where A is less than B and zero elsewhere.
+            MACSetGreaterEqual, ///< Write one where A is at least B and zero elsewhere.
+            MACAddressLoad      ///< Load the integer address register from A.x.
         };
 
+        /// Operations issued in parallel with vector arithmetic, using operand C.
         enum ILU : std::uint32_t
         {
-            ILUNone,
-            ILUMove,
-            ILUReciprocal,
-            ILUReciprocalClamped,
-            ILUReciprocalSquareRoot,
-            ILUExponent,
-            ILULogarithm,
-            ILULight
+            ILUNone,                 ///< Leave the ILU idle.
+            ILUMove,                 ///< Copy C without arithmetic.
+            ILUReciprocal,           ///< Broadcast the reciprocal of C.x.
+            ILUReciprocalClamped,    ///< Bound the reciprocal's magnitude before broadcasting.
+            ILUReciprocalSquareRoot, ///< Broadcast the inverse square root of the magnitude of C.x.
+            ILUExponent,             ///< Return two raised to the floor of C.x, its fractional part, two raised to C.x and one.
+            ILULogarithm,            ///< Split the magnitude of C.x into exponent, mantissa, base-two logarithm and one.
+            ILULight                 ///< Compute diffuse and specular lighting factors with a bounded exponent.
         };
 
+        /// Decodes a source, replicating the first selected lane for scalar ILU operations.
+        ///
+        /// @param fields Current instruction.
+        /// @param which Source selector, zero for A, one for B and two for C.
+        /// @return Register selection, swizzle and sign applied to this source.
         Operand GetOperand(const Fields& fields, std::uint32_t which)
         {
             switch (which)
@@ -177,39 +232,46 @@ namespace runner::shader::nv2a
             }
         }
 
-        // Output registers by address (xemu's out_reg_name).
+        /// Output registers by address (xemu's out_reg_name).
         enum Output : std::uint32_t
         {
-            OutputPosition = 0,
-            OutputDiffuse = 3,
-            OutputSpecular = 4,
-            OutputFog = 5,
-            OutputPointSize = 6,
-            OutputBackDiffuse = 7,
-            OutputBackSpecular = 8,
-            OutputTexture0 = 9,
-            OutputTexture3 = 12
+            OutputPosition = 0,     ///< Position before clip conversion.
+            OutputDiffuse = 3,      ///< Front-face diffuse color.
+            OutputSpecular = 4,     ///< Front-face specular color.
+            OutputFog = 5,          ///< Fog distance in x.
+            OutputPointSize = 6,    ///< Vertex point size.
+            OutputBackDiffuse = 7,  ///< Back-face diffuse color.
+            OutputBackSpecular = 8, ///< Back-face specular color.
+            OutputTexture0 = 9,     ///< First coordinate output for the texture stages.
+            OutputTexture3 = 12     ///< Last coordinate output for the texture stages.
         };
 
-        // The fixed-function attributes (the NV2A's vertex attribute assignment).
+        /// The fixed-function attributes (the NV2A's vertex attribute assignment).
         enum Attribute : std::uint32_t
         {
-            AttributePosition = 0,
-            AttributeDiffuse = 3,
-            AttributeSpecular = 4,
-            AttributeFog = 5,
-            AttributeTexture0 = 9
+            AttributePosition = 0, ///< Vertex position before the composite transform.
+            AttributeDiffuse = 3,  ///< Primary vertex color.
+            AttributeSpecular = 4, ///< Secondary vertex color, also a possible source of fog distance.
+            AttributeFog = 5,      ///< Explicit fog distance.
+            AttributeTexture0 = 9  ///< First input in the range of texture coordinates.
         };
 
+        /// Specializes the vertex stage for one program or fixed-function configuration.
         class VertexTranslator
         {
         public:
+            /// Opens the vertex module with the supplied specialization state.
+            ///
+            /// @param shaderKey Key borrowed until translation completes.
             explicit VertexTranslator(const VertexShaderKey& shaderKey) :
                 key(shaderKey),
                 writer(spv::ExecutionModel::Vertex)
             {
             }
 
+            /// Emits the vertex inputs, transform and output interface and finishes the module.
+            ///
+            /// @return Completed SPIR-V vertex module in word order.
             std::vector<std::uint32_t> Translate()
             {
                 constants = writer.UniformBlock(UniformSet, VertexConstantsBinding, VertexConstants::Members, "VertexConstants");
@@ -228,16 +290,24 @@ namespace runner::shader::nv2a
             }
 
         private:
+            /// Supplies the initial value for zeroed registers.
+            ///
+            /// @return Float vector with four zero components.
             ShaderValue Zero4()
             {
                 return writer.Constant({ 0.0f, 0.0f, 0.0f, 0.0f });
             }
 
+            /// Reads a fixed transform constant.
+            ///
+            /// @param index Index within the transform register array.
+            /// @return Four floats at the selected uniform slot.
             ShaderValue ConstantRegister(std::uint32_t index)
             {
                 return writer.Member(constants, 0, index);
             }
 
+            /// Fetches the attributes referenced by the shader, decoding arrays or reading inline uniform values.
             void DeclareInputs()
             {
                 const std::uint16_t read = VertexShaderInputs(key);
@@ -270,8 +340,10 @@ namespace runner::shader::nv2a
                 }
             }
 
-            // NV2A CMP: x in bits 0 to 10, y in 11 to 21, z in 22 to 31, each signed and
-            // normalized.
+            /// Decodes an NV2A CMP attribute.
+            ///
+            /// @param packed Word holding x in bits 0 to 10, y in 11 to 21 and z in 22 to 31.
+            /// @return Signed normalized xyz components with w set to one.
             ShaderValue Unpack(ShaderValue packed)
             {
                 const ShaderValue bits = writer.Bitcast(packed, ScalarKind::Int);
@@ -285,6 +357,7 @@ namespace runner::shader::nv2a
                 return writer.Compose({ normalized, writer.Constant(1.0f) });
             }
 
+            /// Creates and initializes the temporary, output and address variables in main.
             void DeclareRegisters()
             {
                 const ShaderValue zero = Zero4();
@@ -307,12 +380,19 @@ namespace runner::shader::nv2a
                 address = writer.Variable(ScalarKind::Int, 1, writer.ConstantInt(0));
             }
 
-            // R12 reads back as oPos.
+            /// Resolves a temporary register, including the R12 alias for oPos.
+            ///
+            /// @param index Encoded temporary number.
+            /// @return Position for R12, otherwise a temporary selected modulo twelve.
             ID Temporary(std::uint32_t index)
             {
                 return index == 12 ? position : temporaries[index % 12];
             }
 
+            /// Maps an output address to writable storage.
+            ///
+            /// @param outputAddress Low four bits of the output address.
+            /// @return Register pointer ID, zero for an unsupported destination.
             ID OutputRegister(std::uint32_t outputAddress)
             {
                 switch (outputAddress)
@@ -340,6 +420,12 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Resolves an operand and applies its swizzle and sign. Relative constants are clamped to the
+            /// register range.
+            ///
+            /// @param fields Instruction containing the source fields.
+            /// @param which Operand A, B or C numbered from zero.
+            /// @return Four input lanes, starting from zero for an unknown selector.
             ShaderValue Source(const Fields& fields, std::uint32_t which)
             {
                 const Operand o = GetOperand(fields, which);
@@ -375,7 +461,11 @@ namespace runner::shader::nv2a
                 return o.Negate ? writer.Negate(base) : base;
             }
 
-            // a * b, where a zero factor gives zero even when the other is infinite or NaN.
+            /// Multiplies with the NV2A rule that a zero factor overrides infinity or NaN.
+            ///
+            /// @param a First factor.
+            /// @param b Second factor.
+            /// @return Component products with zero where either operand is zero.
             ShaderValue MultiplyGuarded(ShaderValue a, ShaderValue b)
             {
                 const ShaderValue zero = Zero4();
@@ -383,18 +473,32 @@ namespace runner::shader::nv2a
                 return writer.Select(eitherZero, zero, writer.Multiply(a, b));
             }
 
-            // The magnitude kept between 2^-64 and 2^64, the sign kept.
+            /// Bounds nonzero magnitudes between two to the powers of minus 64 and 64.
+            ///
+            /// @param v Value to restrict.
+            /// @return Clamped magnitude with the original sign, or zero for zero.
             ShaderValue ClampMagnitude(ShaderValue v)
             {
                 const ShaderValue magnitude = writer.Clamp(writer.Absolute(v), 5.42101e-20f, 1.84467e+19f);
                 return writer.Multiply(writer.Extended(GLSLstd450FSign, v), magnitude);
             }
 
+            /// Broadcasts one component across the register.
+            ///
+            /// @param scalar Value to replicate.
+            /// @return Four copies of the scalar.
             ShaderValue Splat4(ShaderValue scalar)
             {
                 return writer.Splat(scalar, 4);
             }
 
+            /// Emits the vector half of an instruction before applying its write masks.
+            ///
+            /// @param op MAC opcode.
+            /// @param a Decoded operand A.
+            /// @param b Decoded operand B.
+            /// @param c Decoded operand C.
+            /// @return Four result lanes, zero for an unrecognized operation.
             ShaderValue MACResult(std::uint32_t op, ShaderValue a, ShaderValue b, ShaderValue c)
             {
                 ShaderWriter& w = writer;
@@ -430,6 +534,11 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Emits the ILU half of an instruction before applying its write masks.
+            ///
+            /// @param op ILU opcode.
+            /// @param c Decoded operand C.
+            /// @return Four result lanes, zero for an unrecognized operation.
             ShaderValue ILUResult(std::uint32_t op, ShaderValue c)
             {
                 ShaderWriter& w = writer;
@@ -471,6 +580,8 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Translates active vertex operations through the first final marker or the end of the supplied
+            /// program.
             void Program()
             {
                 for (const VertexInstruction& words : key.Instructions)
@@ -489,7 +600,12 @@ namespace runner::shader::nv2a
                 }
             }
 
-            // The MAC and the ILU read their operands before either writes.
+            /// Reads the MAC and ILU operands before either unit writes, then applies the paired register and
+            /// output masks.
+            ///
+            /// @param fields Source and destination fields for the instruction.
+            /// @param mac MAC operation, possibly disabled.
+            /// @param ilu ILU operation, possibly disabled.
             void Instruction(const Fields& fields, std::uint32_t mac, std::uint32_t ilu)
             {
                 const ShaderValue a = Source(fields, 0);
@@ -543,11 +659,18 @@ namespace runner::shader::nv2a
                 }
             }
 
+            /// Multiplies by four consecutive transform constant rows.
+            ///
+            /// @param vector Homogeneous vector to transform.
+            /// @param firstRow Index of the matrix's first row.
+            /// @return Vector of dot products in row order.
             ShaderValue Transform(ShaderValue vector, std::uint32_t firstRow)
             {
                 return writer.Compose({ writer.Dot(vector, ConstantRegister(firstRow)), writer.Dot(vector, ConstantRegister(firstRow + 1)), writer.Dot(vector, ConstantRegister(firstRow + 2)), writer.Dot(vector, ConstantRegister(firstRow + 3)) });
             }
 
+            /// Applies the composite and enabled texture matrices, passes through colors and computes the
+            /// selected fog distance.
             void FixedFunction()
             {
                 const ShaderValue inputPosition = inputs[AttributePosition];
@@ -602,7 +725,9 @@ namespace runner::shader::nv2a
                 writer.Store(fog, writer.Splat(distance, 4));
             }
 
-            // The fog factor from the fog distance in oFog.x (xemu's vsh.c).
+            /// Applies the selected fog function to oFog.x following xemu's vsh.c.
+            ///
+            /// @return Scalar factor before fragment-stage clamping, one when fog is disabled.
             ShaderValue FogFactor()
             {
                 ShaderWriter& w = writer;
@@ -644,9 +769,12 @@ namespace runner::shader::nv2a
                 return w.Select(w.IsInfinite(distance), limitValue, factor);
             }
 
-            // From the NV2A's screen space to Vulkan's clip space. A program leaves x and y
-            // in pixels and z in depth units, already divided by w; the fixed-function
-            // composite matrix leaves them undivided, before the viewport's offset.
+            /// Converts NV2A screen coordinates to Vulkan clip space.
+            ///
+            /// A program leaves x and y in pixels and z in depth units, already divided by w. The fixed-function
+            /// composite matrix leaves them undivided, before the viewport's offset.
+            ///
+            /// @return Homogeneous clip position with depth scaled to the surface range.
             ShaderValue ClipPosition()
             {
                 ShaderWriter& w = writer;
@@ -673,6 +801,8 @@ namespace runner::shader::nv2a
                 return w.Compose({ clipXY, clipZ, clipW });
             }
 
+            /// Writes position, unit point size, clamped colors, texture coordinates and fog to the common vertex
+            /// interface.
             void WriteOutputs()
             {
                 ShaderWriter& w = writer;
@@ -695,20 +825,20 @@ namespace runner::shader::nv2a
                 w.Store(w.Output(ScalarKind::Float, 4, FogVarying), w.Splat(fogAmount, 4));
             }
 
-            const VertexShaderKey& key;
-            ShaderWriter writer;
-            ID constants = 0;
-            std::array<ShaderValue, AttributeCount> inputs{};
-            std::array<ID, 12> temporaries{};
-            ID position = 0;
-            ID diffuse = 0;
-            ID specular = 0;
-            ID backDiffuse = 0;
-            ID backSpecular = 0;
-            ID fog = 0;
-            ID pointSize = 0;
-            std::array<ID, TextureStages> textures{};
-            ID address = 0;
+            const VertexShaderKey& key;                       ///< Borrowed vertex specialization state.
+            ShaderWriter writer;                              ///< Builds the vertex module and owns the IDs used by this translation.
+            ID constants = 0;                                 ///< Uniform block for transforms, inline attributes, target size and fog.
+            std::array<ShaderValue, AttributeCount> inputs{}; ///< Decoded or inline values by attribute number.
+            std::array<ID, 12> temporaries{};                 ///< Writable registers R0 through R11.
+            ID position = 0;                                  ///< Position output, also readable through R12.
+            ID diffuse = 0;                                   ///< Front-face primary color register.
+            ID specular = 0;                                  ///< Front-face secondary color register.
+            ID backDiffuse = 0;                               ///< Back-face primary color register.
+            ID backSpecular = 0;                              ///< Back-face secondary color register.
+            ID fog = 0;                                       ///< Register whose x component supplies fog distance.
+            ID pointSize = 0;                                 ///< NV2A point size register, retained even though the generated shader emits unit size.
+            std::array<ID, TextureStages> textures{};         ///< Coordinate outputs in texture stage order.
+            ID address = 0;                                   ///< Signed offset for relative constant reads.
         };
     }
 

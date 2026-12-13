@@ -9,9 +9,10 @@
 
 namespace runner::d3d
 {
+    /// Timing limits for the host display clock.
     namespace
     {
-        // How long a swap waits for a vertical blank before going on without one.
+        /// How long a swap waits for a vertical blank before going on without one.
         constexpr std::chrono::milliseconds LongestWait{ 100 };
     }
 

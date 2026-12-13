@@ -6,11 +6,16 @@
 
 namespace runner::shader::nv2a
 {
+    /// Sampling and packing shared by the surface conversion passes.
     namespace
     {
-        // The largest 24-bit depth, which a normalized depth of 1 is.
+        /// The largest 24-bit depth, which a normalized depth of 1 is.
         constexpr float DepthMaximum = 16777215.0f;
 
+        /// Samples the bound source using the full-screen triangle's normalized coordinates.
+        ///
+        /// @param w Writer for the surface conversion pass.
+        /// @return Four components with depth in the first component for a depth view.
         ShaderValue SourceTexel(ShaderWriter& w)
         {
             const ShaderWriter::ID source = w.Sampler(TextureSet, SurfaceSourceBinding, spv::Dim::Dim2D);
@@ -19,8 +24,6 @@ namespace runner::shader::nv2a
         }
     }
 
-    // Integers below 2^24 and their quotients by powers of two are exact in floats, so
-    // that the bytes come out whole without integer operations.
     std::vector<std::uint32_t> WriteDepthToColorShader()
     {
         ShaderWriter w(spv::ExecutionModel::Fragment);
