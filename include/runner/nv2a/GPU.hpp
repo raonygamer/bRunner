@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -607,5 +608,9 @@ namespace runner::nv2a
         TargetEntry* passDepthEntry = nullptr; ///< Borrowed scene depth entry, null for interface depth or no depth.
         /// Working key for programmable draws. The shader cache owns independent copies.
         shader::nv2a::VertexShaderKey programKey;
+        /// Lowest starting address among cached target views, above the highest while empty.
+        bjit::guest::Address lowestTargetAddress = std::numeric_limits<bjit::guest::Address>::max();
+        /// Highest starting address among cached target views.
+        bjit::guest::Address highestTargetAddress = 0;
     };
 }

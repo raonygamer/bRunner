@@ -102,6 +102,8 @@ namespace runner::nv2a
             }
         }
         targets.clear();
+        lowestTargetAddress = std::numeric_limits<bjit::guest::Address>::max();
+        highestTargetAddress = 0;
         if (interfaceZeta)
         {
             renderer.DestroyTarget(interfaceZeta);
@@ -289,12 +291,19 @@ namespace runner::nv2a
         }
         // Failures are kept too, so that they are not retried at every draw.
         targets.emplace(key, TargetEntry{ .Handle = handle, .Size = description.Size });
+        lowestTargetAddress = std::min(lowestTargetAddress, key.Address);
+        highestTargetAddress = std::max(highestTargetAddress, key.Address);
         return handle;
     }
 
     const GPU::TargetKey* GPU::SurfaceAt(bjit::guest::Address address, bool& depth)
     {
         depth = false;
+        // Only an exact starting address can name a color or depth view.
+        if (address < lowestTargetAddress || address > highestTargetAddress)
+        {
+            return nullptr;
+        }
         const TargetKey* colorKey = nullptr;
         const TargetKey* zetaKey = nullptr;
         for (const auto& [key, entry] : targets)
