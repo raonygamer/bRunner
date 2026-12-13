@@ -8,7 +8,7 @@ namespace runner::platform
 {
     namespace
     {
-        std::atomic<bool> Requested = false;
+        std::atomic<bool> Requested = false; ///< Whether any thread has asked for another run at shutdown.
     }
 
     void RequestRestart() noexcept

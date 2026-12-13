@@ -14,13 +14,16 @@
 
 namespace runner::platform
 {
-    // Whole before the constructor, whose unwinding destroys the window's pointer to it.
+    /// Keeps the native filters and callback alive independently of the window.
+    ///
+    /// @note The type must be complete before the Window constructor can unwind and destroy a pending request.
     struct Window::FileDialog
     {
-        std::string Title;
-        std::vector<FileKind> Kinds;
-        std::vector<SDL_DialogFileFilter> Filters;
-        std::function<void(std::filesystem::path)> Chosen;
+        std::string Title;                                 ///< Caption displayed by the native chooser.
+        std::vector<FileKind> Kinds;                       ///< Owned labels and extension patterns backing the native filters.
+        std::vector<SDL_DialogFileFilter> Filters;         ///< Native filter records borrowing strings from Kinds.
+        std::function<void(std::filesystem::path)> Chosen; ///< Completion callback receiving one path or an empty path.
+        /// Flag cleared before delivery so the callback can open another dialog.
         std::shared_ptr<std::atomic<bool>> Showing;
     };
 
@@ -136,9 +139,13 @@ namespace runner::platform
 
     namespace
     {
-        // The smallest size the display list offers, as the console's own.
+        /// Minimum advertised fullscreen width, matching the console's 640-pixel frame.
         constexpr std::uint32_t LeastModeWidth = 640;
 
+        /// Converts a display mode from logical dimensions to physical pixels.
+        ///
+        /// @param mode Desktop or fullscreen mode reported by SDL.
+        /// @return Rounded dimensions using unit density if the mode lacks a valid density.
         PixelSize Pixels(const SDL_DisplayMode& mode) noexcept
         {
             const float density = mode.pixel_density > 0.f ? mode.pixel_density : 1.f;

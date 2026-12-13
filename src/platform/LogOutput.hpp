@@ -4,7 +4,8 @@
 
 namespace runner::platform
 {
-    // Writes a log line where the system shows a program's diagnostics: standard error, or on
-    // Android, where a program has none, the system log under the tag bRunner.
+    /// Writes a diagnostic to standard error or to the Android system log under the bRunner tag.
+    ///
+    /// @param line Text of one message without a terminating newline.
     void WriteLogLine(std::string_view line);
 }

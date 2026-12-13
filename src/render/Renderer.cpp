@@ -10,16 +10,20 @@ namespace runner::render
 {
     namespace
     {
-        // A batch goes to the render thread at each present, or sooner once it holds this
-        // much, so that the render thread starts on a long frame before it ends.
+        /// Command threshold for handing a long frame to playback before presentation.
         constexpr std::size_t BatchCommands = 1024;
+        /// Transient byte threshold for submitting a partially recorded frame.
         constexpr std::size_t BatchBytes = 4 << 20;
-        // Frames recorded but not yet carried out that recording may run ahead by.
+        /// Maximum unfinished presentations allowed when recording resumes after Present().
         constexpr std::uint32_t FramesAhead = 1;
 
+        /// Combines the command handlers into a visitor for one variant dispatch.
+        ///
+        /// @tparam Ts Callable types with an overload for each command alternative.
         template <typename... Ts>
         struct Overloads : Ts...
         {
+            /// Exposes each handler to overload resolution for the active command type.
             using Ts::operator()...;
         };
     }

@@ -49,7 +49,9 @@ namespace runner::platform
 
         /// Closes the device, or stops the silent thread, and with it the pulls from the source.
         ~AudioOutput();
+        /// Prevents two outputs from owning the same device stream and worker.
         AudioOutput(const AudioOutput&) = delete;
+        /// Prevents replacement while the device may still be pulling samples.
         AudioOutput& operator=(const AudioOutput&) = delete;
 
         /// The channels the source fills.

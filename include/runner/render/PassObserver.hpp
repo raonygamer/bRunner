@@ -8,72 +8,72 @@ namespace runner::render
 {
     class Backend;
 
+    /// Identity shared by all passes and callbacks for one recorded frame.
     struct FrameInfo
     {
-        // Counts frames from zero, one per present.
-        std::uint64_t Index = 0;
+        std::uint64_t Index = 0; ///< Zero-based frame number incremented once per present.
     };
 
-    // A pass: the draws and clears into one set of targets, between the title binding them
-    // and binding others, presenting, or reading them.
+    /// Draws and clears sharing targets until they are rebound, read or presented.
     struct PassInfo
     {
-        std::uint64_t Frame = 0;
-        // Counts the frame's passes from zero.
-        std::uint32_t Index = 0;
-        TargetHandle Color;
-        TargetHandle Depth;
-        Extent Size;
-        // Whether the pass draws into the target the title presents from.
-        bool BackBuffer = false;
+        std::uint64_t Frame = 0; ///< Zero-based index of the enclosing frame.
+        std::uint32_t Index = 0; ///< Zero-based pass number within the frame.
+        TargetHandle Color;      ///< Colour attachment, zero if absent.
+        TargetHandle Depth;      ///< Depth or depth-stencil attachment, zero if absent.
+        Extent Size;             ///< Drawable area of the pass in target pixels.
+        bool BackBuffer = false; ///< Whether this pass writes the target the title presents.
     };
 
+    /// Source image and display choices at the end of a frame.
     struct PresentInfo
     {
-        std::uint64_t Frame = 0;
-        TargetHandle Source;
-        Extent Size;
-        // The width over the height the image is shown at, as the console's display has
-        // it: 16:9 for a 640x480 image on a widescreen TV. Zero for its pixels' own.
+        std::uint64_t Frame = 0; ///< Index of the frame being presented.
+        TargetHandle Source;     ///< Target to show, including any colour filter applied before observation.
+        Extent Size;             ///< Dimensions of the source image in pixels.
+        /// Display width divided by height, zero for the ratio of the source dimensions. A 640 by 480 image can
+        /// display at 16:9 on a widescreen TV.
         float Aspect = 0.f;
-        // Whether it waits for the display's vertical blank to be shown.
-        bool VerticalSync = true;
-        // Whether Source is encoded as HDR10, in RGB10A2, to be shown as such; set once
-        // observers have seen the frame, which they see as the title drew it.
+        bool VerticalSync = true; ///< Whether to wait for vertical blank when displaying this frame.
+        /// Whether Source contains RGB10A2 encoded for HDR10. The encoder sets this after observers run.
         bool HDR10 = false;
-        // Whether the image is shown: otherwise the display keeps the one shown before, and
-        // the frame ends without it.
-        bool Shown = true;
+        bool Shown = true; ///< Whether to display the image or end the frame with the previous one still visible.
     };
 
-    // Sees the borders of frames and passes as the backend records them, for work that
-    // belongs between them, such as upscaling before present or capturing a scene pass.
-    // Called on the render thread, in order: PassBegin before the pass's first command,
-    // PassEnd after its last, and present before the frame's image is shown.
+    /// Receives ordered frame and pass callbacks for work such as scene capture or upscaling.
+    ///
+    /// @note Runs on the backend playback thread. Each callback borrows the backend and event data for the
+    ///       duration of the call. Keep the observer alive until Renderer::RemoveObserver() returns.
     class PassObserver
     {
     public:
+        /// Runs after the backend opens the indicated frame, even for a frame without passes.
         virtual void FrameBegin(Backend&, const FrameInfo&)
         {
         }
 
+        /// Receives the upcoming pass and its targets before the backend begins drawing into them.
         virtual void PassBegin(Backend&, const PassInfo&)
         {
         }
 
+        /// Receives the completed pass after the backend ends it, so its targets can be read.
         virtual void PassEnd(Backend&, const PassInfo&)
         {
         }
 
+        /// Receives the frame after colour filtering and before HDR encoding and backend presentation.
         virtual void Present(Backend&, const PresentInfo&)
         {
         }
 
+        /// Runs after the backend processes the present and before its frame counter advances.
         virtual void FrameEnd(Backend&, const FrameInfo&)
         {
         }
 
     protected:
+        /// Leaves destruction to the owner that registered the observer.
         ~PassObserver() = default;
     };
 }

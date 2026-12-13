@@ -4,8 +4,10 @@
 
 namespace runner::platform
 {
-    // Each platform object initializes the SDL subsystems it uses and quits them as it goes;
-    // the last one out shuts SDL down. Platform-internal: nothing outside it includes SDL.
+    /// Releases the platform object's SDL subsystem references and shuts SDL down when the last one goes away.
+    ///
+    /// @param subsystem Subsystem flags acquired by this object.
+    /// @note SDL initialization and cleanup belong to the platform layer.
     inline void QuitSubsystem(SDL_InitFlags subsystem)
     {
         SDL_QuitSubSystem(subsystem);

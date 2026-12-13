@@ -4,7 +4,9 @@
 
 namespace runner::platform
 {
-    // Whether text written to stream reaches a terminal that shows ANSI colors, enabling
-    // them where the console needs it. False where NO_COLOR is set, as no-color.org asks.
+    /// Checks for ANSI colour support and enables virtual terminal processing on Windows when needed.
+    ///
+    /// @param stream Open output stream to test.
+    /// @return True for a suitable terminal unless the NO_COLOR environment variable is nonempty.
     bool SupportsColor(std::FILE* stream);
 }

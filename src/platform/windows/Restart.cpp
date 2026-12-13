@@ -15,10 +15,12 @@ namespace runner::platform
 {
     namespace
     {
-        // Names the event a waiting process gives its child, to be set as the child restarts.
+        /// Environment variable through which a parent passes the restart event name to its child.
         constexpr wchar_t RestartEvent[] = L"RUNNER_RESTART_EVENT";
 
-        // Tells the process waiting for this one, if any, to start the next run.
+        /// Asks the process waiting for this one to launch another run.
+        ///
+        /// @return True if the inherited event could be opened and signalled.
         bool TellWaiting()
         {
             wchar_t name[128] = {};
@@ -37,7 +39,9 @@ namespace runner::platform
             return set;
         }
 
-        // Runs the next runs as children, for as long as each ends by restarting.
+        /// Starts each new run as a child and waits for a clean exit and restart request before starting another.
+        ///
+        /// @return Last child exit code or EXIT_FAILURE if setup or launch failed.
         int WaitForRuns()
         {
             std::vector<wchar_t> executable(32768);

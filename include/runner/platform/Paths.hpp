@@ -7,21 +7,27 @@
 
 namespace runner::platform
 {
-    // The folder bRunner's executable is in, or the current folder where the system does
-    // not say.
+    /// Locates files installed alongside bRunner.
+    ///
+    /// @return Executable directory, or the current directory if the system cannot supply the base path.
     RUNNER_API std::filesystem::path GetExecutableDirectory();
 
-    // A folder bRunner keeps caches in, such as compiled shaders, made if missing: in the
-    // user's own data folder, or beside the executable where the system has none. Empty
-    // where no folder can be made.
+    /// Finds or creates the cache folder used for compiled shaders and other reusable data.
+    ///
+    /// @return Cache path in the user data folder, falling back to a sibling of the executable if that folder is
+    ///         unavailable. Empty on directory creation failure.
     RUNNER_API std::filesystem::path GetCacheDirectory();
 
-    // Moves the folders bRunner kept its data in while it was named Blackout, the title's
-    // hard disk and the caches, to bRunner's, unless bRunner has its own already. Returns
-    // what it moved, to tell the user.
+    /// Migrates the title hard disk and caches left by Blackout, the former name of bRunner.
+    ///
+    /// Existing bRunner directories take precedence. On Android there are no old directories.
+    ///
+    /// @return New paths of the folders successfully moved, for reporting to the user.
     RUNNER_API std::vector<std::filesystem::path> AdoptBlackoutData();
 
-    // Where profilers look for the names of code generated at run time: perf's
-    // /tmp/perf-<pid>.map on Linux, empty elsewhere.
+    /// Locates the process map that gives profilers names for code generated at run time.
+    ///
+    /// @return The perf map for this process in /tmp on Linux or the app cache on Android. Empty on Windows or if
+    ///         the Android cache is unavailable.
     RUNNER_API std::filesystem::path GetPerfMapPath();
 }

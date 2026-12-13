@@ -11,10 +11,12 @@ namespace runner::platform
 {
     namespace
     {
-        // SDL ends a rumble after at most this long; a held one is asked for again before.
+        /// Maximum duration requested from SDL for a single rumble, in milliseconds.
         constexpr std::uint32_t RumbleMilliseconds = 60'000;
+        /// Time before polling should renew a held rumble to avoid SDL's timeout.
         constexpr std::chrono::milliseconds RumbleRenewal{ 30'000 };
 
+        /// Mapping from SDL button positions to the bits returned in GamepadState.
         constexpr std::pair<SDL_GamepadButton, GamepadButton> Buttons[] = {
             { SDL_GAMEPAD_BUTTON_SOUTH, GamepadButton::South },
             { SDL_GAMEPAD_BUTTON_EAST, GamepadButton::East },
@@ -32,17 +34,28 @@ namespace runner::platform
             { SDL_GAMEPAD_BUTTON_DPAD_RIGHT, GamepadButton::DpadRight },
         };
 
-        // SDL's vertical axes grow downwards.
+        /// Reverses SDL's downward-positive vertical stick axis.
+        ///
+        /// @param value Raw vertical stick reading.
+        /// @return Upward-positive reading, saturating the negation of -32768 at 32767.
         std::int16_t Upwards(std::int16_t value)
         {
             return static_cast<std::int16_t>(std::clamp(-static_cast<std::int32_t>(value), -32768, 32767));
         }
 
+        /// Clamps negative trigger readings to the released position.
+        ///
+        /// @param value Raw trigger axis reading.
+        /// @return Unsigned pressure from 0 to 32767.
         std::uint16_t Trigger(std::int16_t value)
         {
             return static_cast<std::uint16_t>(std::max<std::int16_t>(value, 0));
         }
 
+        /// Selects the controller layout used for labels and device-specific features.
+        ///
+        /// @param type Controller type reported by SDL.
+        /// @return Matching family, or Generic for unrecognized device types.
         ControllerFamily Family(SDL_GamepadType type)
         {
             switch (type)
@@ -65,6 +78,10 @@ namespace runner::platform
             }
         }
 
+        /// Recognizes controls that have a separate extra-button event.
+        ///
+        /// @param button Button index from an SDL event.
+        /// @return Extra control code, or no value for other buttons.
         std::optional<ControllerEvent::Extra> Extra(std::uint8_t button)
         {
             switch (button)
@@ -86,7 +103,7 @@ namespace runner::platform
             }
         }
 
-        // Past half way.
+        /// Absolute axis reading that must be exceeded to report motion past halfway.
         constexpr std::int32_t AxisPushed = 16384;
     }
 

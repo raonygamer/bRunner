@@ -22,12 +22,16 @@ namespace runner::render
     class Backend
     {
     public:
+        /// Releases the device resources owned by the concrete backend.
         virtual ~Backend() = default;
+        /// Prevents shared ownership of the device and its live resource tables.
         Backend(const Backend&) = delete;
+        /// Prevents overwriting an active backend and its playback state.
         Backend& operator=(const Backend&) = delete;
 
-        /// @return What the backend and its device can do, fixed once the backend is made, so
-        ///         that any thread may read it.
+        /// Reports the features and limits fixed at device creation.
+        ///
+        /// @return Capabilities owned by the backend and readable from any thread during its lifetime.
         virtual const Capabilities& GetCapabilities() const noexcept = 0;
 
         /// Makes a render target.
@@ -118,17 +122,20 @@ namespace runner::render
         /// @param present The image to show and how, or that the image shown before stays.
         virtual void Present(const PresentInfo& present) = 0;
 
-        /// @return The frame being recorded, or the next one between frames: the frames
-        ///         presented.
+        /// Counts frames completed by playback, including frames that retained the previous image.
+        ///
+        /// @return Index of the active frame, or the next frame between presentations.
         std::uint64_t GetFrameIndex() const noexcept
         {
             return frameIndex;
         }
 
     protected:
+        /// Starts the backend at frame zero.
         Backend() = default;
 
     private:
+        /// Allows playback to advance the frame count after the frame-end callbacks.
         friend class Renderer;
 
         std::uint64_t frameIndex = 0; ///< The frames presented, which Renderer counts.

@@ -2,18 +2,24 @@
 
 namespace runner::platform
 {
-    // Asks for bRunner to start again, as it was started, once this run has ended.
-    // Thread-safe.
+    /// Requests another run with the same command line once this run has ended.
+    ///
+    /// @note Any thread can set the request. It stays set for this run.
     void RequestRestart() noexcept;
 
-    // Whether a restart was asked for.
+    /// Checks for a request to restart at shutdown.
+    ///
+    /// @return True once any thread has called RequestRestart().
     bool IsRestartRequested() noexcept;
 
-    // Starts bRunner again with the command line it was started with, once everything of
-    // the run has gone. Launchers such as Steam follow the process they started, so it
-    // stays: on Linux, its image is replaced, keeping its ID; on Windows, which cannot, the
-    // process first restarted waits for each next run, which it starts as its child, and
-    // a child that restarts only tells it to. Returns the exit status where the process
-    // goes on, EXIT_FAILURE where the restart could not start.
+    /// Restarts bRunner after teardown, preserving the process tracked by launchers such as Steam.
+    ///
+    /// Linux replaces the current process image. On Windows the original process waits for each child to exit and
+    /// starts the next run on its request. Android logs that the user must relaunch the app.
+    ///
+    /// @param argc Original argument count.
+    /// @param argv Original argument vector with a trailing null pointer.
+    /// @return No return on successful process replacement. Otherwise the child status, EXIT_SUCCESS for a
+    ///         delegated or unsupported restart, or EXIT_FAILURE if startup fails.
     int Restart(int argc, char** argv);
 }
