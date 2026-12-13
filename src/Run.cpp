@@ -41,6 +41,10 @@
 
 namespace
 {
+    /// Maps a guest stop to a diagnostic label.
+    ///
+    /// @param reason Reason reported by the machine.
+    /// @return A static label or `unknown`.
     constexpr const char* ReasonName(bjit::guest::StopReason reason)
     {
         switch (reason)
@@ -65,6 +69,9 @@ namespace
         return "unknown";
     }
 
+    /// Logs a stopped thread's registers and any fault or unresolved kernel call.
+    ///
+    /// @param stop Final guest state reported by the translator.
     void PrintStop(const bjit::guest::StopInfo& stop)
     {
         std::string detail;
@@ -86,6 +93,11 @@ namespace
 
 namespace
 {
+    /// Parses arguments and owns the subsystems for one run.
+    ///
+    /// @param argc Argument count including the program name.
+    /// @param argv Original process arguments, also passed to a requested restart.
+    /// @return Success for normal exit or a diagnostic request, failure for invalid options or startup errors.
     int RunGame(int argc, char** argv)
     {
         const auto line = runner::CommandLine::Parse(std::span<const char* const>(argv + 1, argv + argc));

@@ -15,17 +15,19 @@ namespace runner
 {
     namespace
     {
-        // ANSI styles.
+        /// Restores the terminal attributes after a coloured tag.
         constexpr std::string_view Reset = "\x1b[0m";
-        constexpr std::string_view Bold = "\x1b[1m";
+        constexpr std::string_view Bold = "\x1b[1m"; ///< Emphasizes the subsystem label.
 
+        /// Associates a command-line category with both libraries' masks.
         struct Name
         {
-            std::string_view Text;
-            bjit::LogCategories JIT;
-            bkrnl::LogCategories Kernel;
+            std::string_view Text;       ///< Token accepted in the comma-separated list.
+            bjit::LogCategories JIT;     ///< Translation diagnostics enabled by this token.
+            bkrnl::LogCategories Kernel; ///< Kernel diagnostics enabled by this token.
         };
 
+        /// Single-category switches and their aggregate names.
         constexpr std::array Names = {
             Name{ "jit", static_cast<bjit::LogCategories>(bjit::LogCategory::Translation), 0 },
             Name{ "magnum", static_cast<bjit::LogCategories>(bjit::LogCategory::Optimization), 0 },
@@ -41,13 +43,17 @@ namespace runner
             Name{ "all", bjit::AllLogCategories, bkrnl::AllLogCategories },
         };
 
-        // A line's tag and the color it shows in.
+        /// A line's tag and the color it shows in.
         struct Tag
         {
-            std::string_view Text;
-            std::string_view Color;
+            std::string_view Text;  ///< Subsystem label shown before each line.
+            std::string_view Color; ///< Terminal escape sequence or empty for no colour.
         };
 
+        /// Selects the prefix for a library message.
+        ///
+        /// @param category Diagnostic channel that emitted the message.
+        /// @return Label and optional colour with a library-wide fallback.
         Tag TagOf(bjit::LogCategory category)
         {
             switch (category)
@@ -66,6 +72,10 @@ namespace runner
             return { "bJIT", "" };
         }
 
+        /// Selects the prefix for a library message.
+        ///
+        /// @param category Diagnostic channel that emitted the message.
+        /// @return Label and optional colour with a library-wide fallback.
         Tag TagOf(bkrnl::LogCategory category)
         {
             switch (category)
@@ -86,7 +96,12 @@ namespace runner
             return { "bKRNL", "" };
         }
 
-        // The line with its tag, and with addresses in bold where color shows.
+        /// Formats one diagnostic line.
+        ///
+        /// @param tag Subsystem name and colour.
+        /// @param line Original message.
+        /// @param color Whether to emit terminal escape sequences.
+        /// @return A message ready for terminal output.
         std::string Tagged(Tag tag, std::string_view line, bool color)
         {
             if (!color)

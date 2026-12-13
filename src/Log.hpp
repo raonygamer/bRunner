@@ -11,21 +11,33 @@
 namespace runner
 {
 #ifndef NDEBUG
-    // Debug builds only: whether lines start with the seconds since bRunner started, as
-    // --log timings asks. Release builds leave the check out of WriteLine.
+    /// Controls elapsed-time prefixes in debug builds.
+    ///
+    /// @param timed Whether to prefix each diagnostic with seconds since startup.
     void SetLogTimings(bool timed) noexcept;
+    /// Checks the current timestamp setting.
+    ///
+    /// @return True if debug lines include elapsed time.
     bool LogTimings() noexcept;
 #endif
 
-    // Writes line where the system shows diagnostics (platform::WriteLogLine), and nowhere
-    // else.
+    /// Writes to the platform diagnostic output only.
+    ///
+    /// @param line Formatted message without a line terminator.
     void WriteLine(std::string_view line);
 
-    // Gives line to the log feed, LogControl's, where it runs (LogControl.cpp).
+    /// Copies a line into the active log feed if one exists.
+    ///
+    /// @param source Library or module emitting the message.
+    /// @param category Source-specific category or zero.
+    /// @param line Untagged message to retain.
     void PublishLine(LogSource source, std::uint32_t category, std::string_view line);
 
-    // Diagnostics for whoever runs bRunner, a line at a time where the system shows them, and in the
-    // log feed.
+    /// Formats one message for both the terminal and the in-process log feed.
+    ///
+    /// @tparam Arguments Types checked against the format string.
+    /// @param format Compile-time checked format.
+    /// @param arguments Values interpolated into the message.
     template <typename... Arguments>
     void LogLine(std::format_string<Arguments...> format, Arguments&&... arguments)
     {

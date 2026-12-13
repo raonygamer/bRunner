@@ -7,11 +7,13 @@
 #include <string>
 #include <string_view>
 
+/// Execution and memory services supplied by the CPU translator.
 namespace bjit::guest
 {
     class Machine;
 }
 
+/// Console kernel services built on the guest machine.
 namespace bkrnl
 {
     class Kernel;
@@ -37,17 +39,20 @@ namespace runner
         class Direct3D;
     }
 
+    /// Replacements for the title's DirectSound library entry points.
     namespace dsound
     {
         class DirectSound;
     }
 
+    /// Decoding and drawing of the title's GPU state.
     namespace nv2a
     {
         class GPU;
         class GPUThread;
     }
 
+    /// Host window, input and audio services.
     namespace platform
     {
         class AudioOutput;
@@ -55,11 +60,13 @@ namespace runner
         class Window;
     }
 
+    /// Portable drawing operations and their backend implementations.
     namespace render
     {
         class Renderer;
     }
 
+    /// Console controller ports and XDK input calls.
     namespace xinput
     {
         class XInput;

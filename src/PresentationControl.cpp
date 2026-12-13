@@ -21,14 +21,15 @@ namespace runner
 {
     namespace
     {
+        /// Monotonic time base for stall detection and frame counting.
         using Clock = std::chrono::steady_clock;
 
-        // How often the window and the frames are looked at.
+        /// How often the window and the frames are looked at.
         constexpr auto WatchInterval = std::chrono::milliseconds(10);
-        // Longer than this without a frame, the title is stalled: longer than any frame the
-        // game takes while it runs, its loading screens' included.
+        /// Longer than this without a frame, the title is stalled: longer than any frame the game takes while it
+        /// runs, its loading screens' included.
         constexpr auto Stalled = std::chrono::milliseconds(250);
-        // The span the frame rate is measured over.
+        /// The span the frame rate is measured over.
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 

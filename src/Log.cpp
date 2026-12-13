@@ -14,9 +14,9 @@ namespace runner
 #ifndef NDEBUG
     namespace
     {
-        // As the library loads, at bRunner's start.
+        /// Time origin for optional diagnostic timestamps.
         const std::chrono::steady_clock::time_point Start = std::chrono::steady_clock::now();
-        std::atomic<bool> Timed = false;
+        std::atomic<bool> Timed = false; ///< Whether debug output includes the elapsed time.
     }
 
     void SetLogTimings(bool timed) noexcept

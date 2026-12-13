@@ -17,18 +17,23 @@ namespace runner
 {
     namespace
     {
-        // Reads an option's value into the command line; returns why it cannot.
+        /// Reads an option's value into the command line; returns why it cannot.
         using Setter = std::function<std::optional<std::string>(CommandLine&, std::string_view)>;
 
+        /// Associates an option's spelling and help text with its parser.
         struct Option
         {
-            std::string_view Name;
-            // What its value is, for the usage; empty for a switch.
+            std::string_view Name; ///< Long option name without the leading dashes.
+            /// What its value is, for the usage; empty for a switch.
             std::string_view Value;
-            std::string_view Description;
-            Setter Set;
+            std::string_view Description; ///< Explanation printed beside the option.
+            Setter Set;                   ///< Stores a validated value or returns a diagnostic.
         };
 
+        /// Recognizes the accepted affirmative and negative spellings.
+        ///
+        /// @param value Text following the equals sign.
+        /// @return The requested state or no value if unrecognized.
         std::optional<bool> ReadSwitch(std::string_view value)
         {
             constexpr std::array<std::string_view, 4> On{ "1", "on", "true", "yes" };
@@ -44,6 +49,10 @@ namespace runner
             return std::nullopt;
         }
 
+        /// Binds an on or off option to a host flag.
+        ///
+        /// @param field Member to update after validation.
+        /// @return A setter that rejects unknown boolean spellings.
         Setter SwitchOf(bool RunnerOptions::* field)
         {
             return [field](CommandLine& line, std::string_view value) -> std::optional<std::string>
@@ -58,6 +67,10 @@ namespace runner
             };
         }
 
+        /// Binds a path option to an absolute path.
+        ///
+        /// @param field Member to update after validation.
+        /// @return A setter that rejects empty paths.
         Setter PathOf(std::filesystem::path RunnerOptions::* field)
         {
             return [field](CommandLine& line, std::string_view value) -> std::optional<std::string>
@@ -71,6 +84,11 @@ namespace runner
             };
         }
 
+        /// Restricts a string option to the given spellings.
+        ///
+        /// @param field Member to update after validation.
+        /// @param choices Accepted strings, borrowed for the setter's lifetime.
+        /// @return A setter that reports accepted alternatives on failure.
         Setter ChoiceOf(std::string RunnerOptions::* field, std::span<const std::string_view> choices)
         {
             return [field, choices](CommandLine& line, std::string_view value) -> std::optional<std::string>
@@ -89,9 +107,14 @@ namespace runner
             };
         }
 
+        /// Command-line spellings for the translation optimizer.
         constexpr std::array<std::string_view, 2> MagnumModes{ "off", "translation" };
+        /// Supported strategies for mapping title addresses.
         constexpr std::array<std::string_view, 3> Addressings{ "automatic", "based", "identity" };
 
+        /// Shares one option table between parsing and help generation.
+        ///
+        /// @return The process-lifetime table in display order.
         const std::array<Option, 18>& GetOptions()
         {
             static const std::array<Option, 18> Options{ {

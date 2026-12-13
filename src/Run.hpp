@@ -4,7 +4,10 @@
 
 namespace runner
 {
-    // Runs bRunner as its command line asks, and returns the process's exit status: the
-    // executable's entry, which bRunner's library holds with the rest of it.
+    /// Runs the host and handles any restart after subsystem teardown.
+    ///
+    /// @param argc Argument count including the program name.
+    /// @param argv Original process arguments, also passed to a requested restart.
+    /// @return The process exit status, including a requested restart.
     RUNNER_API int Run(int argc, char** argv);
 }

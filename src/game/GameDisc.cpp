@@ -8,11 +8,20 @@ namespace runner::game
 {
     namespace
     {
+        /// Folds a disc filename byte without consulting the host locale.
+        ///
+        /// @param c Character from a path component.
+        /// @return Lowercase ASCII or the unchanged byte.
         char Lower(char c) noexcept
         {
             return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
         }
 
+        /// Compares extracted filenames using console case rules.
+        ///
+        /// @param a Requested path component.
+        /// @param b Directory entry on the host.
+        /// @return True for equal lengths and matching bytes after ASCII folding.
         bool SameName(std::string_view a, std::string_view b) noexcept
         {
             return std::ranges::equal(a, b, [](char x, char y)
@@ -21,6 +30,10 @@ namespace runner::game
             });
         }
 
+        /// Checks the extension before trying to mount an image.
+        ///
+        /// @param path Path supplied for the game.
+        /// @return True for an XBE extension in any ASCII case.
         bool IsExecutable(const std::filesystem::path& path)
         {
             std::string extension = path.extension().string();

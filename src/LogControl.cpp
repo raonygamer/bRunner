@@ -11,7 +11,7 @@ namespace runner
 {
     namespace
     {
-        std::atomic<LogControl*> Current = nullptr;
+        std::atomic<LogControl*> Current = nullptr; ///< Feed receiving process-wide messages while a title is running.
 
         static_assert(static_cast<std::uint32_t>(KernelLog::Debug) == static_cast<std::uint32_t>(bkrnl::LogCategory::Debug));
         static_assert(static_cast<std::uint32_t>(KernelLog::Diagnostics) == static_cast<std::uint32_t>(bkrnl::LogCategory::Diagnostics));

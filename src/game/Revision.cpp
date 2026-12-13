@@ -10,10 +10,10 @@ namespace runner::game
 {
     namespace
     {
-        // The header's time stamp, at 0x114 in the image header.
+        /// The header's time stamp, at 0x114 in the image header.
         constexpr std::size_t TimeDate = 0x114;
-        constexpr std::uint32_t USATime = 0x43C2A9DF;
-        constexpr std::uint32_t EuropeTime = 0x43C2A843;
+        constexpr std::uint32_t USATime = 0x43C2A9DF;    ///< Timestamp read at offset 0x114 of the USA executable.
+        constexpr std::uint32_t EuropeTime = 0x43C2A843; ///< Timestamp read at offset 0x114 of the European executable.
     }
 
     std::optional<Revision> Identify(const bjit::xbe::File& image)

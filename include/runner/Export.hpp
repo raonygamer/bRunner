@@ -1,7 +1,7 @@
 #pragma once
 
-// What bRunner's library exports to the runtime and mods: its classes and functions that
-// are defined out of line. Everything else in it stays hidden.
+/// What bRunner's library exports to the runtime and mods: its classes and functions that
+/// are defined out of line. Everything else in it stays hidden.
 #if defined(_WIN32)
 #if defined(RUNNER_BUILDING)
 #define RUNNER_API __declspec(dllexport)

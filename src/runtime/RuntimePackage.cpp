@@ -20,10 +20,14 @@ namespace runner::runtime
     {
         namespace fs = std::filesystem;
 
-        constexpr const char* ManifestFile = "mod.json";
-        constexpr const char* EnabledFile = "enabled.json";
-        constexpr const char* BundledFolder = "bundled";
+        constexpr const char* ManifestFile = "mod.json";    ///< Metadata read at the root of each candidate package.
+        constexpr const char* EnabledFile = "enabled.json"; ///< User selections shared with the mod loader.
+        constexpr const char* BundledFolder = "bundled";    ///< Name reserved for copies distributed with the runner.
 
+        /// Reads package metadata without throwing for a parse error.
+        ///
+        /// @param path Manifest or selection file.
+        /// @return Parsed document or no value for an inaccessible or invalid file.
         std::optional<nlohmann::json> ReadJSON(const fs::path& path)
         {
             std::ifstream input(path);
@@ -35,7 +39,10 @@ namespace runner::runtime
             return document.is_discarded() ? std::nullopt : std::optional(std::move(document));
         }
 
-        // The versions enabled.json pins, by lowercase UUID.
+        /// Reads explicit selections before ordering packages.
+        ///
+        /// @param mods Directory containing the selection file.
+        /// @return Version strings by lowercase UUID, empty without valid selections.
         std::map<std::string, std::string> PinnedVersions(const fs::path& mods)
         {
             std::map<std::string, std::string> pins;
@@ -59,8 +66,10 @@ namespace runner::runtime
             return pins;
         }
 
-        // The package's library for this system, as its manifest's "executables" names it: a
-        // file in the package's own folder.
+        /// Selects a library for this platform.
+        ///
+        /// @param manifest Package metadata.
+        /// @return A local filename or no value when missing or outside the package.
         std::optional<std::string> Executable(const nlohmann::json& manifest)
         {
             const auto executables = manifest.find("executables");
@@ -81,7 +90,12 @@ namespace runner::runtime
             return name;
         }
 
-        // The runtime in folder, if it is one for this system.
+        /// Checks a candidate and collects the fields used to rank it.
+        ///
+        /// @param folder Candidate installation directory.
+        /// @param bundled Whether it came from the distribution.
+        /// @param pins Version requests indexed by lowercase UUID.
+        /// @return Usable runtime or no value for a skipped package.
         std::optional<RuntimePackage> ReadPackage(const fs::path& folder, bool bundled, const std::map<std::string, std::string>& pins)
         {
             const std::optional<nlohmann::json> manifest = ReadJSON(folder / ManifestFile);

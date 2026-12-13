@@ -3,11 +3,16 @@
 #include <charconv>
 #include <tuple>
 
+/// Discovery and startup of the mod responsible for loading other mods.
 namespace runner::runtime
 {
     namespace
     {
-        // Reads a number up to the next dot or the end; empty where there is none.
+        /// Consumes one unsigned component of a manifest version.
+        ///
+        /// @param text Unconsumed suffix of the version.
+        /// @param dotAfter Whether a period must follow this number.
+        /// @return The component or no value on overflow or a missing number or separator.
         std::optional<std::uint32_t> Number(std::string_view& text, bool dotAfter)
         {
             std::uint32_t value = 0;

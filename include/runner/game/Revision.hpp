@@ -9,27 +9,37 @@
 #include <concepts>
 #include <optional>
 
+/// Executable image types supplied by bJIT.
 namespace bjit::xbe
 {
     class File;
 }
 
-// bRunner names the game's functions and data by their addresses in the USA release; the
-// release being run, the runner's, maps them to its own: see ReleaseAddress.
+/// Maps symbols named by their USA addresses to the running release through ReleaseAddress.
 namespace runner::game
 {
-    // The release of BLACK the image is, by the time its header was built; none for
-    // another executable.
+    /// Identifies the title by its executable header timestamp.
+    ///
+    /// @param image Parsed title executable.
+    /// @return The matching release, or no value for an unknown timestamp or short header.
     RUNNER_API std::optional<Revision> Identify(const bjit::xbe::File& image);
 
-    // What the USA release has at Value, in the release being run.
+    /// What the USA release has at Value, in the release being run.
     struct RUNNER_API Address
     {
-        bjit::guest::Address Value;
+        bjit::guest::Address Value; ///< Guest address before applying release-specific relocation.
 
-        // Valid once the runner's release is set.
+        /// Maps the USA address to the running release.
+        ///
+        /// @note Use only after the runner has identified the executable.
+        /// @return The corresponding guest address.
         operator bjit::guest::Address() const noexcept;
 
+        /// Applies a byte offset in the USA address space before relocation.
+        ///
+        /// @tparam T Integral type of the displacement.
+        /// @param offset Byte displacement from this symbol.
+        /// @return A new address resolved when converted to a guest address.
         template <std::integral T>
         constexpr Address operator+(T offset) const noexcept
         {

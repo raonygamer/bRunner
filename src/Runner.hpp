@@ -4,7 +4,8 @@
 
 namespace runner
 {
-    // The process's one runner context: what main builds the game's run from, filled in as
-    // each part is made, and what the runtime is handed.
+    /// Accesses the host context shared with the runtime.
+    ///
+    /// @return The single context for this process. Its service pointers follow each subsystem’s lifetime.
     runner::Context& GetRunner() noexcept;
 }
