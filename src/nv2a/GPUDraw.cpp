@@ -731,11 +731,12 @@ namespace runner::nv2a
 
         // The vertex shader's code, without the arrays, which decide which attributes it reads
         // from them.
-        VertexShaderKey vertexKey;
-        vertexKey.Program = (kelvin.Value(SetTransformExecutionMode) & 3) == 2;
-        if (vertexKey.Program)
+        VertexShaderKey fixedKey;
+        const bool programmable = (kelvin.Value(SetTransformExecutionMode) & 3) == 2;
+        VertexShaderKey& vertexKey = programmable ? programKey : fixedKey;
+        if (programmable)
         {
-            vertexKey.Instructions = shader::nv2a::VertexProgram(kelvin.GetProgram(), kelvin.Value(SetTransformProgramStart));
+            vertexKey.BeginProgram(kelvin.GetProgram(), kelvin.Value(SetTransformProgramStart));
         }
         vertexKey.FlatShading = kelvin.Value(SetShadeMode) == 0x1D00;
         if (kelvin.Value(SetFogEnable))

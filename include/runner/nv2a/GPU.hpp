@@ -605,5 +605,7 @@ namespace runner::nv2a
         /// Borrowed color entry, stable across cache insertions until DropTargets.
         TargetEntry* passColorEntry = nullptr;
         TargetEntry* passDepthEntry = nullptr; ///< Borrowed scene depth entry, null for interface depth or no depth.
+        /// Working key for programmable draws. The shader cache owns independent copies.
+        shader::nv2a::VertexShaderKey programKey;
     };
 }

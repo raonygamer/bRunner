@@ -27,6 +27,7 @@
 
 #include <bit>
 #include <limits>
+#include <utility>
 
 namespace runner::shader::nv2a
 {
@@ -156,6 +157,28 @@ namespace runner::shader::nv2a
                 return GetBits(3, 0, 1) != 0;
             }
         };
+
+        /// Selects the active instructions, including the one marked final.
+        ///
+        /// @param slots Uploaded instruction memory.
+        /// @param start First slot of the program.
+        /// @return Borrowed instructions up to the end of memory at most, empty for an invalid start.
+        std::span<const VertexInstruction> ProgramWords(std::span<const VertexInstruction> slots, std::uint32_t start) noexcept
+        {
+            if (start >= slots.size())
+            {
+                return {};
+            }
+            const auto program = slots.subspan(start);
+            for (std::size_t i = 0; i < program.size(); ++i)
+            {
+                if (Fields{ program[i] }.IsFinal())
+                {
+                    return program.first(i + 1);
+                }
+            }
+            return program;
+        }
 
         /// Decoded source selection and modifiers for operand A, B or C.
         struct Operand
@@ -895,18 +918,18 @@ namespace runner::shader::nv2a
         return read;
     }
 
+    void VertexShaderKey::BeginProgram(std::span<const VertexInstruction> slots, std::uint32_t start)
+    {
+        const auto program = ProgramWords(slots, start);
+        auto instructions = std::move(Instructions);
+        instructions.assign(program.begin(), program.end());
+        *this = { .Program = true, .Instructions = std::move(instructions) };
+    }
+
     std::vector<VertexInstruction> VertexProgram(std::span<const VertexInstruction> slots, std::uint32_t start)
     {
-        std::vector<VertexInstruction> instructions;
-        for (std::size_t slot = start; slot < slots.size(); slot++)
-        {
-            instructions.push_back(slots[slot]);
-            if (Fields{ slots[slot] }.IsFinal())
-            {
-                break;
-            }
-        }
-        return instructions;
+        const auto program = ProgramWords(slots, start);
+        return { program.begin(), program.end() };
     }
 
     std::vector<std::uint32_t> TranslateVertexShader(const VertexShaderKey& key)

@@ -43,6 +43,33 @@ namespace runner::tests
             RUNNER_CHECK(IsValid(TranslateVertexShader(key), "vertex-program-inline"));
         });
 
+        /// Each draw reads the current slots and starts with fresh state while keeping room for the program.
+        const TestCase ProgramStorage("Vertex program storage survives changes in length, start and draw state", []
+        {
+            auto slots = ScreenSpaceProgram;
+            slots.push_back(slots.front());
+            VertexShaderKey key;
+            key.BeginProgram(slots, 0);
+            RUNNER_CHECK(key.Instructions == ScreenSpaceProgram);
+            const auto* storage = key.Instructions.data();
+            key.ArrayInputs = 0xFFFF;
+            key.Decode[0] = AttributeDecode::Packed;
+            key.Fog = FogFunction::Linear;
+            key.FlatShading = true;
+            slots[1][3] |= 1;
+            key.BeginProgram(slots, 1);
+            const VertexShaderKey shortened{ .Program = true, .Instructions = { slots[1] } };
+            RUNNER_CHECK(key == shortened);
+            RUNNER_CHECK(key.Instructions.data() == storage);
+            key.BeginProgram(slots, 4);
+            RUNNER_CHECK(key.Instructions == std::vector<VertexInstruction>{ slots.back() });
+            key.BeginProgram(slots, 5);
+            RUNNER_CHECK(key.Program && key.Instructions.empty());
+            key.BeginProgram(ScreenSpaceProgram, 0);
+            RUNNER_CHECK(key.Instructions == ScreenSpaceProgram);
+            RUNNER_CHECK(key.Instructions.data() == storage);
+        });
+
         /// The previous draw's keys belong to the cache, independent of the caller's storage.
         const TestCase RepeatedShaders("Consecutive draws reuse only identical shader keys", []
         {

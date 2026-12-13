@@ -63,6 +63,12 @@ namespace runner::shader::nv2a
         /// The program, from its start slot to its final instruction.
         std::vector<VertexInstruction> Instructions;
 
+        /// Resets draw state and selects a program through its final instruction, reusing instruction storage.
+        ///
+        /// @param slots Instruction memory, separate from this key's storage.
+        /// @param start First instruction slot. An invalid start selects an empty program.
+        RUNNER_API void BeginProgram(std::span<const VertexInstruction> slots, std::uint32_t start);
+
         /// Compares all vertex state that determines shader code.
         ///
         /// @return True for matching instructions and input, transform and interpolation settings.
