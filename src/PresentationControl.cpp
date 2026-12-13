@@ -9,6 +9,7 @@
 #include <runner/platform/Window.hpp>
 #include <runner/render/Renderer.hpp>
 #include <runner/shader/nv2a/DisplayShaders.hpp>
+#include <runner/shader/nv2a/NativeShaders.hpp>
 #include <utility>
 
 #include <bjit/guest/Machine.hpp>
@@ -53,6 +54,12 @@ namespace runner
         if (renderer.GetCapabilities().HDROutput)
         {
             renderer.SetHDREncoder(display, renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteHDR10FragmentShader()));
+        }
+        if (machine.GetDebugger())
+        {
+            const auto vertex = renderer.CreateShader(render::ShaderStage::Vertex, shader::nv2a::WriteNativeVertexShader());
+            const auto fragment = renderer.CreateShader(render::ShaderStage::Fragment, shader::nv2a::WriteNativeFragmentShader());
+            renderer.SetDirectShaders(vertex, fragment);
         }
     }
 

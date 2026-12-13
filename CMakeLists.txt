@@ -112,6 +112,7 @@ add_library(bRunnerObjects OBJECT
     src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
     src/platform/Window.cpp
+    src/render/DirectOutput.cpp
     src/render/Renderer.cpp
     src/runtime/ModVersion.cpp
     src/runtime/Runtime.cpp

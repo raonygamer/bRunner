@@ -3,6 +3,7 @@
 #include <runner/Export.hpp>
 
 #include <runner/render/Backend.hpp>
+#include <runner/render/DirectFrame.hpp>
 #include <runner/render/DrawTypes.hpp>
 #include <runner/render/PassObserver.hpp>
 #include <runner/render/RenderTypes.hpp>
@@ -243,6 +244,24 @@ namespace runner::render
         /// @note Callable from any thread. Playback reads the settings at presentation.
         void SetHDROutput(std::optional<HDROutput> output);
 
+        /// Reserves an independent presentation target before recording begins.
+        ///
+        /// @param vertex Native surface vertex shader.
+        /// @param fragment Native surface fragment shader.
+        /// @note Requires a dedicated playback thread. Call from the recording thread at startup.
+        void SetDirectShaders(ShaderHandle vertex, ShaderHandle fragment);
+
+        /// Replaces the current display with an owned host picture, or clears the override.
+        ///
+        /// @param picture Complete picture, null to return to the title at its next present.
+        /// @return False for unsupported playback or invalid geometry.
+        /// @note Callable from any thread. Keeps only the most recent pending picture.
+        bool SubmitDirect(std::shared_ptr<const DirectFrame> picture);
+
+        /// Returns presentation to the title and releases all producer-owned images and geometry.
+        /// @note Call after stopping the producer, before unloading its module. Never call on playback.
+        void ReleaseDirect();
+
         /// Counts presentations on the recording side.
         ///
         /// @return Current frame index, or the next one between frames, starting at zero.
@@ -401,6 +420,7 @@ namespace runner::render
         struct Playback
         {
             std::vector<PassObserver*> Observers; ///< Borrowed recipients currently registered in the playback stream.
+            std::uint64_t TitleFrame = 0;         ///< Logical index seen by observers across independent presents.
             bool FrameOpen = false;               ///< Whether the backend has begun a frame without presenting it.
             std::optional<PassInfo> Pass;         ///< Active attachments and pass identity during playback.
             Extent FilterSize;                    ///< Current dimensions of the reusable colour-filter target.
@@ -410,6 +430,11 @@ namespace runner::render
             /// Luminance settings and highlight flag packed for the fragment stage.
             std::array<float, 4> EncoderConstants = {};
         };
+
+        /// Draws and presents an independent picture, preserving any open title pass.
+        ///
+        /// @param picture Most recently submitted picture, null to release the display.
+        void ShowDirect(const std::shared_ptr<const DirectFrame>& picture);
 
         /// Appends an operation to the batch or executes it immediately for synchronous playback.
         ///
@@ -510,7 +535,12 @@ namespace runner::render
         bool busy = false;                        ///< Whether the render thread is executing a dequeued batch.
         bool stopping = false;                    ///< Whether the worker should exit once the queue empties.
 
-        Playback playback;  ///< Frame, pass and filter state used only on the playback side.
-        std::thread thread; ///< Worker joined before backend destruction, absent for synchronous playback.
+        struct DirectOutput;
+        std::unique_ptr<DirectOutput> direct;              ///< Playback resources allocated only for independent drawing.
+        std::shared_ptr<const DirectFrame> pendingPicture; ///< Latest complete picture, guarded by mutex.
+        bool pictureChanged = false;                       ///< True until playback takes the latest submission.
+        bool drawingPicture = false;                       ///< Whether playback holds producer-owned geometry outside the queue lock.
+        Playback playback;                                 ///< Frame, pass and filter state used only on the playback side.
+        std::thread thread;                                ///< Worker joined before backend destruction, absent for synchronous playback.
     };
 }

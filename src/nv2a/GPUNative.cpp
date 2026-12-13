@@ -1,6 +1,7 @@
 #include <runner/nv2a/GPU.hpp>
 
 #include "Log.hpp"
+#include "render/NativeDraw.hpp"
 #include <runner/shader/nv2a/NativeShaders.hpp>
 
 #include <algorithm>
@@ -86,44 +87,10 @@ namespace runner::nv2a
             return;
         }
 
+        static_assert(shader::nv2a::NativeImageBinding == render::binding::FirstTexture);
         render::DrawCall call;
-        render::PipelineDescription& pipeline = call.Pipeline;
-        pipeline.VertexShader = nativeVertexShader;
-        pipeline.FragmentShader = nativeFragmentShader;
-        pipeline.PrimitiveTopology = render::Topology::Triangles;
-        pipeline.AttributeCount = 3;
-        pipeline.BindingCount = 1;
-        pipeline.Attributes[0] = { .Location = 0, .Binding = 0, .Format = { render::VertexComponent::Float32, 2 }, .Offset = offsetof(NativeVertex, X) };
-        pipeline.Attributes[1] = { .Location = 1, .Binding = 0, .Format = { render::VertexComponent::Float32, 2 }, .Offset = offsetof(NativeVertex, U) };
-        pipeline.Attributes[2] = { .Location = 2, .Binding = 0, .Format = { render::VertexComponent::UNorm8, 4 }, .Offset = offsetof(NativeVertex, Colour) };
-        pipeline.Bindings[0] = { .Stride = sizeof(NativeVertex) };
-        pipeline.Blend = {
-            .Enable = true,
-            .SourceColor = render::BlendFactor::SourceAlpha,
-            .DestinationColor = render::BlendFactor::InverseSourceAlpha,
-            .SourceAlpha = render::BlendFactor::One,
-            .DestinationAlpha = render::BlendFactor::InverseSourceAlpha,
-        };
-        // The pass's formats, as the title's draws give them.
-        pipeline.ColorFormat = render::Format::BGRA8;
-        pipeline.DepthFormat = GetPassDepthFormat();
-        call.State.Viewport = { 0, 0, passTargetSize.Width, passTargetSize.Height };
-        call.State.Scissor = { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) };
-        const std::size_t count = triangles.size() - triangles.size() % 3;
-        call.Vertices[0] = std::as_bytes(triangles.first(count));
-        call.Count = static_cast<std::uint32_t>(count);
-        // The surface's pixels to clip space.
-        const std::array<float, 4> mapping = { 2.f / static_cast<float>(passSize.Width), 2.f / static_cast<float>(passSize.Height), -1.f, -1.f };
-        call.VertexUniforms = { std::as_bytes(std::span(mapping)), 0 };
-        render::TextureBinding& slot = call.Textures[shader::nv2a::NativeImageBinding - render::binding::FirstTexture];
-        slot.Texture = found->second.Texture;
-        slot.Sampler = {
-            .Minify = render::Filter::Linear,
-            .Magnify = render::Filter::Linear,
-            .U = render::AddressMode::ClampToEdge,
-            .V = render::AddressMode::ClampToEdge,
-            .W = render::AddressMode::ClampToEdge,
-        };
+        std::array<float, 4> mapping;
+        render::PrepareNativeDraw(call, mapping, nativeVertexShader, nativeFragmentShader, GetPassDepthFormat(), passTargetSize, passSize, { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) }, triangles, found->second.Texture);
         renderer.Draw(call);
         NoteWrites(true, false);
     }

@@ -96,6 +96,25 @@ namespace runner::platform
         std::string Extensions; ///< Semicolon-separated file extensions without leading dots.
     };
 
+    /// Main-thread input and refresh events for a host panel independent of title frames.
+    struct PanelEvent
+    {
+        /// Events a panel may handle before the game sees them.
+        enum class Kind
+        {
+            Refresh, ///< Time to update the panel even when the title is idle.
+            Key,     ///< Key press, in USB keyboard usages.
+            Click,   ///< Primary pointer press.
+            Wheel    ///< Vertical scroll.
+        };
+
+        Kind Type = Kind::Refresh; ///< Which fields apply.
+        std::uint32_t Key = 0;     ///< Physical key for a press.
+        bool Shift = false;        ///< Shift held at key down.
+        std::int32_t Scroll = 0;   ///< Signed wheel notches.
+        PointerPlace Pointer;      ///< Fraction of the whole window, including any letterbox.
+    };
+
     /// Owns the title window and the main event loop, keeping SDL inside the platform layer.
     ///
     /// @note Create, run and destroy the window on the main thread. Input and display snapshots and Stop() are
@@ -265,6 +284,16 @@ namespace runner::platform
         ///
         /// @return True on a close or quit request, false on Stop() or a failed event wait.
         bool Run();
+
+        /// Registers an independent panel. Returning true consumes a press.
+        ///
+        /// @param handler Main-thread callback, empty to unregister.
+        /// @note Set before Run and clear after it returns. Never call the title from the callback.
+        void SetPanelHandler(std::function<bool(const PanelEvent&)> handler);
+        /// Switches pointer ownership between the title and the panel on the main thread.
+        ///
+        /// @param active Whether to release mouse capture and suppress input to the title.
+        void SetPanelActive(bool active);
         /// Posts a request from any thread for Run() to return.
         void Stop();
 
@@ -331,9 +360,11 @@ namespace runner::platform
 
         static constexpr std::size_t TextCapacity = 64; ///< Maximum number of unread code points retained.
 
-        SDL_Window* window;       ///< Owned native window served by Run().
-        std::uint32_t stopEvent;  ///< Private event that ends the main loop.
-        std::uint32_t applyEvent; ///< Private event that dispatches pending requests on the main thread.
+        std::function<bool(const PanelEvent&)> panelHandler; ///< Host commands polled independently of guest frames.
+        bool panelActive = false;                            ///< The host panel owns the pointer and keyboard while visible.
+        SDL_Window* window;                                  ///< Owned native window served by Run().
+        std::uint32_t stopEvent;                             ///< Private event that ends the main loop.
+        std::uint32_t applyEvent;                            ///< Private event that dispatches pending requests on the main thread.
         /// Drawable width in the upper 32 bits and height in the lower 32 bits.
         std::atomic<std::uint64_t> pixelSize{ 0 };
         std::atomic<bool> focused{ true }; ///< Effective focus including the initial grace period before first focus.

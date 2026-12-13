@@ -186,7 +186,7 @@ Options are written `--name=value`, and switches also as `--name` alone. `--help
 - `--write-tracking=off` turns off write tracking, so that textures are hashed and vertices streamed as they are without it.
 - `--translation-rules=off` disables bFoundry's title-specific optimizations for comparisons, including gamma ramp reuse. Magnum has its own switch.
 - `--title-addressing=based` places the game's memory in a 4 GB block of its own, as bJIT does where the game's own addresses are taken, such as under Wine. `identity` requires its own addresses. Based addressing costs some speed, so it is used only where needed.
-- `--debugger` enables [instruction debugging](docs/Debugger.md) for this run. It disables translation rules and Magnum.
+- `--debugger` enables [instruction debugging](https://github.com/raonygamer/bRunner/blob/main/docs/Debugger.md) for this run. It disables translation rules and Magnum.
 - `--magnum=<off or translation>` sets how Magnum, bJIT's optimizer, rewrites the game's code: not at all, or as blocks are first translated, the default, which reports at exit what it rewrote.
 **Diagnostics**
 

@@ -1,5 +1,6 @@
 #include <runner/render/Renderer.hpp>
 
+#include "render/DirectOutput.hpp"
 #include <runner/platform/ThreadName.hpp>
 
 #include <algorithm>
@@ -504,7 +505,7 @@ namespace runner::render
         std::unique_lock lock(mutex);
         queueChanged.wait(lock, [&]
         {
-            return frames == 0 ? queue.empty() && !busy : queuedPresents <= frames;
+            return frames == 0 ? queue.empty() && !busy && !pictureChanged : queuedPresents <= frames;
         });
     }
 
@@ -515,11 +516,29 @@ namespace runner::render
         {
             queueChanged.wait(lock, [this]
             {
-                return stopping || !queue.empty();
+                return stopping || !queue.empty() || pictureChanged;
             });
+            if (pictureChanged)
+            {
+                auto picture = std::move(pendingPicture);
+                pictureChanged = false;
+                drawingPicture = true;
+                busy = true;
+                lock.unlock();
+                ShowDirect(picture);
+                picture.reset();
+                lock.lock();
+                drawingPicture = false;
+                busy = false;
+                queueChanged.notify_all();
+            }
             if (queue.empty())
             {
-                return;
+                if (stopping)
+                {
+                    return;
+                }
+                continue;
             }
             std::unique_ptr<Batch> dequeued = std::move(queue.front());
             queue.pop_front();
@@ -566,7 +585,7 @@ namespace runner::render
                 return;
             }
             state.FrameOpen = true;
-            const FrameInfo frameInfo{ implementation.frameIndex };
+            const FrameInfo frameInfo{ state.TitleFrame };
             implementation.BeginFrame(frameInfo);
             for (PassObserver* observer : state.Observers)
             {
@@ -662,14 +681,21 @@ namespace runner::render
             {
                 observer->Present(implementation, present);
             }
+            if (direct && direct->Visible)
+            {
+                present.Source = direct->Target;
+                present.Size = direct->Size;
+                present.Aspect = 0.f;
+            }
             EncodeHDR(implementation, present);
             implementation.Present(present);
-            const FrameInfo frameInfo{ implementation.frameIndex };
+            const FrameInfo frameInfo{ state.TitleFrame };
             for (PassObserver* observer : state.Observers)
             {
                 observer->FrameEnd(implementation, frameInfo);
             }
             state.FrameOpen = false;
+            state.TitleFrame++;
             implementation.frameIndex++;
         },
                        [&](const AddObserverCommand& c)

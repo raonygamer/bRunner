@@ -104,6 +104,48 @@ namespace runner::tests
             renderer.RemoveObserver(borders);
         }
 
+        const TestCase Direct("Independent frames preserve an unfinished title pass and release producer storage", []
+        {
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), true);
+            Borders borders;
+            renderer.AddObserver(borders);
+            renderer.SetDirectShaders(render::ShaderHandle{ 1 }, render::ShaderHandle{ 2 });
+            const auto target = renderer.CreateTarget({ .Size = { 64, 64 }, .PixelFormat = render::Format::BGRA8 });
+            renderer.BeginPass(target, {}, { 64, 64 }, true);
+            renderer.Finish();
+
+            auto image = std::make_shared<render::DirectImage>();
+            image->Size = { 1, 1 };
+            auto frame = std::make_shared<render::DirectFrame>();
+            frame->Size = { 128, 128 };
+            frame->Image = image;
+            frame->Batches.push_back({ { 0, 0, 128, 128 }, 0, 3 });
+            RUNNER_CHECK(!renderer.SubmitDirect(frame));
+            image->Texels.resize(4);
+            RUNNER_CHECK(!renderer.SubmitDirect(frame));
+            frame->Vertices.resize(3);
+            const std::weak_ptr atlas = image;
+            image.reset();
+            for (int i = 0; i < 2; ++i)
+            {
+                RUNNER_CHECK(renderer.SubmitDirect(frame));
+                renderer.Finish();
+            }
+            RUNNER_CHECK(renderer.GetBackend().GetFrameIndex() == 2);
+            RUNNER_CHECK(renderer.GetFrameIndex() == 0);
+            std::vector<std::string> events = { "frame 0", "pass 0" };
+            RUNNER_CHECK(borders.Events == events);
+            RUNNER_CHECK(renderer.SubmitDirect(std::move(frame)));
+            renderer.ReleaseDirect();
+            RUNNER_CHECK(atlas.expired());
+            renderer.Present(target, { 64, 64 });
+            renderer.Finish();
+            events.insert(events.end(), { "end 0", "present", "frame end 0" });
+            RUNNER_CHECK(borders.Events == events);
+            RUNNER_CHECK(renderer.GetFrameIndex() == 1);
+            renderer.RemoveObserver(borders);
+        });
+
         const TestCase Passes("Clears into the same surfaces form one pass, and observers see its borders", []
         {
             CheckPasses(false);

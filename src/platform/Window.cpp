@@ -7,6 +7,7 @@
 #include <SDL3/SDL_vulkan.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -667,13 +668,13 @@ namespace runner::platform
     void Window::ApplyPointer() noexcept
     {
         const bool hasFocus = (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_INPUT_FOCUS)) == SDL_WINDOW_INPUT_FOCUS;
-        const bool captured = hasFocus && mouseCaptured.load(std::memory_order_relaxed);
+        const bool captured = !panelActive && hasFocus && mouseCaptured.load(std::memory_order_relaxed);
         if (SDL_GetWindowRelativeMouseMode(window) != captured && !SDL_SetWindowRelativeMouseMode(window, captured))
         {
             LogLine("platform: mouse {} failed: {}", captured ? "capture" : "release", SDL_GetError());
         }
         ApplyCursor();
-        const bool shown = !captured && cursorShown.load(std::memory_order_relaxed);
+        const bool shown = panelActive || (!captured && cursorShown.load(std::memory_order_relaxed));
         if (SDL_CursorVisible() != shown)
         {
             static_cast<void>(shown ? SDL_ShowCursor() : SDL_HideCursor());
@@ -685,11 +686,50 @@ namespace runner::platform
         }
     }
 
+    void Window::SetPanelHandler(std::function<bool(const PanelEvent&)> handler)
+    {
+        panelHandler = std::move(handler);
+        if (!panelHandler)
+        {
+            SetPanelActive(false);
+        }
+    }
+
+    void Window::SetPanelActive(bool active)
+    {
+        if (panelActive != active)
+        {
+            panelActive = active;
+            Release();
+            ApplyPointer();
+        }
+    }
+
     bool Window::Run()
     {
+        using Clock = std::chrono::steady_clock;
+        Clock::time_point next{};
         SDL_Event event;
-        while (SDL_WaitEvent(&event))
+        for (;;)
         {
+            if (panelHandler)
+            {
+                const auto now = Clock::now();
+                if (now >= next)
+                {
+                    next = now + std::chrono::microseconds(16667);
+                    panelHandler({ .Pointer = { pointerX.load(), pointerY.load() } });
+                }
+                const auto wait = std::max(std::chrono::milliseconds::zero(), std::chrono::ceil<std::chrono::milliseconds>(next - Clock::now()));
+                if (!SDL_WaitEventTimeout(&event, static_cast<int>(wait.count())))
+                {
+                    continue;
+                }
+            }
+            else if (!SDL_WaitEvent(&event))
+            {
+                break;
+            }
             switch (event.type)
             {
             case SDL_EVENT_QUIT:
@@ -714,6 +754,14 @@ namespace runner::platform
                 break;
             case SDL_EVENT_KEY_DOWN:
             case SDL_EVENT_KEY_UP:
+                if (panelHandler && event.key.down && !event.key.repeat && panelHandler({ .Type = PanelEvent::Kind::Key, .Key = static_cast<std::uint32_t>(event.key.scancode), .Shift = (event.key.mod & SDL_KMOD_SHIFT) != 0, .Pointer = {} }))
+                {
+                    break;
+                }
+                if (panelActive || (panelHandler && event.key.repeat))
+                {
+                    break;
+                }
                 // SDL's scancodes are the keys' USB HID usages.
                 SetKey(event.key.scancode, event.key.down);
                 if (event.key.down)
@@ -723,6 +771,15 @@ namespace runner::platform
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
             case SDL_EVENT_MOUSE_BUTTON_UP:
+                if (panelActive)
+                {
+                    if (event.button.down && event.button.button == SDL_BUTTON_LEFT)
+                    {
+                        UpdatePointer(event.button.x, event.button.y);
+                        panelHandler({ .Type = PanelEvent::Kind::Click, .Pointer = { pointerX.load(), pointerY.load() } });
+                    }
+                    break;
+                }
                 if (event.button.button >= SDL_BUTTON_LEFT && event.button.button <= SDL_BUTTON_X2)
                 {
                     const std::uint32_t bit = 1u << (event.button.button - SDL_BUTTON_LEFT);
@@ -737,6 +794,11 @@ namespace runner::platform
                 }
                 break;
             case SDL_EVENT_MOUSE_MOTION:
+                if (panelActive)
+                {
+                    UpdatePointer(event.motion.x, event.motion.y);
+                    break;
+                }
                 motionX.fetch_add(event.motion.xrel, std::memory_order_relaxed);
                 motionY.fetch_add(event.motion.yrel, std::memory_order_relaxed);
                 UpdatePointer(event.motion.x, event.motion.y);
@@ -755,9 +817,17 @@ namespace runner::platform
                 UpdateKeyCharacters();
                 break;
             case SDL_EVENT_TEXT_INPUT:
-                PushText(event.text.text);
+                if (!panelActive)
+                {
+                    PushText(event.text.text);
+                }
                 break;
             case SDL_EVENT_MOUSE_WHEEL:
+                if (panelActive)
+                {
+                    panelHandler({ .Type = PanelEvent::Kind::Wheel, .Scroll = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.integer_y : event.wheel.integer_y, .Pointer = { pointerX.load(), pointerY.load() } });
+                    break;
+                }
                 wheel.fetch_add(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.integer_y : event.wheel.integer_y, std::memory_order_relaxed);
                 break;
             default:
