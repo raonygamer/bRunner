@@ -5,17 +5,26 @@
 #include <algorithm>
 #include <cstring>
 
-// The Vulkan backend's draws: descriptor sets and the commands of a draw.
+/// @file
+/// Vulkan descriptor management and per-draw command recording.
 namespace runner::render
 {
     namespace
     {
+        /// Maps a depth or stencil comparison using the shared enumeration order.
+        ///
+        /// @param operation Comparison from a draw's dynamic state.
+        /// @return Equivalent Vulkan compare operation.
         VkCompareOp VulkanCompare(CompareOperation operation)
         {
             // The enumerations share their order.
             return static_cast<VkCompareOp>(operation);
         }
 
+        /// Converts a stencil update rule to Vulkan.
+        ///
+        /// @param operation Update selected by the stencil and depth tests.
+        /// @return Matching stencil operation, preserving the sample for unknown rules.
         VkStencilOp VulkanStencil(StencilOperation operation)
         {
             switch (operation)
@@ -40,6 +49,10 @@ namespace runner::render
             return VK_STENCIL_OP_KEEP;
         }
 
+        /// Selects which polygon faces the rasterizer discards.
+        ///
+        /// @param mode Faces culled by the portable draw state.
+        /// @return Vulkan face mask, zero for no culling or an unknown mode.
         VkCullModeFlags VulkanCull(CullMode mode)
         {
             switch (mode)

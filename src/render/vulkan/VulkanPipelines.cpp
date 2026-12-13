@@ -15,15 +15,21 @@ namespace runner::render
 {
     namespace
     {
+        /// Driver-specific binary cache name within the configured folder.
         constexpr const char* CacheFile = "vulkan-pipelines.bin";
+        /// Pipeline description file used to schedule work on subsequent runs.
         constexpr const char* RecordFile = "vulkan-pipeline-records.bin";
-        // The records file starts with these, and the size of a record, so that records of
-        // another layout are not read.
+        /// Signature checked alongside the file version and record size before loading.
         constexpr std::uint32_t RecordMagic = 0x52504F42; // BOPR
-        constexpr std::uint32_t RecordVersion = 1;
-        // Records of shaders not seen for a while are dropped past this many.
+        constexpr std::uint32_t RecordVersion = 1;        ///< Serialization version used to reject incompatible record layouts.
+        /// Target bound for saved records after retaining all descriptions used this run.
         constexpr std::size_t RecordLimit = 8192;
 
+        /// Maps an attribute encoding to Vulkan's vertex fetch format.
+        ///
+        /// @param format Vertex attribute component type and count.
+        /// @return Format with the component count clamped to one through four, always four for BGRA, or
+        ///         VK_FORMAT_UNDEFINED for an unknown encoding.
         VkFormat ToVkFormat(VertexFormat format)
         {
             const std::uint32_t count = std::clamp<std::uint32_t>(format.Count, 1, 4) - 1;
@@ -45,6 +51,10 @@ namespace runner::render
             return VK_FORMAT_UNDEFINED;
         }
 
+        /// Selects the input assembly topology.
+        ///
+        /// @param topology Assembly rule selected by the draw.
+        /// @return Corresponding Vulkan topology, defaulting to independent triangles.
         VkPrimitiveTopology VulkanTopology(Topology topology)
         {
             switch (topology)
@@ -65,6 +75,10 @@ namespace runner::render
             return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
         }
 
+        /// Translates a colour or alpha multiplier.
+        ///
+        /// @param factor Multiplier selected by the portable blend state.
+        /// @return Vulkan factor, defaulting to a unit multiplier.
         VkBlendFactor VulkanBlendFactor(BlendFactor factor)
         {
             switch (factor)
@@ -103,6 +117,10 @@ namespace runner::render
             return VK_BLEND_FACTOR_ONE;
         }
 
+        /// Translates the rule for combining source and destination channels.
+        ///
+        /// @param operation Colour or alpha combination rule.
+        /// @return Vulkan operation, defaulting to addition.
         VkBlendOp VulkanBlendOperation(BlendOperation operation)
         {
             switch (operation)
@@ -121,6 +139,10 @@ namespace runner::render
             return VK_BLEND_OP_ADD;
         }
 
+        /// Identifies shader contents independently of per-run handles.
+        ///
+        /// @param code SPIR-V words of the registered module.
+        /// @return 64-bit FNV-1a hash over words combined with the word count.
         std::uint64_t ContentHash(std::span<const std::uint32_t> code) noexcept
         {
             // FNV-1a over words.
@@ -132,8 +154,13 @@ namespace runner::render
             return hash ^ code.size();
         }
 
-        // Writes a file beside path and renames it over, so that a crash leaves the old one
-        // whole.
+        /// Writes a sibling partial file before replacing the cache so an interrupted write leaves the earlier
+        /// file intact.
+        ///
+        /// A failed write or rename leaves the existing destination in place.
+        ///
+        /// @param path Final cache file path.
+        /// @param data Complete replacement contents.
         void ReplaceFile(const std::filesystem::path& path, std::span<const char> data)
         {
             std::filesystem::path partial = path;
@@ -150,6 +177,10 @@ namespace runner::render
             std::filesystem::rename(partial, path, error);
         }
 
+        /// Reads cache bytes without interpreting their layout.
+        ///
+        /// @param path Final cache file path.
+        /// @return Bytes read, empty if the file cannot be opened or contains no data.
         std::vector<char> ReadFile(const std::filesystem::path& path)
         {
             std::ifstream file(path, std::ios::binary);
@@ -495,10 +526,18 @@ namespace runner::render
         }
     }
 
-    // The state of a pipeline for description, for a whole pipeline or for its libraries.
-    // It points into itself, so it stays where it is made.
+    /// Owns Vulkan creation records for a complete pipeline or a subset used in a library.
+    ///
+    /// @note Several structures point into this object. Keep it at its original address until the driver call
+    ///       finishes.
     struct VulkanPipelines::Parts
     {
+        /// Translates portable state and shader modules into native records sharing this object's storage.
+        ///
+        /// @param description Pipeline state and attachment formats to translate.
+        /// @param settings Device-specific format choices and features.
+        /// @param vertex Vertex input module for the shader stage, unused for state-only libraries.
+        /// @param fragment Fragment shader module, unused for state-only libraries.
         Parts(const PipelineDescription& description, const Settings& settings, VkShaderModule vertex, VkShaderModule fragment)
         {
             const auto format = [&](Format pixels)
@@ -584,11 +623,12 @@ namespace runner::render
             };
         }
 
+        /// Prevents a copy whose pointers would still reference the original storage.
         Parts(const Parts&) = delete;
+        /// Prevents replacing the backing arrays while native records refer to them.
         Parts& operator=(const Parts&) = delete;
 
-        // The dynamic states of each part of a pipeline, as graphics pipeline libraries
-        // divide it: pre-rasterization, fragment shader and fragment output state.
+        /// Per-draw viewport, scissor, culling, front face and bias state.
         static constexpr std::array PreRasterizationDynamic{
             VK_DYNAMIC_STATE_VIEWPORT,
             VK_DYNAMIC_STATE_SCISSOR,
@@ -597,6 +637,7 @@ namespace runner::render
             VK_DYNAMIC_STATE_FRONT_FACE,
             VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE,
         };
+        /// Per-draw depth and stencil tests, masks and operations.
         static constexpr std::array FragmentDynamic{
             VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK,
             VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
@@ -607,8 +648,14 @@ namespace runner::render
             VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
             VK_DYNAMIC_STATE_STENCIL_OP,
         };
+        /// Blend constants supplied when recording the draw.
         static constexpr std::array OutputDynamic{ VK_DYNAMIC_STATE_BLEND_CONSTANTS };
 
+        /// Builds a view of the dynamic states used by a pipeline or library.
+        ///
+        /// @param states Dynamic values the draw will set in the command buffer.
+        /// @return Creation record borrowing the supplied state array.
+        /// @note Keep @p states alive until the driver consumes the result.
         static VkPipelineDynamicStateCreateInfo Dynamic(std::span<const VkDynamicState> states)
         {
             return {
@@ -618,19 +665,26 @@ namespace runner::render
             };
         }
 
-        VkPipelineShaderStageCreateInfo VertexStage{};
-        VkPipelineShaderStageCreateInfo FragmentStage{};
+        VkPipelineShaderStageCreateInfo VertexStage{};   ///< Vertex module and its main entry point.
+        VkPipelineShaderStageCreateInfo FragmentStage{}; ///< Fragment module and its main entry point.
+        /// Native per-vertex stream strides referenced by VertexInput.
         std::array<VkVertexInputBindingDescription, binding::MaxVertexAttributes> Bindings{};
+        /// Native shader input mappings referenced by VertexInput.
         std::array<VkVertexInputAttributeDescription, binding::MaxVertexAttributes> Attributes{};
-        VkPipelineVertexInputStateCreateInfo VertexInput{};
-        VkPipelineInputAssemblyStateCreateInfo InputAssembly{};
-        VkPipelineViewportStateCreateInfo Viewport{};
+        VkPipelineVertexInputStateCreateInfo VertexInput{};     ///< Active binding and attribute ranges in this object.
+        VkPipelineInputAssemblyStateCreateInfo InputAssembly{}; ///< Primitive topology used to group incoming vertices.
+        VkPipelineViewportStateCreateInfo Viewport{};           ///< Counts for one dynamic viewport and one dynamic scissor.
+        /// Filled polygons with optional depth clamp for console clipping behaviour.
         VkPipelineRasterizationStateCreateInfo Rasterization{};
-        VkPipelineMultisampleStateCreateInfo Multisample{};
+        VkPipelineMultisampleStateCreateInfo Multisample{}; ///< Single-sample rasterization settings.
+        /// Base record for the dynamically specified depth and stencil tests.
         VkPipelineDepthStencilStateCreateInfo DepthStencil{};
+        /// Colour and alpha blending and write mask for the single colour target.
         VkPipelineColorBlendAttachmentState Attachment{};
+        /// Blend configuration pointing to Attachment when a colour target is present.
         VkPipelineColorBlendStateCreateInfo ColorBlend{};
-        VkFormat ColorFormat = VK_FORMAT_UNDEFINED;
+        VkFormat ColorFormat = VK_FORMAT_UNDEFINED; ///< Native colour format referenced by Rendering.
+        /// Dynamic rendering formats for colour, depth and any stencil aspect.
         VkPipelineRenderingCreateInfo Rendering{};
     };
 

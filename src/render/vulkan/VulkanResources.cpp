@@ -10,22 +10,35 @@
 #include <limits>
 #include <system_error>
 
-// The Vulkan backend's resources: shaders, textures, samplers, the streaming buffers draws
-// copy their data through, the descriptor and pipeline layouts, and the pipeline cache.
+/// @file
+/// Vulkan shaders, textures, samplers, streaming buffers, descriptor and pipeline layouts, and pipeline cache
+/// setup.
 namespace runner::render
 {
     namespace
     {
-        // Each frame slot streams through blocks of this size, adding blocks, larger where
-        // one copy needs it, when a frame fills the ones it has.
+        /// Allocation granularity in bytes for per-frame streaming buffers.
+        ///
+        /// Each slot reuses its blocks and adds larger multiples for individual requests that exceed one block.
         constexpr VkDeviceSize StreamBlockSize = VkDeviceSize{ 8 } << 20;
+        /// Nominal number of texture sets or uniform sets per descriptor pool.
         constexpr std::uint32_t SetsPerPool = 1024;
 
+        /// Folds one field into a descriptor or sampler cache hash.
+        ///
+        /// @param hash Hash of the preceding fields.
+        /// @param value Field bits to mix in.
+        /// @return Updated hash including the next field.
         std::size_t Combine(std::size_t hash, std::uint64_t value) noexcept
         {
             return hash ^ (static_cast<std::size_t>(value) + 0x9E3779B97F4A7C15ull + (hash << 6) + (hash >> 2));
         }
 
+        /// Normalizes non-dispatchable Vulkan handles for hashing across platforms.
+        ///
+        /// @tparam Handle Native handle type, either a pointer or an integer.
+        /// @param handle Resource handle to hash.
+        /// @return Integer containing the handle bits.
         template <typename Handle>
         std::uint64_t HandleBits(Handle handle) noexcept
         {
@@ -41,11 +54,19 @@ namespace runner::render
             }
         }
 
+        /// Converts within-level texture filtering to a Vulkan sampler setting.
+        ///
+        /// @param filter Filter selected for magnification or minification.
+        /// @return Nearest filtering for Filter::Nearest and linear filtering otherwise.
         VkFilter VulkanFilter(Filter filter)
         {
             return filter == Filter::Nearest ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
         }
 
+        /// Converts one axis of sampler addressing.
+        ///
+        /// @param mode Coordinate wrapping or clamping rule.
+        /// @return Corresponding Vulkan address mode, defaulting to repeat.
         VkSamplerAddressMode VulkanAddress(AddressMode mode)
         {
             switch (mode)
@@ -62,14 +83,17 @@ namespace runner::render
             return VK_SAMPLER_ADDRESS_MODE_REPEAT;
         }
 
-        // The size of a format's blocks: 4 by 4 texels for block-compressed formats, one
-        // texel for others.
+        /// Storage unit for texture row and slice calculations.
         struct BlockSize
         {
-            std::uint32_t Texels;
-            std::uint32_t Bytes;
+            std::uint32_t Texels; ///< Side length in texels of one square storage block.
+            std::uint32_t Bytes;  ///< Encoded bytes in one block.
         };
 
+        /// Determines the packing used to validate texture uploads.
+        ///
+        /// @param format Texture pixel format.
+        /// @return Four by four blocks of 8 or 16 bytes for compressed textures, one four-byte texel otherwise.
         BlockSize GetBlockSize(Format format)
         {
             switch (format)
@@ -84,6 +108,11 @@ namespace runner::render
             }
         }
 
+        /// Aligns a streaming offset or block size to the requested granularity.
+        ///
+        /// @param value Byte count with room for rounding up.
+        /// @param alignment Nonzero byte multiple.
+        /// @return Smallest multiple of @p alignment at least as large as @p value.
         VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
         {
             return (value + alignment - 1) / alignment * alignment;

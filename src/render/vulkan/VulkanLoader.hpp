@@ -7,14 +7,18 @@
 
 #include <memory>
 
-// The Vulkan functions bRunner calls, loaded from the system's Vulkan loader at run time,
-// so that bRunner starts without one and falls back to another backend.
+/// Lists the Vulkan functions resolved before instance creation.
+///
+/// @param X Macro applied to each global entry point name.
 #define RUNNER_VULKAN_GLOBAL_FUNCTIONS(X) \
     X(vkCreateInstance)                   \
     X(vkEnumerateInstanceVersion)         \
     X(vkEnumerateInstanceLayerProperties) \
     X(vkEnumerateInstanceExtensionProperties)
 
+/// Lists required functions resolved through the instance.
+///
+/// @param X Macro applied to each instance function name.
 #define RUNNER_VULKAN_INSTANCE_FUNCTIONS(X)     \
     X(vkDestroyInstance)                        \
     X(vkEnumeratePhysicalDevices)               \
@@ -28,12 +32,16 @@
     X(vkCreateDevice)                           \
     X(vkGetDeviceProcAddr)
 
-// Present only with VK_EXT_debug_utils, which validation runs enable.
+/// Lists VK_EXT_debug_utils functions for validation runs.
+///
+/// @param X Macro applied to each debug messenger function name.
 #define RUNNER_VULKAN_DEBUG_FUNCTIONS(X) \
     X(vkCreateDebugUtilsMessengerEXT)    \
     X(vkDestroyDebugUtilsMessengerEXT)
 
-// Present with a window: VK_KHR_surface and VK_KHR_swapchain.
+/// Lists VK_KHR_surface operations for a windowed instance.
+///
+/// @param X Macro applied to each surface function name.
 #define RUNNER_VULKAN_SURFACE_FUNCTIONS(X)       \
     X(vkDestroySurfaceKHR)                       \
     X(vkGetPhysicalDeviceSurfaceSupportKHR)      \
@@ -41,6 +49,9 @@
     X(vkGetPhysicalDeviceSurfaceFormatsKHR)      \
     X(vkGetPhysicalDeviceSurfacePresentModesKHR)
 
+/// Lists VK_KHR_swapchain operations required for presentation.
+///
+/// @param X Macro applied to each swapchain function name.
 #define RUNNER_VULKAN_SWAPCHAIN_FUNCTIONS(X) \
     X(vkCreateSwapchainKHR)                  \
     X(vkDestroySwapchainKHR)                 \
@@ -48,6 +59,9 @@
     X(vkAcquireNextImageKHR)                 \
     X(vkQueuePresentKHR)
 
+/// Lists core commands resolved through a logical device.
+///
+/// @param X Macro applied to each device function name.
 #define RUNNER_VULKAN_DEVICE_FUNCTIONS(X) \
     X(vkDestroyDevice)                    \
     X(vkGetDeviceQueue)                   \
@@ -111,8 +125,9 @@
     X(vkCmdCopyBufferToImage)             \
     X(vkCmdCopyBuffer)
 
-// Device functions of extensions the renderer requires, which Vulkan 1.2 and 1.3 made
-// core: a member under the core name, loaded under the extension's.
+/// Lists required extension commands promoted to core in Vulkan 1.2 or 1.3.
+///
+/// @param X Macro receiving the core name and the suffix used to look up the extension name.
 #define RUNNER_VULKAN_EXTENSION_DEVICE_FUNCTIONS(X) \
     X(vkQueueSubmit2, KHR)                          \
     X(vkWaitSemaphores, KHR)                        \
@@ -129,38 +144,81 @@
     X(vkCmdSetStencilOp, EXT)                       \
     X(vkCmdSetDepthBiasEnable, EXT)
 
-// Device functions of extensions the renderer uses where the device has them.
+/// Lists optional device commands for pushing texture descriptors.
+///
+/// @param X Macro applied to each push descriptor function name.
 #define RUNNER_VULKAN_PUSH_DESCRIPTOR_FUNCTIONS(X) \
     X(vkCmdPushDescriptorSetKHR)
 
 namespace runner::render
 {
-    // The system's Vulkan loader and the functions loaded from it. The members keep the
-    // Vulkan names.
+    /// Owns the system Vulkan library and the entry points resolved from it at run time.
+    ///
+    /// Keeping resolution dynamic lets bRunner select a different backend if Vulkan is unavailable. Each member
+    /// uses the Vulkan name of the operation it exposes.
+    ///
+    /// @note Keep the loader alive while calling its functions, and use each table with the instance or device it
+    ///       was loaded for.
     class VulkanLoader
     {
     public:
-        // Fails with nullptr where the system has no Vulkan loader.
+        /// Opens the platform loader and resolves the global entry points.
+        ///
+        /// @return Owned dispatch table or null if the library, instance resolver, instance creation or version
+        ///         query is unavailable.
         static std::unique_ptr<VulkanLoader> Load();
 
+        /// Releases the system loader after the renderer has destroyed its Vulkan objects.
         ~VulkanLoader();
+        /// Prevents copying a dispatch table independently of the library it uses.
         VulkanLoader(const VulkanLoader&) = delete;
+        /// Keeps resolved pointers tied to the original library.
         VulkanLoader& operator=(const VulkanLoader&) = delete;
 
-        // Each fails where a function the renderer needs is missing.
+        /// Resolves device discovery, feature queries and device creation operations.
+        ///
+        /// @param instance Live Vulkan instance for the requested entry points.
+        /// @return True if every required instance entry point was found.
         bool LoadInstanceFunctions(VkInstance instance);
+        /// Resolves optional debug messenger functions for validation runs, leaving missing entries null.
+        ///
+        /// @param instance Live Vulkan instance for the requested entry points.
         void LoadDebugFunctions(VkInstance instance);
+        /// Resolves core and required extension operations for a logical device.
+        ///
+        /// @param device Live logical device with the relevant extensions enabled.
+        /// @return True if every required device entry point was found.
         bool LoadDeviceFunctions(VkDevice device);
+        /// Resolves the window surface queries and destruction operation.
+        ///
+        /// @param instance Live Vulkan instance for the requested entry points.
+        /// @return True if every required surface function was found.
         bool LoadSurfaceFunctions(VkInstance instance);
+        /// Resolves presentation and swapchain management operations.
+        ///
+        /// @param device Live logical device with the relevant extensions enabled.
+        /// @return True if all required VK_KHR_swapchain functions are available.
         bool LoadSwapchainFunctions(VkDevice device);
+        /// Resolves the optional texture descriptor push operation.
+        ///
+        /// @param device Live logical device with the relevant extensions enabled.
+        /// @return True if the device exposes the push command.
         bool LoadPushDescriptorFunctions(VkDevice device);
 
+        /// Resolver exported by the loader for global and instance function lookup.
         PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
+/// Declares a typed dispatch slot initialized to null until lookup.
+///
+/// @param name Vulkan function and corresponding dispatch member name.
 #define RUNNER_VULKAN_MEMBER(name) PFN_##name name = nullptr;
         RUNNER_VULKAN_GLOBAL_FUNCTIONS(RUNNER_VULKAN_MEMBER)
         RUNNER_VULKAN_INSTANCE_FUNCTIONS(RUNNER_VULKAN_MEMBER)
         RUNNER_VULKAN_DEBUG_FUNCTIONS(RUNNER_VULKAN_MEMBER)
         RUNNER_VULKAN_DEVICE_FUNCTIONS(RUNNER_VULKAN_MEMBER)
+/// Declares an extension dispatch slot under its promoted core name.
+///
+/// @param name Core function name used for the member and pointer type.
+/// @param suffix Extension suffix used only during lookup.
 #define RUNNER_VULKAN_EXTENSION_MEMBER(name, suffix) PFN_##name name = nullptr;
         RUNNER_VULKAN_EXTENSION_DEVICE_FUNCTIONS(RUNNER_VULKAN_EXTENSION_MEMBER)
 #undef RUNNER_VULKAN_EXTENSION_MEMBER
@@ -170,8 +228,11 @@ namespace runner::render
 #undef RUNNER_VULKAN_MEMBER
 
     private:
+        /// Takes ownership of a library before resolving its Vulkan functions.
+        ///
+        /// @param loaded Open system Vulkan library.
         explicit VulkanLoader(platform::SharedLibrary loaded) noexcept;
 
-        platform::SharedLibrary library;
+        platform::SharedLibrary library; ///< Keeps the module supplying the dispatch table loaded.
     };
 }

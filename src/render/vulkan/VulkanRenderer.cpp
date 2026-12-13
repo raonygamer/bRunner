@@ -16,11 +16,11 @@ namespace runner::render
 {
     namespace
     {
-        constexpr std::uint32_t RequiredVersion = VK_API_VERSION_1_1;
-        // What the renderer uses beyond Vulkan 1.1 comes from extensions that 1.2 and 1.3
-        // made core, so that drivers short of those versions run it: dynamic rendering,
-        // with the extensions it needs on 1.1, synchronization2, timeline semaphores, and
-        // the extended dynamic state draws set.
+        constexpr std::uint32_t RequiredVersion = VK_API_VERSION_1_1; ///< Minimum supported loader and device version.
+        /// Extensions bringing newer core functionality to Vulkan 1.1 devices.
+        ///
+        /// The renderer needs dynamic rendering and its dependencies, synchronization2, timeline semaphores and
+        /// both extended dynamic state feature sets.
         constexpr std::array RequiredExtensions{
             VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME,
             VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,
@@ -31,19 +31,28 @@ namespace runner::render
             VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME,
         };
 
-        // The features of the required extensions, chained for a query or for the device.
+        /// Self-referencing feature chain for querying support and enabling required features on a device.
         struct RequiredFeatures
         {
+            /// Head of the chain enabling draws without render pass objects.
             VkPhysicalDeviceDynamicRenderingFeaturesKHR DynamicRendering{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR };
+            /// Support for the barrier and submission operations used by the renderer.
             VkPhysicalDeviceSynchronization2FeaturesKHR Synchronization2{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR };
+            /// Support for tracking completed submissions with one increasing counter.
             VkPhysicalDeviceTimelineSemaphoreFeaturesKHR TimelineSemaphore{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES_KHR };
+            /// Dynamic culling, winding, depth and stencil controls.
             VkPhysicalDeviceExtendedDynamicStateFeaturesEXT DynamicState{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT };
+            /// Dynamic depth bias enable and the link to optional device features.
             VkPhysicalDeviceExtendedDynamicState2FeaturesEXT DynamicState2{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_2_FEATURES_EXT };
 
+            /// Keeps feature links pointing to the fields of the original chain.
             RequiredFeatures(const RequiredFeatures&) = delete;
+            /// Prevents overwriting the chain with pointers into another object.
             RequiredFeatures& operator=(const RequiredFeatures&) = delete;
 
-            // All set, for the device, or all clear, for a query.
+            /// Builds the mandatory feature chain for a query or a device creation request.
+            ///
+            /// @param enabled True to enable every required feature, false to clear the fields for a query.
             explicit RequiredFeatures(bool enabled) noexcept
             {
                 const VkBool32 value = enabled ? VK_TRUE : VK_FALSE;
@@ -58,33 +67,52 @@ namespace runner::render
                 DynamicState.pNext = &DynamicState2;
             }
 
+            /// Appends optional feature structures to the mandatory chain.
+            ///
+            /// @param next Additional feature chain, or null to terminate here.
+            /// @return Address of the first structure to assign to pNext.
+            /// @note This object and the appended structures must outlive the Vulkan call using the result.
             void* Chain(void* next) noexcept
             {
                 DynamicState2.pNext = next;
                 return &DynamicRendering;
             }
 
+            /// Checks the mandatory feature bits returned by a device query.
+            ///
+            /// @return True only when the device supplies every required feature.
             bool HasAll() const noexcept
             {
                 return DynamicRendering.dynamicRendering && Synchronization2.synchronization2 && TimelineSemaphore.timelineSemaphore && DynamicState.extendedDynamicState && DynamicState2.extendedDynamicState2;
             }
         };
 
+        /// Development layer that reports Vulkan usage errors.
         constexpr const char* ValidationLayer = "VK_LAYER_KHRONOS_validation";
 
-        // Validation is for development runs: RUNNER_VULKAN_VALIDATION=1.
+        /// Checks whether this run requested development validation.
+        ///
+        /// @return True when RUNNER_VULKAN_VALIDATION equals 1.
         bool IsValidationRequested()
         {
             const char* value = std::getenv("RUNNER_VULKAN_VALIDATION");
             return value && std::string_view(value) == "1";
         }
 
+        /// Forwards a validation warning or error to the host log.
+        ///
+        /// @param data Message borrowed from the debug messenger.
+        /// @return VK_FALSE so validation does not abort the operation.
         VKAPI_ATTR VkBool32 VKAPI_CALL DebugMessage(VkDebugUtilsMessageSeverityFlagBitsEXT, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* data, void*)
         {
             LogLine("vulkan: {}", data->pMessage);
             return VK_FALSE;
         }
 
+        /// Selects the image aspects covered by an attachment barrier or copy.
+        ///
+        /// @param format Target pixel format.
+        /// @return Both depth and stencil for a combined target, depth alone for Depth16, otherwise colour.
         VkImageAspectFlags Aspects(Format format)
         {
             if (format == Format::Depth24Stencil8)
@@ -94,6 +122,11 @@ namespace runner::render
             return format == Format::Depth16 ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
         }
 
+        /// Orders devices of equal presentation capability by device type.
+        ///
+        /// @param type Physical device class reported by the driver.
+        /// @return Descending scores for discrete, integrated, virtual and CPU devices, with zero for other
+        ///         types.
         int DeviceRank(VkPhysicalDeviceType type)
         {
             switch (type)
@@ -111,13 +144,17 @@ namespace runner::render
             }
         }
 
-        // The pipeline stages and accesses that use an image in a layout, for barriers.
+        /// Synchronization scope associated with the way an image layout is used.
         struct LayoutUse
         {
-            VkPipelineStageFlags2 Stages;
-            VkAccessFlags2 Access;
+            VkPipelineStageFlags2 Stages; ///< Pipeline stages participating in the access.
+            VkAccessFlags2 Access;        ///< Memory operations that a barrier must make visible or wait for.
         };
 
+        /// Determines the stage and access masks for one side of an image barrier.
+        ///
+        /// @param layout Image layout before or after the barrier.
+        /// @return Attachment, sampling or transfer scope, or empty masks for other layouts.
         LayoutUse GetLayoutUse(VkImageLayout layout)
         {
             switch (layout)
