@@ -10,23 +10,36 @@ namespace runner::xinput
 {
     using bjit::guest::Address;
     using bjit::guest::CallFrame;
+    /// Host controls used for the physical-to-console mapping.
     using platform::GamepadButton;
 
     namespace
     {
-        constexpr std::uint8_t Pressed = 0xFF;
+        constexpr std::uint8_t Pressed = 0xFF; ///< Maximum pressure reported for a digital contact.
 
+        /// Converts a digital host button into analogue pressure.
+        ///
+        /// @param state Current host report.
+        /// @param button Contact to sample.
+        /// @return Full pressure when held, zero otherwise.
         std::uint8_t Analog(const platform::GamepadState& state, GamepadButton button)
         {
             return state.Held(button) ? Pressed : 0;
         }
 
-        // From 0 to 32767, to the controller's 0 to 255.
+        /// Scales trigger travel to the console range.
+        ///
+        /// @param trigger Host sample from 0 to 32767.
+        /// @return Pressure from 0 to 255.
         std::uint8_t Analog(std::uint16_t trigger)
         {
             return static_cast<std::uint8_t>(trigger * 255u / 32767u);
         }
 
+        /// Maps physical positions to Xbox controls before module filtering.
+        ///
+        /// @param state Latest host sample.
+        /// @return A console report with the shoulder buttons mapped to White and Black.
         ControllerPad ToPad(const platform::GamepadState& state)
         {
             constexpr std::pair<GamepadButton, std::uint16_t> Digital[] = {
@@ -59,7 +72,10 @@ namespace runner::xinput
             return pad;
         }
 
-        // XINPUT_GAMEPAD has the same buttons, in the same order.
+        /// Packs a filtered controller sample for guest memory.
+        ///
+        /// @param pad State presented to the title.
+        /// @return The XDK report in console field order.
         layout::Gamepad ToTitle(const ControllerPad& pad)
         {
             return { .Buttons = pad.Buttons, .AnalogButtons = pad.Analog, .ThumbLX = pad.LeftX, .ThumbLY = pad.LeftY, .ThumbRX = pad.RightX, .ThumbRY = pad.RightY };

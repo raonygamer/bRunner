@@ -12,22 +12,28 @@ namespace runner::dsound
 
     namespace
     {
-        constexpr std::uint32_t OK = 0;
-        constexpr std::uint32_t Fail = 0x80004005;
-        constexpr std::uint32_t OutOfMemory = 0x8007000E;
+        constexpr std::uint32_t OK = 0;                   ///< Successful DirectSound result.
+        constexpr std::uint32_t Fail = 0x80004005;        ///< Generic failure returned to the title.
+        constexpr std::uint32_t OutOfMemory = 0x8007000E; ///< The kernel could not allocate the requested object.
+        /// Result for an operation incompatible with the current buffer.
         constexpr std::uint32_t InvalidCall = 0x88780032;
-        constexpr std::uint32_t BufferObjectSize = 0x40;
+        constexpr std::uint32_t BufferObjectSize = 0x40; ///< Bytes allocated for the title-visible buffer handle.
+        /// Upper bound on distance curve samples accepted from the title.
         constexpr std::uint32_t MaxRolloffPoints = 64;
-        // DSBPLAY_ flags.
+        /// Repeat the loop region after the initial play region.
         constexpr std::uint32_t PlayLooping = 1;
-        constexpr std::uint32_t PlayFromStart = 2;
-        constexpr std::uint32_t PlaySynchronized = 4;
-        // DSBSTATUS_ flags.
+        constexpr std::uint32_t PlayFromStart = 2;    ///< Rewind the cursor before starting playback.
+        constexpr std::uint32_t PlaySynchronized = 4; ///< Wait for the device's synchronized start.
+        /// Status bit for a running buffer.
         constexpr std::uint32_t StatusPlaying = 1;
-        constexpr std::uint32_t StatusLooping = 4;
-        // The write cursor leads the play cursor by four ADPCM blocks' worth of frames.
+        constexpr std::uint32_t StatusLooping = 4; ///< Status bit for a repeating buffer.
+        /// The write cursor leads the play cursor by four ADPCM blocks' worth of frames.
         constexpr std::uint32_t WriteLeadFrames = 256;
 
+        /// Selects initial attenuation from creation capabilities.
+        ///
+        /// @param flags Flags from the XDK creation descriptor.
+        /// @return Unity for exempt voices, otherwise six decibels of attenuation.
         float HeadroomFor(std::uint32_t flags)
         {
             return flags & layout::Caps::NoDefaultHeadroom ? 1.0f : apu::GainOf(-600);

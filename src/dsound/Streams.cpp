@@ -12,17 +12,21 @@ namespace runner::dsound
 
     namespace
     {
-        constexpr std::uint32_t OK = 0;
-        constexpr std::uint32_t Fail = 0x80004005;
-        constexpr std::uint32_t OutOfMemory = 0x8007000E;
-        // XMEDIASTATUS_ACCEPT_INPUT.
+        constexpr std::uint32_t OK = 0;                   ///< Successful DirectSound result.
+        constexpr std::uint32_t Fail = 0x80004005;        ///< Generic failure returned to the title.
+        constexpr std::uint32_t OutOfMemory = 0x8007000E; ///< The kernel could not allocate the requested object.
+        /// Status flag indicating room for another packet.
         constexpr std::uint32_t AcceptsInput = 1;
-        // DSSTREAMPAUSE_ values.
+        /// Suspend playback without discarding queued packets.
         constexpr std::uint32_t Pause = 1;
-        constexpr std::uint32_t PauseUntilSynchronized = 2;
-        // DSSTREAMFLUSHEX_ASYNC: flush only a stream that is playing.
+        constexpr std::uint32_t PauseUntilSynchronized = 2; ///< Hold the stream for the next synchronized start.
+        /// DSSTREAMFLUSHEX_ASYNC: flush only a stream that is playing.
         constexpr std::uint32_t FlushAsynchronously = 1;
 
+        /// Selects initial attenuation from creation capabilities.
+        ///
+        /// @param flags Flags from the XDK creation descriptor.
+        /// @return Unity for exempt voices, otherwise six decibels of attenuation.
         float HeadroomFor(std::uint32_t flags)
         {
             return flags & layout::Caps::NoDefaultHeadroom ? 1.0f : apu::GainOf(-600);

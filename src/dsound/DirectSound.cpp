@@ -15,15 +15,15 @@ namespace runner::dsound
 
     namespace
     {
-        constexpr std::uint32_t OK = 0;
-        constexpr std::uint32_t OutOfMemory = 0x8007000E;
-        constexpr std::uint32_t DeviceSize = 0x40;
-        // DSSPEAKER_ values, which repeat the console's audio setting.
+        constexpr std::uint32_t OK = 0;                   ///< Successful DirectSound result.
+        constexpr std::uint32_t OutOfMemory = 0x8007000E; ///< The kernel could not allocate the requested object.
+        constexpr std::uint32_t DeviceSize = 0x40;        ///< Kernel pool allocation in bytes for the title-visible device.
+        /// Console configuration for two independent channels.
         constexpr std::uint32_t SpeakersStereo = 0;
-        constexpr std::uint32_t SpeakersMono = 1;
-        constexpr std::uint32_t SpeakersSurround = 0x10002;
-        constexpr std::uint32_t MaxEffects = 64;
-        constexpr std::uint32_t MaxMixBins = 8;
+        constexpr std::uint32_t SpeakersMono = 1;           ///< Console configuration for duplicated mono output.
+        constexpr std::uint32_t SpeakersSurround = 0x10002; ///< Console configuration for 5.1 output.
+        constexpr std::uint32_t MaxEffects = 64;            ///< Bound on per-effect mappings in an uploaded DSP image.
+        constexpr std::uint32_t MaxMixBins = 8;             ///< Maximum number of destinations installed for one voice.
     }
 
     void DirectSound::Bind(Address address, std::uint32_t argumentCount, bjit::guest::HostFunction function)
