@@ -686,18 +686,24 @@ namespace runner::nv2a
         // Each holds its start in its low half and its length in its high half.
         const std::uint32_t horizontal = kelvin.Value(kelvin::SetSurfaceClipHorizontal);
         const std::uint32_t vertical = kelvin.Value(kelvin::SetSurfaceClipVertical);
+        const std::uint32_t x = horizontal & 0xFFFF;
+        const std::uint32_t y = vertical & 0xFFFF;
+        const std::uint32_t width = horizontal >> 16;
+        const std::uint32_t height = vertical >> 16;
+        if (x == 0 && y == 0 && width >= passSize.Width && height >= passSize.Height)
+        {
+            return whole;
+        }
         // The first target pixel whose centre lies at or past at, on the target.
         const auto edge = [](std::uint32_t at, std::uint32_t surface, std::uint32_t target)
         {
             const double centre = std::ceil(static_cast<double>(at) * target / surface - 0.5);
             return static_cast<std::int32_t>(std::clamp(centre, 0.0, static_cast<double>(target)));
         };
-        const std::uint32_t x = horizontal & 0xFFFF;
-        const std::uint32_t y = vertical & 0xFFFF;
         const std::int32_t left = edge(x, passSize.Width, passTargetSize.Width);
         const std::int32_t top = edge(y, passSize.Height, passTargetSize.Height);
-        const std::int32_t right = edge(x + (horizontal >> 16), passSize.Width, passTargetSize.Width);
-        const std::int32_t bottom = edge(y + (vertical >> 16), passSize.Height, passTargetSize.Height);
+        const std::int32_t right = edge(x + width, passSize.Width, passTargetSize.Width);
+        const std::int32_t bottom = edge(y + height, passSize.Height, passTargetSize.Height);
         return { left, top, static_cast<std::uint32_t>(std::max(right - left, 0)), static_cast<std::uint32_t>(std::max(bottom - top, 0)) };
     }
 
