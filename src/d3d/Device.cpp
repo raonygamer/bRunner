@@ -1,6 +1,7 @@
 #include <runner/d3d/Device.hpp>
 
 #include "Log.hpp"
+#include "d3d/VertexPacking.hpp"
 #include <runner/d3d/Symbols.hpp>
 #include <runner/nv2a/KelvinMethods.hpp>
 
@@ -379,18 +380,7 @@ namespace runner::d3d
             else
             {
                 m_PackedVertices.resize(bytes / 4);
-                auto* packed = reinterpret_cast<std::byte*>(m_PackedVertices.data());
-                for (std::uint32_t vertex = 0; vertex < count; vertex++)
-                {
-                    for (std::uint32_t span = 0; span < spans; span++)
-                    {
-                        const std::uint32_t spanBytes = device.UPSpans[span].Words * 4;
-                        std::memcpy(packed, source, spanBytes);
-                        packed += spanBytes;
-                        // Skips go back where the inputs are out of order.
-                        source += std::ptrdiff_t{ spanBytes } + device.UPSpans[span].Skip;
-                    }
-                }
+                PackVertices(std::span(device.UPSpans).first(spans), count, source, reinterpret_cast<std::byte*>(m_PackedVertices.data()));
                 m_GPU.drawInline(static_cast<nv2a::Primitive>(primitive), std::as_bytes(std::span(m_PackedVertices)));
             }
         }
