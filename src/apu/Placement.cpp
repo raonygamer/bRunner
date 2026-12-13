@@ -7,11 +7,16 @@ namespace runner::apu
 {
     namespace
     {
-        constexpr std::uint32_t HeadRelative = 1;
-        constexpr std::uint32_t Disabled = 2;
+        constexpr std::uint32_t HeadRelative = 1; ///< DS3DMODE for sources already in the listener's frame.
+        constexpr std::uint32_t Disabled = 2;     ///< DS3DMODE that bypasses spatial processing.
 
-        // The library's octant estimate (DSOUND 0x21BC01), not atan2: it picks the 3 degree
-        // HRTF entry and the interaural delay.
+        /// Approximates the horizontal bearing by octant.
+        ///
+        /// @note DSOUND at 0x21BC01 uses this estimate to select the HRTF entry.
+        /// @param d Displacement from the listener.
+        /// @param front Forward unit direction.
+        /// @param right Right unit direction.
+        /// @return Degrees from the front, positive right.
         float AzimuthOf(const float d[3], const float front[3], const float right[3]) noexcept
         {
             const float ahead = d[0] * front[0] + d[1] * front[1] + d[2] * front[2];
@@ -34,8 +39,12 @@ namespace runner::apu
             return side < 0 ? -degrees : degrees;
         }
 
-        // 1 inside the minimum distance; the rolloff curve's points spread evenly from the
-        // minimum to the maximum distance, without one the inverse of distance.
+        /// 1 inside the minimum distance; the rolloff curve's points spread evenly from the minimum to the
+        /// maximum distance, without one the inverse of distance.
+        ///
+        /// @param voice Source and optional distance curve.
+        /// @param distance Separation in title units.
+        /// @return Linear gain after applying the distance limits.
         float AttenuationAt(const Voice& voice, float distance) noexcept
         {
             if (distance <= voice.MinDistance)
@@ -57,8 +66,12 @@ namespace runner::apu
             return from + (curve[i] - from) * (at - float(i));
         }
 
-        // The share for the crosstalk pair behind, by power: none to 45 degrees, half at 90,
-        // all from 135, drawn towards half and half within half a unit of the head.
+        /// The share for the crosstalk pair behind, by power: none to 45 degrees, half at 90, all from 135, drawn
+        /// towards half and half within half a unit of the head.
+        ///
+        /// @param azimuth Source bearing in degrees.
+        /// @param distance Distance to the listener.
+        /// @return Fraction of power assigned to the rear pair.
         float BackShare(float azimuth, float distance) noexcept
         {
             float back = std::clamp(std::fabs(azimuth) / 90 - 0.5f, 0.0f, 1.0f);

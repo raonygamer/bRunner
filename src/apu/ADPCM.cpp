@@ -6,8 +6,9 @@ namespace runner::apu
 {
     namespace
     {
-        // The IMA ADPCM tables.
+        /// Adjustment of the IMA step index by magnitude code.
         constexpr int IndexStep[16] = { -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8 };
+        /// Predictor step in PCM units for each clamped IMA index.
         constexpr int StepSize[89] = {
             7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21,
             23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66,
@@ -18,9 +19,9 @@ namespace runner::apu
             7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
             22385, 24623, 27086, 29794, 32767
         };
-        constexpr std::uint32_t HeaderBytes = 4;
-        constexpr std::uint32_t Groups = 8;
-        constexpr std::uint32_t GroupBytes = 4;
+        constexpr std::uint32_t HeaderBytes = 4; ///< Per-channel bytes preceding the packed sample groups.
+        constexpr std::uint32_t Groups = 8;      ///< Number of payload groups per channel in one Xbox block.
+        constexpr std::uint32_t GroupBytes = 4;  ///< Bytes belonging to one channel before interleaving resumes.
     }
 
     void DecodeADPCMBlock(const std::uint8_t* block, std::uint32_t channels, std::int16_t* frames) noexcept

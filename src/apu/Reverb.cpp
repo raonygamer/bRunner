@@ -9,9 +9,13 @@ namespace runner::apu
 {
     namespace
     {
-        constexpr float CoreRate = 24000;
-        constexpr float FadeStep = 1 / 128.0f;
+        constexpr float CoreRate = 24000;      ///< Delay network updates per second at half the mixer rate.
+        constexpr float FadeStep = 1 / 128.0f; ///< Per-update change in linear gain during room transitions.
 
+        /// Converts a logarithmic DSP level to amplitude.
+        ///
+        /// @param hundredths Level in hundredths of a decibel.
+        /// @return Linear gain relative to zero decibels.
         float Linear(float hundredths)
         {
             return std::pow(10.0f, hundredths / 2000.0f);

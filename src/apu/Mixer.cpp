@@ -10,22 +10,21 @@ namespace runner::apu
 {
     namespace
     {
+        /// Output frames per second before conversion by the host device.
         constexpr std::uint32_t MixRate = platform::AudioOutput::Rate;
 
-        // Mix bins 6 to 9 are the crosstalk front left, front right, back left and back right.
+        /// Front speaker fed by the left ear response.
         constexpr std::uint32_t CrosstalkFrontLeft = 6;
-        constexpr std::uint32_t CrosstalkFrontRight = 7;
-        constexpr std::uint32_t CrosstalkBackLeft = 8;
-        constexpr std::uint32_t CrosstalkBackRight = 9;
+        constexpr std::uint32_t CrosstalkFrontRight = 7; ///< Front speaker fed by the right ear response.
+        constexpr std::uint32_t CrosstalkBackLeft = 8;   ///< Rear speaker fed by the left ear response.
+        constexpr std::uint32_t CrosstalkBackRight = 9;  ///< Rear speaker fed by the right ear response.
 
-        // The speaker each mix bin reaches. Bins 0 to 5 are the speakers, the crosstalk bins
-        // join the front and back pairs. BLACK's effects image adds bins 19 to 24 to front
-        // left, front right, back left, back right, centre and low frequency (effects 7 to
-        // 12), and bins 25 and 13 to 16 to front left, front right, back left, back right
-        // and centre inverted (effects 2 to 6), with the filters the title sets at boot
-        // through IDirectSound_SetEffectData (0xB8950). Its pan law sends a negative gain
-        // to the inverted bins (0x8D480). The rest are effect sends.
+        /// Marks a send with no direct contribution to the speaker mix.
         constexpr std::int8_t NoSpeaker = -1;
+        /// Maps console mix bins to the destinations of BLACK's DSP image.
+        ///
+        /// @note Effects 7–12 add bins 19–24 to the six speakers. Effects 2–6 invert bins 25 and 13–16. The title
+        ///       sets the filters through IDirectSound_SetEffectData at 0xB8950.
         constexpr std::int8_t BinSpeaker[MixBinCount] = {
             FrontLeft, FrontRight, Centre, LowFrequency, BackLeft, BackRight,
             FrontLeft, FrontRight, BackLeft, BackRight,
@@ -36,16 +35,26 @@ namespace runner::apu
             FrontLeft,
             NoSpeaker, NoSpeaker, NoSpeaker, NoSpeaker, NoSpeaker, NoSpeaker
         };
+        /// Mask of destinations where the DSP inverts polarity.
+        ///
+        /// @note The pan law at 0x8D480 routes negative gains to these bins.
         constexpr std::uint32_t InvertedBins = 1u << 13 | 1u << 14 | 1u << 15 | 1u << 16 | 1u << 25;
-        // BLACK's reverb (effect 16 of its effects image) reads mix bin 11 alone.
+        /// Mask of bins feeding the room effect.
+        ///
+        /// @note Effect 16 in BLACK's image reads only bin 11.
         constexpr std::uint32_t ReverbBins = 1u << 11;
 
-        // The console's downmix of 5.1 to stereo.
+        /// Gain from the centre channel into each side of the stereo downmix.
         constexpr float CentreFold = 0.707f;
-        constexpr float BackFold = 0.707f;
+        constexpr float BackFold = 0.707f; ///< Gain from each rear channel into its corresponding stereo side.
 
-        // A 3D voice's level in a bin (DSOUND 0x21E94D): the crosstalk pairs take their
-        // shares, every bin the distance attenuation. Left and right come from the HRTF.
+        /// Computes distance and crosstalk attenuation.
+        ///
+        /// @note DSOUND at 0x21E94D applies pair weights in addition to distance. The HRTF supplies left and
+        ///       right separation.
+        /// @param placement Current spatial gains and bearing.
+        /// @param bin Destination mix bin.
+        /// @return Linear multiplier, unity for nonspatial sources.
         float BinScale(const Placement& placement, std::uint32_t bin) noexcept
         {
             if (!placement.On)
@@ -63,9 +72,14 @@ namespace runner::apu
             return placement.Attenuation;
         }
 
-        // The row of a voice channel's level. A mono 3D voice leaves the HRTF as two ears: the
-        // left ear feeds the left crosstalk bins, the right ear the right ones; every other
-        // bin hears the voice as it is.
+        /// The row of a voice channel's level. A mono 3D voice leaves the HRTF as two ears: the left ear feeds
+        /// the left crosstalk bins, the right ear the right ones; every other bin hears the voice as it is.
+        ///
+        /// @param placement Current spatial gains and bearing.
+        /// @param voice Voice whose channel arrangement determines the gain row.
+        /// @param channel Source channel index.
+        /// @param bin Destination mix bin.
+        /// @return Source row to scale for this route.
         std::uint32_t RowOf(const Placement& placement, const Voice& voice, std::uint32_t channel, std::uint32_t bin) noexcept
         {
             if (!placement.On || voice.Format.Channels != 1)
@@ -83,21 +97,32 @@ namespace runner::apu
             return DryRow;
         }
 
-        // Bins that reach one speaker add up, as the voice processor and the effects add
-        // into the bins.
+        /// Applies the route's polarity and accumulates its level into the speaker row.
+        ///
+        /// @param bin Destination mix bin.
+        /// @param gain Linear amplitude before polarity inversion.
+        /// @param row Per-speaker accumulation for one source channel.
         void PlaceBin(std::uint32_t bin, float gain, float* row) noexcept
         {
             const bool inverted = (InvertedBins >> bin & 1) != 0;
             row[BinSpeaker[bin]] += inverted ? -gain : gain;
         }
 
+        /// Saves one mono sample for the far ear's delayed signal.
+        ///
+        /// @param state Persistent ear history of the current voice.
+        /// @param x New sample to append.
         void PushEar(Voice::State& state, float x) noexcept
         {
             state.Ear[state.EarPosition % Voice::State::EarLength] = x;
             state.EarPosition++;
         }
 
-        // The ear further from the sound reads the voice's recent samples later.
+        /// Interpolates a fractional offset into recent mono samples.
+        ///
+        /// @param state Persistent ear history of the current voice.
+        /// @param delay Samples back from the newest entry.
+        /// @return Delayed sample, with negative delay treated as zero.
         float EarAt(const Voice::State& state, float delay) noexcept
         {
             const float back = std::max(delay, 0.0f);
