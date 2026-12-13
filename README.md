@@ -21,7 +21,7 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 
 | System | Hardware | Build | Result |
 | --- | --- | --- | --- |
-| Linux | AMD Ryzen 5 9600X, 16 GB, Radeon RX 7600 | Release | About 1400 frames a second at 1080p |
+| Linux | AMD Ryzen 5 9600X, 16 GB, Radeon RX 7600 | Release | Up to 3,200 FPS at the Spetriniv Gulag spawn (CPU-bound test, uncapped, 320 × 240 output at 20% render scale) |
 | Windows | Intel Core i7-3770, 16 GB DDR3-1333, Radeon RX 580 | Release | About 270 frames a second on average at 1080p, without stutters |
 | Android | Snapdragon 8 Elite phone | Release | About 120 frames a second at 720p and 110 at 1440p; held 120 for 15 minutes at 720p once the phone's heat had throttled its GPU |
 
