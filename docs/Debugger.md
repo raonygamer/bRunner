@@ -1,0 +1,62 @@
+# Instruction-level debugging in bRunner
+
+**Design proposal.** A proposed `--debugger` launch flag would let a developer pause BLACK, select a guest thread, and follow the original i386 instructions one at a time. The flag and debugger controls are not implemented.
+
+## Example session
+
+1. Launch bRunner with `--debugger` and set a breakpoint at the start of a guest function. Restrict it to the title thread if several threads call that function.
+2. Run to the breakpoint. The debugger shows the instruction about to execute and the registers it will read. Choose whether to park the remaining guest threads.
+3. Step through a calculation. For a vector add, inspect both XMM operands, step once, and compare the resulting lanes. Follow the next store with a memory watch.
+4. To follow a longer sequence, set a rate in guest instructions per second. Return to full speed on leaving the function or on request.
+
+## Responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| bRunner | Parse the launch flag, enable debugging before translation starts, and keep window events and debugger controls responsive while the title is paused. |
+| bJIT | Preserve guest instruction boundaries, park and resume guest threads, implement stepping and breakpoints, and expose consistent snapshots of stopped threads. |
+| bFoundry | Provide the debugger tab, thread selector, disassembly, register views, memory watches and game-specific symbol names. |
+| bKRNL | Retain ownership of Xbox thread suspension, kernel waits and wakeups. Debugger pauses must leave the game's suspension counts intact. |
+
+## Execution control
+
+bJIT links translated blocks directly. A tight guest loop can therefore run without visiting the dispatcher. In debugger mode, emit a check before each original guest instruction, including instructions reached through linked branches, calls and returns. Keep guest flags and register values intact across the check. In ordinary runs, emit no debugger checks and allocate no debugger state.
+
+Start with translations that preserve every guest instruction boundary. Disable Magnum rewrites and multi-instruction translation rules in this mode wherever they would hide intermediate state. Running the resulting native code still uses the JIT.
+
+| Control | Behavior |
+| --- | --- |
+| Pause thread | Park the selected thread at its next guest instruction boundary and acknowledge the stop. |
+| Pause all | Request a stop on every guest thread. Show outstanding requests and threads inside host calls or kernel waits until each reaches a safe boundary. |
+| Resume | Release the selected thread or all debugger-paused threads. Leave independent kernel waits and suspensions in effect. |
+| Step into | Execute one original instruction. Stop at the actual successor, following a taken branch or guest call. |
+| Step over | For a call, stop when execution returns to its continuation at the original call depth. Otherwise step once. |
+| Step out | Run until the current guest call returns. Honor intervening breakpoints, faults and thread exit. |
+| Slow execution | Pace the selected thread against a monotonic clock with an adjustable instruction rate. Reset the pacing deadline on resume so a pause cannot cause a burst of execution. |
+
+Represent a host binding as a visible transition. A thread blocked inside one may need another thread to make progress. Show that dependency when known and allow the user to resume the other thread. Avoid forcibly suspending host threads that may hold locks. Shutdown must wake parked threads.
+
+## Live inspection
+
+Show the selected thread's guest EIP, disassembly, general registers, EFLAGS, XMM lanes and stack. Highlight changes after each step. Capture x87 and MMX state explicitly where supported. Mark unavailable state clearly.
+
+Copy the snapshot while the thread is stopped. bJIT's instruction context is borrowed for the duration of a hook. The UI must never retain references into it. If other threads are running, label shared memory as live. The debugger must accept commands even when the title produces no new frames.
+
+## First checks
+
+- Step through a linked loop, a taken branch and a nested guest call. Verify the next EIP, flags and register values against a short known instruction sequence.
+- Pause two threads, step one and verify that the other stays parked. Repeat with a thread waiting in the kernel, then quit while paused.
+- Break immediately before and after a memory write. Verify the watched value and ensure resuming from the breakpoint executes the instruction exactly once.
+- Compare ordinary translations with the existing release path to verify that leaving the flag off adds no per-instruction work.
+
+## Delivery order
+
+1. Make F7 usable at full size, release the pointer reliably, and let both the overlay and mods visit options and control the game.
+2. Add opt-in bJIT execution control with guest thread snapshots, breakpoints and forward stepping. Keep ordinary translations free of debugger checks.
+3. Integrate the inspector with bFoundry. Show decoded instructions and stopped registers, code blocks, rule and hook ownership, and controls gated by what each owner can change safely. Give host process and thread usage a separate view. Report the game's heaps separately from host resident memory.
+4. Inspect physics updates, contacts and ragdolls in a running mission.
+5. Manipulate scene objects through the title's own lifecycle, including placement, creation and removal.
+6. Build a repeatable flat test scene for collision and object experiments.
+7. Drive the same operations through an opt-in local HTTP interface. Bind only to loopback, authenticate requests and require an explicit grant for changes. A client must be able to inspect and resume a parked guest without waiting for another title frame.
+
+The C++ operations belong to the layer owning the state. Both F7 and automation are callers. F7 settings and title controls are documented in [the overlay guide](../packages/bFoundry/docs/debug-overlay.md).
