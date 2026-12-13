@@ -44,7 +44,7 @@ namespace runner::nv2a
         nativeImages.erase(found);
     }
 
-    void GPU::DrawNative(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip)
+    void GPU::DrawNative(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode)
     {
         const auto found = nativeImages.find(image);
         if (nativeFailed || triangles.size() < 3 || found == nativeImages.end())
@@ -63,9 +63,8 @@ namespace runner::nv2a
                 return;
             }
         }
-        // As the title's 2D drawing: without depth or stencil, so at the interface's
-        // resolution while it draws its interface.
-        SelectDensity(false, false);
+        // Keep depth-tested draws on the surface paired with the scene's depth buffer.
+        SelectDensity(depthMode != NativeDepth::Overlay, false);
         BeginPass();
         if (!renderer.IsInPass() || !passColor || passSize.Width == 0 || passSize.Height == 0)
         {
@@ -91,7 +90,9 @@ namespace runner::nv2a
         render::DrawCall call;
         std::array<float, 4> mapping;
         render::PrepareNativeDraw(call, mapping, nativeVertexShader, nativeFragmentShader, GetPassDepthFormat(), passTargetSize, passSize, { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) }, triangles, found->second.Texture);
+        call.State.DepthTest = depthMode != NativeDepth::Overlay && passDepth;
+        call.State.DepthWrite = depthMode == NativeDepth::Write && passDepth;
         renderer.Draw(call);
-        NoteWrites(true, false);
+        NoteWrites(true, call.State.DepthWrite);
     }
 }

@@ -97,7 +97,8 @@ namespace runner::d3d
         /// @param image Live image number to sample.
         /// @param vertices Three vertices per triangle, copied before return.
         /// @param clip Clipping rectangle in target pixels.
-        void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip);
+        /// @param depthMode Depth policy for this batch.
+        void DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode = nv2a::NativeDepth::Overlay);
 
         /// Reads the host swap count from any thread.
         ///

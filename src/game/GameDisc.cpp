@@ -1,8 +1,10 @@
 #include "game/GameDisc.hpp"
 
 #include <algorithm>
+#include <fstream>
 #include <string>
 #include <system_error>
+#include <utility>
 
 namespace runner::game
 {
@@ -95,6 +97,34 @@ namespace runner::game
         {
             return image->Contains(path);
         }
+        return !Resolve(path).empty();
+    }
+
+    std::vector<std::byte> GameDisc::ReadFile(std::string_view path) const
+    {
+        if (image)
+        {
+            auto file = image->ReadFile(path);
+            if (file)
+                return std::move(*file);
+            return {};
+        }
+        const auto name = Resolve(path);
+        if (name.empty())
+            return {};
+        std::ifstream file(name, std::ios::binary | std::ios::ate);
+        const std::streamoff length = file.tellg();
+        if (length <= 0 || !std::in_range<std::size_t>(length) || !std::in_range<std::streamsize>(length))
+            return {};
+        std::vector<std::byte> bytes(static_cast<std::size_t>(length));
+        file.seekg(0);
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(length)))
+            return {};
+        return bytes;
+    }
+
+    std::filesystem::path GameDisc::Resolve(std::string_view path) const
+    {
         // The extracted files keep the disc's names, in whatever case they were written.
         std::filesystem::path at = folder;
         std::error_code error;
@@ -107,10 +137,12 @@ namespace runner::game
             {
                 continue;
             }
+            if (component == "." || component == "..")
+                return {};
             std::filesystem::directory_iterator entries(at, error);
             if (error)
             {
-                return false;
+                return {};
             }
             const auto found = std::ranges::find_if(entries, [component](const std::filesystem::directory_entry& entry)
             {
@@ -118,10 +150,12 @@ namespace runner::game
             });
             if (found == std::filesystem::directory_iterator())
             {
-                return false;
+                return {};
             }
             at = found->path();
         }
-        return at != folder && std::filesystem::is_regular_file(at, error);
+        if (at != folder && std::filesystem::is_regular_file(at, error))
+            return at;
+        return {};
     }
 }

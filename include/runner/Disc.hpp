@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <string_view>
+#include <vector>
 
 namespace runner
 {
@@ -13,6 +15,11 @@ namespace runner
         /// @param path Disc-relative name with either slash separator, such as `Language/Strings/MainUS.bin`.
         /// @return True if the file exists.
         virtual bool Contains(std::string_view path) const = 0;
+
+        /// Reads one file through the mounted disc, retaining the disc's path and case rules.
+        /// @param path Disc-relative name.
+        /// @return Owned contents, empty on failure or for an empty file.
+        virtual std::vector<std::byte> ReadFile(std::string_view path) const = 0;
 
     protected:
         /// Leaves the mounted image under the host's ownership.

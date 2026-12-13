@@ -133,9 +133,9 @@ namespace runner
         direct3D.DestroyNativeImage(image);
     }
 
-    void PresentationControl::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+    void PresentationControl::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode)
     {
-        direct3D.DrawNative(image, vertices, clip);
+        direct3D.DrawNative(image, vertices, clip, depthMode);
     }
 
     std::array<std::uint32_t, 2> PresentationControl::GetOutputSize() const noexcept

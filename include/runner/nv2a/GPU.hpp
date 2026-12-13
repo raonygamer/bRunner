@@ -208,7 +208,8 @@ namespace runner::nv2a
         /// @param image Number of the native image to sample.
         /// @param triangles Three vertices per triangle, read before the call returns.
         /// @param clip Clipping rectangle in title surface pixels.
-        void DrawNative(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip);
+        /// @param depthMode Depth policy for this batch.
+        void DrawNative(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
 
         /// Requests a common scale for the title's surfaces relative to its back buffer.
         ///

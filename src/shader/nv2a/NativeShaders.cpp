@@ -16,9 +16,10 @@ namespace runner::shader::nv2a
         const ShaderValue position = w.Load(w.Input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue coordinates = w.Load(w.Input(ScalarKind::Float, 2, 1), ScalarKind::Float, 2);
         const ShaderValue colour = w.Load(w.Input(ScalarKind::Float, 4, 2), ScalarKind::Float, 4);
+        const ShaderValue depth = w.Load(w.Input(ScalarKind::Float, 1, 3), ScalarKind::Float, 1);
         // Target pixels' y grows downward, as the surface's does.
         const ShaderValue clip = w.Add(w.Multiply(position, w.Swizzle(mapping, { 0, 1 })), w.Swizzle(mapping, { 2, 3 }));
-        w.Store(w.BuiltInOutput(spv::BuiltIn::Position, ScalarKind::Float, 4), w.Compose({ clip, w.Constant({ 0.0f, 1.0f }) }));
+        w.Store(w.BuiltInOutput(spv::BuiltIn::Position, ScalarKind::Float, 4), w.Compose({ clip, depth, w.Constant(1.f) }));
         w.Store(w.Output(ScalarKind::Float, 2, 0), coordinates);
         w.Store(w.Output(ScalarKind::Float, 4, 1), colour);
         return w.Finish();

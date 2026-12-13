@@ -24,11 +24,12 @@ namespace runner::render
         pipeline.VertexShader = vertex;
         pipeline.FragmentShader = fragment;
         pipeline.PrimitiveTopology = Topology::Triangles;
-        pipeline.AttributeCount = 3;
+        pipeline.AttributeCount = 4;
         pipeline.BindingCount = 1;
         pipeline.Attributes[0] = { .Location = 0, .Binding = 0, .Format = { VertexComponent::Float32, 2 }, .Offset = offsetof(NativeVertex, X) };
         pipeline.Attributes[1] = { .Location = 1, .Binding = 0, .Format = { VertexComponent::Float32, 2 }, .Offset = offsetof(NativeVertex, U) };
         pipeline.Attributes[2] = { .Location = 2, .Binding = 0, .Format = { VertexComponent::UNorm8, 4 }, .Offset = offsetof(NativeVertex, Colour) };
+        pipeline.Attributes[3] = { .Location = 3, .Binding = 0, .Format = { VertexComponent::Float32, 1 }, .Offset = offsetof(NativeVertex, Depth) };
         pipeline.Bindings[0] = { .Stride = sizeof(NativeVertex) };
         pipeline.Blend = {
             .Enable = true,

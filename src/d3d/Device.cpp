@@ -348,14 +348,14 @@ namespace runner::d3d
         }
     }
 
-    void Device::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+    void Device::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode)
     {
         if (!created)
         {
             return;
         }
         push.Execute(GetState().Push);
-        gpu.DrawNative(image, vertices, clip);
+        gpu.DrawNative(image, vertices, clip, depthMode);
     }
 
     void Device::BlockOnTime(std::uint32_t time)

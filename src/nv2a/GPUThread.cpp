@@ -143,10 +143,10 @@ namespace runner::nv2a
         Record(DestroyNativeImageCommand{ image });
     }
 
-    void GPUThread::DrawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip)
+    void GPUThread::DrawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip, NativeDepth depthMode)
     {
         const std::span<const std::byte> bytes = Copy(std::as_bytes(vertices));
-        Record(DrawNativeCommand{ image, { reinterpret_cast<const NativeVertex*>(bytes.data()), vertices.size() }, clip });
+        Record(DrawNativeCommand{ image, { reinterpret_cast<const NativeVertex*>(bytes.data()), vertices.size() }, depthMode, clip });
     }
 
     void GPUThread::Present(const ColorSurface& source)
@@ -363,7 +363,7 @@ namespace runner::nv2a
         },
                        [&](const DrawNativeCommand& c)
         {
-            gpu.DrawNative(c.Image, c.Vertices, c.Clip);
+            gpu.DrawNative(c.Image, c.Vertices, c.Clip, c.DepthMode);
         },
                        [&](const ReachCommand& c)
         {

@@ -109,10 +109,10 @@ namespace runner::d3d
         device.DestroyNativeImage(image);
     }
 
-    void Direct3D::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip)
+    void Direct3D::DrawNative(std::uint32_t image, std::span<const nv2a::NativeVertex> vertices, nv2a::NativeClip clip, nv2a::NativeDepth depthMode)
     {
         const std::lock_guard lock(mutex);
-        device.DrawNative(image, vertices, clip);
+        device.DrawNative(image, vertices, clip, depthMode);
     }
 
     Direct3D::~Direct3D()

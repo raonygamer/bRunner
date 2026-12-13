@@ -111,7 +111,8 @@ namespace runner::nv2a
         /// @param image Native image number to sample.
         /// @param vertices Three vertices per triangle, safe to reuse on return.
         /// @param clip Clipping rectangle in title surface pixels.
-        void DrawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip);
+        /// @param depthMode Depth policy for this batch.
+        void DrawNative(std::uint32_t image, std::span<const NativeVertex> vertices, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
 
         /// Submits all preceding work and publishes @p time once the NV2A layer has consumed it.
         ///
@@ -235,6 +236,7 @@ namespace runner::nv2a
         {
             std::uint32_t Image;                    ///< Image number sampled by the triangles.
             std::span<const NativeVertex> Vertices; ///< Vertices retained through execution, three per triangle.
+            NativeDepth DepthMode;                  ///< Scene depth interaction.
             NativeClip Clip;                        ///< Bounds in title surface pixels.
         };
 

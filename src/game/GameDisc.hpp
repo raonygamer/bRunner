@@ -32,6 +32,9 @@ namespace runner::game
         /// @copydoc Disc::Contains
         bool Contains(std::string_view path) const override;
 
+        /// @copydoc Disc::ReadFile
+        std::vector<std::byte> ReadFile(std::string_view path) const override;
+
         /// Shares the mounted image with the kernel.
         ///
         /// @return A borrowed reference to the image handle, empty for extracted files.
@@ -49,6 +52,10 @@ namespace runner::game
         }
 
     private:
+        /// @param path Requested name on an extracted disc.
+        /// @return Matching regular file, or an empty path.
+        std::filesystem::path Resolve(std::string_view path) const;
+
         std::shared_ptr<const bkrnl::DiscImage> image; ///< Mounted filesystem shared with the kernel.
         std::filesystem::path folder;                  ///< Root for disc-relative lookups on an extracted copy.
         std::filesystem::path executable;              ///< Host path selected explicitly or derived from the extracted root.
