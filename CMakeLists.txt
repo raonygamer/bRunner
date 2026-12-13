@@ -249,6 +249,14 @@ foreach(target bRunnerObjects bRunnerCore bRunner)
     endif()
 endforeach()
 
+# Release builds are what ships beside the game, so only debug builds have the tests.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(BRUNNER_BUILD_TESTS_DEFAULT ON)
+else()
+    set(BRUNNER_BUILD_TESTS_DEFAULT OFF)
+endif()
+option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
+
 # The runtime, built into the mods folder's bundled folder beside the executable; not where
 # the runtime's own build adds bRunner for its library.
 option(BRUNNER_BUILD_RUNTIME "Build the runtime from packages/bFoundry" ON)
@@ -260,13 +268,6 @@ if(BRUNNER_BUILD_RUNTIME)
     add_dependencies(bRunner bFoundry)
 endif()
 
-# Release builds are what ships beside the game, so only debug builds have the tests.
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(BRUNNER_BUILD_TESTS_DEFAULT ON)
-else()
-    set(BRUNNER_BUILD_TESTS_DEFAULT OFF)
-endif()
-option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
 if(BRUNNER_BUILD_TESTS)
     add_test(NAME brunner-smoke COMMAND bRunner --version)
     add_subdirectory(tests)
