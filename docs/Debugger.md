@@ -1,6 +1,8 @@
 # Instruction-level debugging in bRunner
 
-**Design proposal.** A proposed `--debugger` launch flag would let a developer pause BLACK, select a guest thread, and follow the original i386 instructions one at a time. The flag and debugger controls are not implemented.
+Launch bRunner with `--debugger` to instrument guest instructions. The [bJIT debugger](../vendor/bJIT/README.md#instruction-debugger) is available through `runner.Machine->GetDebugger()` before the runtime starts. Leave the flag off for ordinary play and performance measurements. The debugger skips Magnum and translation rules and increases code size.
+
+F7 runs on the title thread. A controller must never wait there for that same thread to stop. Use an independent host thread for blocking waits. bRunner closes the session after the title stops, before runtime destructors call back into the guest.
 
 ## Example session
 

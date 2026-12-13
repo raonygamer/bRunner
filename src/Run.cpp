@@ -122,6 +122,11 @@ namespace
         }
         runner::Context& runner = runner::GetRunner();
         runner.Options = line->Options;
+        if (runner.Options.Debugger)
+        {
+            runner.Options.Magnum = "off";
+            runner.Options.TranslationRules = false;
+        }
         runner.Log = [](std::string_view text)
         {
             runner::WriteLine(text);
@@ -161,6 +166,15 @@ namespace
         {
             bjit::guest::Machine machine;
             runner.Machine = &machine;
+            if (options.Debugger)
+            {
+                if (auto enabled = machine.EnableDebugger(); !enabled)
+                {
+                    runner::LogLine("bRunner: {}", enabled.error().Message);
+                    return EXIT_FAILURE;
+                }
+                runner::LogLine("debugger: guest instruction probes enabled");
+            }
             logs.Attach(&machine);
             if (auto loaded = disc->LoadExecutable(machine); !loaded)
             {
@@ -319,6 +333,12 @@ namespace
             else
             {
                 stop = machine.WaitForStop();
+            }
+            // Runtime destructors can still enter the guest on this thread, after the event
+            // loop and the last opportunity to resume a breakpoint have gone.
+            if (auto* debugger = machine.GetDebugger())
+            {
+                debugger->Close();
             }
             if (!*stop)
             {

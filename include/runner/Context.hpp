@@ -131,6 +131,8 @@ namespace runner
         bool Uncapped = false;
         /// Names the translated code where profilers look for it.
         bool PerfMap = false;
+        /// Emits instruction probes and makes the machine's debugger available to the runtime.
+        bool Debugger = false;
         /// Where bJIT writes each block it translates, a folder each, and what links to what;
         /// empty for nowhere.
         std::filesystem::path TranslationDump;
@@ -164,7 +166,7 @@ namespace runner
     {
         /// Raised whenever a field is added or changes meaning; a module refuses a context
         /// whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 22;
+        static constexpr std::uint32_t CurrentVersion = 23;
 
         std::uint32_t Version = CurrentVersion; ///< The CurrentVersion bRunner was built with.
         RunnerOptions Options;                  ///< How bRunner was asked to run.
