@@ -1,6 +1,7 @@
 #include "render/DirectOutput.hpp"
 #include "render/NativeDraw.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace runner::render
@@ -118,6 +119,27 @@ namespace runner::render
         const PassInfo surface{ .Frame = device.frameIndex, .Color = output.Target, .Depth = {}, .Size = output.Size };
         device.BeginPass(surface);
         device.Clear(surface, { .Color = true, .Area = { 0, 0, output.Size.Width, output.Size.Height } });
+        // Composite from the completed colour pass, never from a partially written title
+        // attachment or the preceding inspector frame. Fit at the original display aspect.
+        const Extent view = playback.FilterSize;
+        if (view.Width && view.Height)
+        {
+            const float width = static_cast<float>(output.Size.Width);
+            const float height = static_cast<float>(output.Size.Height);
+            const float ratio = output.Aspect > 0.f ? output.Aspect : static_cast<float>(view.Width) / static_cast<float>(view.Height);
+            const float fitted = std::min(width, height * ratio);
+            const float left = (width - fitted) * .5f;
+            const float top = (height - fitted / ratio) * .5f;
+            const float right = width - left;
+            const float bottom = height - top;
+            const std::array<NativeVertex, 6> quad = { { { left, top, 0, 0 }, { right, top, 1, 0 }, { left, bottom, 0, 1 }, { left, bottom, 0, 1 }, { right, top, 1, 0 }, { right, bottom, 1, 1 } } };
+            DrawCall background;
+            std::array<float, 4> mapping;
+            PrepareNativeDraw(background, mapping, output.Vertex, output.Fragment, Format::Unknown, output.Size, output.Size, { 0, 0, output.Size.Width, output.Size.Height }, quad, {});
+            background.Pipeline.Blend.Enable = false;
+            background.Textures[0].Target = filterTarget;
+            device.Draw(surface, background);
+        }
         for (const auto& run : picture->Batches)
         {
             DrawCall call;

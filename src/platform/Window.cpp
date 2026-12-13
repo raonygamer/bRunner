@@ -773,10 +773,10 @@ namespace runner::platform
             case SDL_EVENT_MOUSE_BUTTON_UP:
                 if (panelActive)
                 {
-                    if (event.button.down && event.button.button == SDL_BUTTON_LEFT)
+                    if (event.button.button == SDL_BUTTON_LEFT)
                     {
                         UpdatePointer(event.button.x, event.button.y);
-                        panelHandler({ .Type = PanelEvent::Kind::Click, .Pointer = { pointerX.load(), pointerY.load() } });
+                        panelHandler({ .Type = event.button.down ? PanelEvent::Kind::Click : PanelEvent::Kind::Release, .Pointer = { pointerX.load(), pointerY.load() } });
                     }
                     break;
                 }

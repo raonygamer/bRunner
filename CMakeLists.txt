@@ -111,6 +111,7 @@ add_library(bRunnerObjects OBJECT
     src/platform/Paths.cpp
     src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
+    src/platform/ThreadLabels.cpp
     src/platform/Window.cpp
     src/render/DirectOutput.cpp
     src/render/Renderer.cpp

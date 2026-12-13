@@ -2,7 +2,7 @@
 
 Launch bRunner with `--debugger` to instrument guest instructions. The [bJIT debugger](../vendor/bJIT/README.md#instruction-debugger) is available through `runner.Machine->GetDebugger()` before the runtime starts. Leave the flag off for ordinary play and performance measurements. The debugger skips Magnum and translation rules and increases code size.
 
-With bFoundry and the separate renderer thread (`--gpu-threads=2`), press F6 to stop, or open CPU in F7 while the title runs. The inspector runs on the window thread. Its draw list goes to the renderer independently of the title, so it stays interactive even during a stop inside a game drawing function. F5 resumes all guest threads. F7 or Escape resumes and returns to the previous view.
+With bFoundry and the separate renderer thread (`--gpu-threads=2`), press F6 to stop, or open CPU in F7 while the title runs. The inspector runs on the window thread. Its draw list goes to the renderer independently of the title, so it stays interactive even during a stop inside a game drawing function. The renderer keeps the last completed game image on the GPU. Drag or dock the inspector windows over it, or press Space to hide them and keep stepping. F5 resumes all guest threads. F7 or Escape resumes and returns to the previous view.
 
 The ordinary F7 scene runs on the title thread. Use an independent host thread for blocking waits. bRunner closes the session after the title stops, before runtime destructors call back into the guest.
 

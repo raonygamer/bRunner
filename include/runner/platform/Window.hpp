@@ -105,7 +105,8 @@ namespace runner::platform
             Refresh, ///< Time to update the panel even when the title is idle.
             Key,     ///< Key press, in USB keyboard usages.
             Click,   ///< Primary pointer press.
-            Wheel    ///< Vertical scroll.
+            Wheel,   ///< Vertical scroll.
+            Release  ///< End a primary pointer drag.
         };
 
         Kind Type = Kind::Refresh; ///< Which fields apply.

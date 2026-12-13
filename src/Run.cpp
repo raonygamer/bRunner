@@ -363,6 +363,7 @@ namespace
 
 int runner::Run(int argc, char** argv)
 {
+    runner::platform::IdentifyThisThread("Main Thread");
     const int status = RunGame(argc, argv);
     // Once everything of the run has gone.
     if (status == EXIT_SUCCESS && runner::platform::IsRestartRequested())

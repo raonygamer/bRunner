@@ -14,6 +14,7 @@ namespace runner::render
         Extent Size;                              ///< Current target dimensions, zero before allocation.
         Extent TextureSize;                       ///< Last allocation, retained across changes of producer.
         std::shared_ptr<const DirectImage> Image; ///< Last uploaded atlas.
+        float Aspect = 0.f;                       ///< Display aspect of the completed colour pass, before HDR encoding.
         bool Visible = false;                     ///< Substitute this picture at subsequent title presentations.
     };
 }

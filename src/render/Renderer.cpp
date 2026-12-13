@@ -301,6 +301,12 @@ namespace runner::render
             matrix = colourMatrix;
         }
         Playback& state = playback;
+        // The title can reuse its back buffer before the next stop. Keep the completed
+        // output in the colour pass's own target while independent drawing is armed.
+        if (direct && present.Shown && !matrix)
+        {
+            matrix = { 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
+        }
         if (!matrix || !present.Source || !filterVertex || !filterFragment || present.Size.Width == 0 || present.Size.Height == 0)
         {
             return present.Source;
@@ -676,7 +682,14 @@ namespace runner::render
         {
             beginFrame();
             PresentInfo present = c.Info;
-            present.Source = FilterColours(implementation, present);
+            if (!direct || present.Shown)
+            {
+                present.Source = FilterColours(implementation, present);
+            }
+            if (direct && present.Shown && present.Source == filterTarget && present.Source)
+            {
+                direct->Aspect = present.Aspect;
+            }
             for (PassObserver* observer : state.Observers)
             {
                 observer->Present(implementation, present);
