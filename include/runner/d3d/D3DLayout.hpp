@@ -105,6 +105,27 @@ namespace runner::d3d::layout
         std::int32_t Skip;   ///< Signed byte adjustment after the run to reach the next input or vertex.
     };
 
+    /// D3DLIGHT8 copied into the first 26 words of a device light record.
+    /// @note SetLight at 0x26AE50. RenderWare supplies local lights at 0x46E25.
+    struct Light
+    {
+        std::uint32_t Type;               ///< Point, spot or directional.
+        std::array<float, 4> Diffuse;     ///< RGBA incident colour.
+        std::array<float, 4> Specular;    ///< Highlight colour.
+        std::array<float, 4> Ambient;     ///< Ambient contribution.
+        std::array<float, 3> Position;    ///< World origin.
+        std::array<float, 3> Direction;   ///< World emission axis.
+        float Range;                      ///< Maximum reach.
+        float Falloff;                    ///< Spotlight exponent.
+        std::array<float, 3> Attenuation; ///< Constant, linear and quadratic coefficients.
+        float Theta;                      ///< Full inner angle in radians.
+        float Phi;                        ///< Full outer angle in radians.
+    };
+
+    static_assert(sizeof(Light) == 0x68);
+    static_assert(offsetof(Light, Position) == 0x34);
+    static_assert(offsetof(Light, Phi) == 0x64);
+
     /// The library's static device, CDevice.
     ///
     /// @note The addresses below identify where BLACK accesses each field. Unmapped regions preserve the
@@ -191,7 +212,11 @@ namespace runner::d3d::layout
         /// @note D3DDevice_SetVertexShader selects the object behind the handle at 0x269721 or the library's FVF
         ///       object at 0x26975A to 0x2697AA.
         Address VertexShader;
-        std::array<std::uint8_t, 0x948 - 0x798> Unknown798; ///< Unmapped bytes before DepthScale.
+        std::array<std::uint8_t, 0x7AC - 0x798> Unknown798; ///< Unmapped bytes before Lights.
+        /// Enabled slots, each pointing at a Light or zero.
+        /// @note LightEnable writes the active record at 0x26B2E6 and clears it at 0x26B337.
+        std::array<Address, 8> Lights;
+        std::array<std::uint8_t, 0x948 - 0x7CC> Unknown7CC; ///< Unmapped bytes before DepthScale.
         /// Scale from normalized depth to the depth surface's range.
         ///
         /// @note D3DDevice_SetRenderTarget keeps the shape used by viewport, scissor and surface state. The table
@@ -325,6 +350,7 @@ namespace runner::d3d::layout
     static_assert(offsetof(Device, GPUTime) == 0x30);
     static_assert(offsetof(Device, IndexBase) == 0x1C);
     static_assert(offsetof(Device, VertexShader) == 0x794);
+    static_assert(offsetof(Device, Lights) == 0x7AC);
     static_assert(offsetof(Device, DepthScale) == 0x948);
     static_assert(offsetof(Device, TargetWidth) == 0x954);
     static_assert(offsetof(Device, SampleScaleY) == 0x960);

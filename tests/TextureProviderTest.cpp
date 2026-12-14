@@ -39,6 +39,7 @@ namespace runner::tests
             render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
             nv2a::TextureCache cache(renderer, watch);
             constexpr nv2a::TextureStageState Stage = { .Address = Base, .Format = 0x02210620 };
+            RUNNER_CHECK(!cache.FindFingerprint(Stage));
             RUNNER_CHECK(cache.Texture(Stage, 1).Size.Width == 4);
             Provider first, second;
             first.Image->Size = { 2, 2 };
@@ -49,11 +50,13 @@ namespace runner::tests
             const auto replacement = cache.Texture(Stage, 2);
             RUNNER_CHECK(replacement.OverrideLevels == 2 && replacement.Size.Width == 2);
             const auto source = first.Hash;
+            RUNNER_CHECK(cache.FindFingerprint(Stage) == source);
             RUNNER_CHECK(cache.Texture(Stage, 3).Texture == replacement.Texture && first.Calls == 1);
             cache.Invalidate();
             RUNNER_CHECK(cache.Texture(Stage, 4).Texture == replacement.Texture && first.Previous == 1);
             bjit::guest::Store<std::uint32_t>(Base, 123);
             RUNNER_CHECK(cache.Texture(Stage, 5).OverrideLevels == 2 && first.Previous == 0 && first.Hash != source);
+            RUNNER_CHECK(cache.FindFingerprint(Stage) == first.Hash);
             cache.RemoveProvider(first);
             RUNNER_CHECK(cache.AddProvider(second));
             second.Image->Size = { 1, 1 };

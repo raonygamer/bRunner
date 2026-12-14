@@ -257,6 +257,14 @@ namespace runner::nv2a
         }
     }
 
+    std::optional<std::uint64_t> TextureCache::FindFingerprint(const TextureStageState& stage) const noexcept
+    {
+        const auto entry = entries.find(stage);
+        if (entry == entries.end() || !entry->second.Result.Texture)
+            return std::nullopt;
+        return entry->second.ContentHash;
+    }
+
     CachedTexture TextureCache::Texture(const TextureStageState& stage, std::uint64_t frame)
     {
         auto [it, inserted] = entries.try_emplace(stage);

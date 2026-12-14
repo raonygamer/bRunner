@@ -558,13 +558,7 @@ namespace runner::nv2a
             {
                 continue;
             }
-            const TextureStageState state{
-                .Address = PhysicalWindow + (kelvin.Value(SetTextureOffset + base) & 0x7FFFFFFF),
-                .Format = kelvin.Value(SetTextureFormat + base),
-                .Control1 = kelvin.Value(SetTextureControl1 + base),
-                .ImageRect = kelvin.Value(SetTextureImageRect + base),
-                .Palette = kelvin.Value(SetTexturePalette + base),
-            };
+            const auto state = TextureStageState::Capture(kelvin, stage);
             const std::optional<TextureFormatInfo> info = GetTextureFormatInfo(state.Format >> 8 & 0xFF);
             const bool linear = info && info->Layout == TextureLayout::Linear;
             render::TextureBinding& binding = call.Textures[stage];

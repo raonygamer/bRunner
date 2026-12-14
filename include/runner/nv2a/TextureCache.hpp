@@ -2,6 +2,7 @@
 
 #include <runner/Export.hpp>
 
+#include <runner/nv2a/Kelvin.hpp>
 #include <runner/nv2a/MemoryWatch.hpp>
 #include <runner/nv2a/TextureFormat.hpp>
 #include <runner/render/Renderer.hpp>
@@ -28,6 +29,22 @@ namespace runner::nv2a
         std::uint32_t Control1 = 0;  ///< NV097_SET_TEXTURE_CONTROL1 with the linear row pitch in the high half.
         std::uint32_t ImageRect = 0; ///< NV097_SET_TEXTURE_IMAGE_RECT with width high and height low.
         std::uint32_t Palette = 0;   ///< NV097_SET_TEXTURE_PALETTE holding the palette offset and entry count selector.
+
+        /// @param registers Current draw state.
+        /// @param stage Bound texture stage index.
+        /// @return The texture cache key for this stage.
+        static TextureStageState Capture(const Kelvin& registers, std::uint32_t stage) noexcept
+        {
+            using namespace kelvin;
+            const auto base = stage * TextureStride;
+            return {
+                .Address = MemoryWatch::PhysicalWindow + (registers.Value(SetTextureOffset + base) & 0x7FFFFFFF),
+                .Format = registers.Value(SetTextureFormat + base),
+                .Control1 = registers.Value(SetTextureControl1 + base),
+                .ImageRect = registers.Value(SetTextureImageRect + base),
+                .Palette = registers.Value(SetTexturePalette + base),
+            };
+        }
 
         /// Decodes the target selected by NV097_SET_TEXTURE_FORMAT.
         /// @return Cube for a cube map, Volume for three dimensions, or Texture2D.
@@ -157,6 +174,11 @@ namespace runner::nv2a
         /// @return Borrowed sampling data with an empty handle for unsupported formats, invalid layouts or
         ///         creation failure. Failures remain cached until eviction.
         CachedTexture Texture(const TextureStageState& stage, std::uint64_t frame);
+
+        /// Inspect the original image without uploading, reading memory or extending residency.
+        /// @param stage Stage state of a recorded draw, queried on the GPU thread.
+        /// @return Last bound source fingerprint including for replacement images, empty for an unbound stage.
+        std::optional<std::uint64_t> FindFingerprint(const TextureStageState& stage) const noexcept;
 
         /// Evicts entries that reached the inactivity limit.
         ///
