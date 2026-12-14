@@ -255,6 +255,11 @@ namespace runner::render
         }
     }
 
+    const PassInfo* Renderer::GetCurrentPass() const noexcept
+    {
+        return pass ? &*pass : nullptr;
+    }
+
     void Renderer::Clear(const ClearValues& values)
     {
         if (pass)

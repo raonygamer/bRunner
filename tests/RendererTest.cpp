@@ -27,11 +27,23 @@ namespace runner::tests
             }
         });
 
-        struct Borders final : render::PassObserver
+        /// Consumes the camera update on the recording thread.
+        struct Borders final : nv2a::SceneObserver
         {
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
             bool Replace = false;
+            bool Recorded = false;
+
+            void SceneDraw(const nv2a::Kelvin&, const shader::nv2a::FragmentShaderKey&, render::DrawCall&) noexcept override
+            {
+            }
+
+            std::span<const std::byte> RecordMarker(std::span<const std::byte>) noexcept override
+            {
+                Recorded = true;
+                return {};
+            }
 
             bool ResolveScene(render::Backend&, const render::SceneInfo& scene, const render::PassInfo& target) override
             {
@@ -105,7 +117,14 @@ namespace runner::tests
             gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
             gpu.SetInterface(false);
             std::byte value{ 42 };
+            RUNNER_CHECK(gpu.AttachScene(borders));
+            const auto* current = renderer.GetCurrentPass();
+            RUNNER_CHECK(current && current->Color && current->Depth);
+            gpu.MarkPass(borders, { &value, 1 });
+            RUNNER_CHECK(borders.Recorded && renderer.GetCurrentPass() == current);
+            gpu.DetachScene(borders);
             renderer.MarkPass(borders, { &value, 1 });
+            RUNNER_CHECK(!renderer.GetCurrentPass());
             value = std::byte{};
             renderer.MarkPass(borders, {});
             gpu.Present(Color(0x80100000));

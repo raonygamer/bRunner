@@ -651,7 +651,12 @@ namespace runner::nv2a
     void GPU::MarkPass(render::PassObserver& observer, std::span<const std::byte> data)
     {
         if (auto* active = sceneObserver.load(std::memory_order_acquire); active == &observer)
-            data = active->RecordMarker(data);
+        {
+            const auto result = active->RecordMarker(data);
+            if (result.empty() && !data.empty())
+                return;
+            data = result;
+        }
         renderer.MarkPass(observer, data);
     }
 

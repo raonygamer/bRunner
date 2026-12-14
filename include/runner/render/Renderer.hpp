@@ -190,6 +190,10 @@ namespace runner::render
             return pass.has_value();
         }
 
+        /// @return Attachments and sampling on the recording thread, or null outside a pass.
+        /// @note Borrowed until the next pass change.
+        const PassInfo* GetCurrentPass() const noexcept;
+
         /// Records a target clear, ignored outside a pass.
         ///
         /// @param values Aspects, region and replacement values.

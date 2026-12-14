@@ -40,6 +40,7 @@ namespace runner::nv2a
         virtual void SceneDraw(const Kelvin& registers, const shader::nv2a::FragmentShaderKey& fragment, render::DrawCall& call) noexcept = 0;
         /// @param data Marker supplied by this observer on the title thread.
         /// @return Completed snapshot including recording-side data, valid until the next draw or marker.
+        /// @note Return an empty span for a nonempty marker to consume it without closing the render pass.
         virtual std::span<const std::byte> RecordMarker(std::span<const std::byte> data) noexcept = 0;
     };
 
