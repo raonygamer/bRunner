@@ -1305,6 +1305,7 @@ namespace runner::render
 
     VulkanRenderer::Target* VulkanRenderer::CopyOf(Target& target)
     {
+        target.Group = 0;
         if (!target.Copy)
         {
             target.Copy = TargetHandle{ nextInternal++ };

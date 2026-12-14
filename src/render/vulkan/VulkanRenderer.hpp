@@ -186,6 +186,9 @@ namespace runner::render
         {
             TargetDescription Description; ///< Extent and format common to both images.
             Attachment Raster;             ///< Retained across LOAD operations and feedback reads.
+            std::uint64_t CopyFrame = 0;   ///< Frame containing the latest feedback group.
+            std::uint32_t CopyPass = 0;    ///< Pass containing that group.
+            std::uint8_t Group = 0;        ///< Zero when the next feedback read needs fresh pixels.
             TargetHandle Copy;             ///< Lazily allocated matching target sampled when the draw reads its own attachment.
         };
 

@@ -383,6 +383,9 @@ namespace runner::render
         SamplerDescription Sampler; ///< Filtering and addressing for this slot.
         /// Shape expected by the shader, needed even when binding an empty slot.
         TextureType Type = TextureType::Texture2D;
+        /// A nonzero group permits Vulkan to reuse the first feedback read of this attachment within the pass.
+        /// A different group or an ordinary feedback read replaces the snapshot. Zero requests the latest pixels.
+        std::uint8_t Snapshot = 0;
     };
 
     /// Contents of one stage's uniform block for this draw.

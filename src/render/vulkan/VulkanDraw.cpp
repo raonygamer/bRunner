@@ -251,9 +251,21 @@ namespace runner::render
                     {
                         if (copiedAttachment != slot.Target)
                         {
-                            attachmentCopy = CopyOf(it->second);
+                            auto& source = it->second;
+                            if (slot.Snapshot && source.Group == slot.Snapshot && source.CopyFrame == drawPass.Frame && source.CopyPass == drawPass.Index)
+                                attachmentCopy = &targets.at(source.Copy.Value);
+                            else
+                            {
+                                attachmentCopy = CopyOf(source);
+                                if (attachmentCopy)
+                                {
+                                    source.CopyFrame = drawPass.Frame;
+                                    source.CopyPass = drawPass.Index;
+                                    source.Group = slot.Snapshot;
+                                }
+                                barriers = true;
+                            }
                             copiedAttachment = slot.Target;
-                            barriers = true;
                         }
                         read = attachmentCopy;
                     }
