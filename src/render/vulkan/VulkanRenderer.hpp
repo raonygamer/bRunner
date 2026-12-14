@@ -565,6 +565,7 @@ namespace runner::render
         /// Borrowed platform window for sizing and surface creation, null for headless operation.
         platform::Window* window;
         bool paced;                                          ///< Whether the next swapchain should wait for vertical blank.
+        std::uint32_t apiVersion = VK_API_VERSION_1_1;       ///< Core version supported by both instance and device.
         VkInstance instance = VK_NULL_HANDLE;                ///< Vulkan instance used for device discovery and window integration.
         VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE; ///< Optional validation message sink.
         VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;    ///< Selected adapter satisfying the rendering requirements.

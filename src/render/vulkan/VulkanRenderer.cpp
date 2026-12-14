@@ -387,13 +387,14 @@ namespace runner::render
             }
         }
 
+        apiVersion = std::min(version, VK_API_VERSION_1_2);
         const VkApplicationInfo application{
             .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
             .pApplicationName = "bRunner",
             .applicationVersion = VK_MAKE_API_VERSION(0, 0, 1, 0),
             .pEngineName = "bRunner",
             .engineVersion = VK_MAKE_API_VERSION(0, 0, 1, 0),
-            .apiVersion = RequiredVersion,
+            .apiVersion = apiVersion,
         };
         const VkInstanceCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -504,6 +505,7 @@ namespace runner::render
         vk.vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
         VkPhysicalDeviceProperties properties;
         vk.vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+        apiVersion = std::min(apiVersion, properties.apiVersion);
         capabilities.MaxAnisotropy = properties.limits.maxSamplerAnisotropy;
         uniformAlignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 16);
 
@@ -684,12 +686,12 @@ namespace runner::render
         VkPhysicalDeviceAccelerationStructureFeaturesKHR structures{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, .pNext = &addresses };
         VkPhysicalDeviceRayQueryFeaturesKHR queries{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, .pNext = &structures };
         void* optional = capabilities.FallbackShaders ? &libraries : nullptr;
+        std::uint32_t extensionCount = 0;
+        vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
+        std::vector<VkExtensionProperties> offered(extensionCount);
+        vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, offered.data());
         if (capabilities.Compute && available.features.shaderStorageImageExtendedFormats)
         {
-            std::uint32_t count = 0;
-            vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
-            std::vector<VkExtensionProperties> offered(count);
-            vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, offered.data());
             if (std::ranges::all_of(QueryExtensions, [&](std::string_view name)
             {
                 return std::ranges::any_of(offered, [name](const auto& item)
@@ -709,6 +711,23 @@ namespace runner::render
                 }
             }
         }
+        // Compute observers can supply SPIR-V 1.5 programs with narrow arithmetic.
+        VkPhysicalDeviceShaderFloat16Int8Features narrow{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES };
+        VkPhysicalDevice16BitStorageFeatures storage{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES, .pNext = &narrow };
+        VkPhysicalDevice8BitStorageFeatures bytes{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES, .pNext = &storage };
+        VkPhysicalDeviceSubgroupSizeControlFeaturesEXT groups{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES_EXT, .pNext = &bytes };
+        bool groupControl = false;
+        if (capabilities.Compute && apiVersion >= VK_API_VERSION_1_2)
+        {
+            groupControl = std::ranges::any_of(offered, [](const auto& item)
+            {
+                return std::string_view(item.extensionName) == VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME;
+            });
+            VkPhysicalDeviceFeatures2 supported{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = groupControl ? static_cast<void*>(&groups) : &bytes };
+            vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &supported);
+            narrow.pNext = optional;
+            optional = supported.pNext;
+        }
         const VkPhysicalDeviceFeatures2 features{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
             .pNext = required.Chain(optional),
@@ -718,6 +737,7 @@ namespace runner::render
                 .samplerAnisotropy = available.features.samplerAnisotropy,
                 .textureCompressionBC = available.features.textureCompressionBC,
                 .shaderStorageImageExtendedFormats = available.features.shaderStorageImageExtendedFormats,
+                .shaderInt16 = available.features.shaderInt16,
             },
         };
         const float priority = 1.0f;
@@ -728,6 +748,8 @@ namespace runner::render
             .pQueuePriorities = &priority,
         };
         std::vector<const char*> extensions(RequiredExtensions.begin(), RequiredExtensions.end());
+        if (groupControl)
+            extensions.push_back(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME);
         if (capabilities.RayQueries)
             extensions.insert(extensions.end(), QueryExtensions.begin(), QueryExtensions.end());
         if (surface)

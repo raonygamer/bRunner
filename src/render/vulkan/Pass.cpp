@@ -2,6 +2,11 @@
 
 namespace runner::render::vulkan
 {
+    std::uint32_t Pass::GetAPIVersion() const noexcept
+    {
+        return static_cast<const VulkanRenderer&>(*owner).apiVersion;
+    }
+
     std::optional<Pass> Pass::Open(Backend& backend, const PassInfo& ended, bool readColour)
     {
         auto* renderer = dynamic_cast<VulkanRenderer*>(&backend);

@@ -43,6 +43,9 @@ namespace runner::render::vulkan
         /// @return A resolved view in shader-read layout or an empty input for invalid or aliased targets.
         Input Read(TargetHandle source) const;
 
+        /// @return Core API version negotiated with this instance and device.
+        std::uint32_t GetAPIVersion() const noexcept;
+
         VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;      ///< Device for feature, limit and memory queries.
         VkDevice Device = VK_NULL_HANDLE;                      ///< Logical device owning all resources.
         VkCommandBuffer Commands = VK_NULL_HANDLE;             ///< Recording between passes, borrowed for this callback only.
