@@ -13,6 +13,17 @@ namespace runner::tests
 {
     namespace
     {
+        /// Observer allocations share the recorder's identifier space without allocating storage.
+        const TestCase ObserverHandles("Observer handles are distinct from recorded resources", []
+        {
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(), false);
+            const auto texture = renderer.ReserveTexture();
+            const auto shader = renderer.ReserveShader();
+            constexpr std::uint32_t Words[] = { 0x07230203u };
+            RUNNER_CHECK(texture && texture != renderer.CreateTexture({ .Size = { 1, 1 } }));
+            RUNNER_CHECK(shader && shader != renderer.CreateShader(render::ShaderStage::Vertex, Words));
+        });
+
         /// The same shaders at different attachment densities must produce separate pipelines.
         const TestCase RasterSamples("Raster sample counts participate in pipeline lookup", []
         {

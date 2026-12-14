@@ -80,6 +80,12 @@ namespace runner::render
         ///
         /// @return A unique handle. Its owner creates storage on the backend and retires it after its last use.
         TargetHandle ReserveTarget() noexcept;
+        /// Reserves an identifier for a playback observer that creates its own shader.
+        /// @return Unique shader handle with no device storage.
+        ShaderHandle ReserveShader() noexcept;
+        /// Reserves an identifier for a playback observer that creates its own texture.
+        /// @return Unique texture handle with no device storage.
+        TextureHandle ReserveTexture() noexcept;
 
         /// Reserves a target handle and records creation of its storage.
         ///

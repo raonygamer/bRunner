@@ -96,6 +96,16 @@ namespace runner::render
         return TargetHandle{ nextTarget++ };
     }
 
+    ShaderHandle Renderer::ReserveShader() noexcept
+    {
+        return ShaderHandle{ nextShader++ };
+    }
+
+    TextureHandle Renderer::ReserveTexture() noexcept
+    {
+        return TextureHandle{ nextTexture++ };
+    }
+
     TargetHandle Renderer::CreateTarget(const TargetDescription& description)
     {
         const auto target = ReserveTarget();
@@ -117,7 +127,7 @@ namespace runner::render
         {
             return {};
         }
-        const ShaderHandle shader{ nextShader++ };
+        const auto shader = ReserveShader();
         const std::span<const std::byte> bytes = Copy(std::as_bytes(module));
         Record(CreateShaderCommand{ shader, stage, { reinterpret_cast<const std::uint32_t*>(bytes.data()), module.size() } });
         return shader;
@@ -141,7 +151,7 @@ namespace runner::render
 
     TextureHandle Renderer::CreateTexture(const TextureDescription& description)
     {
-        const TextureHandle texture{ nextTexture++ };
+        const auto texture = ReserveTexture();
         Record(CreateTextureCommand{ texture, description });
         return texture;
     }
