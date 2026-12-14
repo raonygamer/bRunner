@@ -45,6 +45,8 @@ namespace runner::render::vulkan
 
         /// @return Core API version negotiated with this instance and device.
         std::uint32_t GetAPIVersion() const noexcept;
+        /// @return Whether the device enabled KHR linear compute derivatives.
+        bool HasLinearDerivatives() const noexcept;
 
         VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;      ///< Device for feature, limit and memory queries.
         VkDevice Device = VK_NULL_HANDLE;                      ///< Logical device owning all resources.

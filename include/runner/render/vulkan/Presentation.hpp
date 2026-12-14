@@ -24,9 +24,10 @@ namespace runner::render::vulkan
     /// Borrowed entry points belonging to a replacement swapchain.
     struct SwapchainFunctions
     {
-        PFN_vkGetSwapchainImagesKHR Images = nullptr; ///< Enumerates replacement images.
-        PFN_vkAcquireNextImageKHR Acquire = nullptr;  ///< Returns the next available image.
-        PFN_vkQueuePresentKHR Present = nullptr;      ///< Queues a completed frame.
+        PFN_vkGetSwapchainImagesKHR Images = nullptr;                ///< Enumerates replacement images.
+        PFN_vkAcquireNextImageKHR Acquire = nullptr;                 ///< Returns the next available image.
+        PFN_vkQueuePresentKHR Present = nullptr;                     ///< Queues a completed frame.
+        VkImageLayout FinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR; ///< Layout expected by the receiver at queue handoff.
     };
 
     /// Optional device presentation integration for a pass observer. All calls run on the playback thread.

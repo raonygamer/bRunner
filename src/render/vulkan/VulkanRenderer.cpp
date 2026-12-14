@@ -716,16 +716,28 @@ namespace runner::render
         VkPhysicalDevice16BitStorageFeatures storage{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES, .pNext = &narrow };
         VkPhysicalDevice8BitStorageFeatures bytes{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES, .pNext = &storage };
         VkPhysicalDeviceSubgroupSizeControlFeaturesEXT groups{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES_EXT, .pNext = &bytes };
+        VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR derivatives{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR };
         bool groupControl = false;
+        bool formatFeatures = false;
         if (capabilities.Compute && apiVersion >= VK_API_VERSION_1_2)
         {
-            groupControl = std::ranges::any_of(offered, [](const auto& item)
+            const auto offers = [&](std::string_view name)
             {
-                return std::string_view(item.extensionName) == VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME;
-            });
+                return std::ranges::any_of(offered, [name](const auto& item)
+                {
+                    return name == item.extensionName;
+                });
+            };
+            groupControl = offers(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME);
+            formatFeatures = offers(VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME);
+            if (offers(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME))
+                narrow.pNext = &derivatives;
             VkPhysicalDeviceFeatures2 supported{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = groupControl ? static_cast<void*>(&groups) : &bytes };
             vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &supported);
-            narrow.pNext = optional;
+            if (derivatives.computeDerivativeGroupLinear)
+                derivatives.pNext = optional;
+            else
+                narrow.pNext = optional;
             optional = supported.pNext;
         }
         const VkPhysicalDeviceFeatures2 features{
@@ -734,14 +746,22 @@ namespace runner::render
             .features = {
                 .sampleRateShading = available.features.sampleRateShading,
                 .depthClamp = available.features.depthClamp,
+                .wideLines = available.features.wideLines,
                 .samplerAnisotropy = available.features.samplerAnisotropy,
                 .textureCompressionBC = available.features.textureCompressionBC,
                 .shaderStorageImageExtendedFormats = available.features.shaderStorageImageExtendedFormats,
+                .shaderStorageImageReadWithoutFormat = available.features.shaderStorageImageReadWithoutFormat,
+                .shaderStorageImageWriteWithoutFormat = available.features.shaderStorageImageWriteWithoutFormat,
                 .shaderInt16 = available.features.shaderInt16,
             },
         };
         auto plan = PlanQueues();
         std::vector<const char*> extensions(RequiredExtensions.begin(), RequiredExtensions.end());
+        if (formatFeatures)
+            extensions.push_back(VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME);
+        linearDerivatives = derivatives.computeDerivativeGroupLinear;
+        if (linearDerivatives)
+            extensions.push_back(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME);
         if (groupControl)
             extensions.push_back(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME);
         if (capabilities.RayQueries)
@@ -1609,7 +1629,7 @@ namespace runner::render
             };
             vk.vkCmdBlitImage(commands, source->Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
         }
-        barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
+        barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, functions.FinalLayout, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
     }
 
     void VulkanRenderer::Present(const PresentInfo& present)

@@ -7,6 +7,11 @@ namespace runner::render::vulkan
         return static_cast<const VulkanRenderer&>(*owner).apiVersion;
     }
 
+    bool Pass::HasLinearDerivatives() const noexcept
+    {
+        return static_cast<const VulkanRenderer&>(*owner).linearDerivatives;
+    }
+
     std::optional<Pass> Pass::Open(Backend& backend, const PassInfo& ended, bool readColour)
     {
         auto* renderer = dynamic_cast<VulkanRenderer*>(&backend);
