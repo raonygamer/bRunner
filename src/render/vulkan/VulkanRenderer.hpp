@@ -176,6 +176,7 @@ namespace runner::render
             VkImageView View = VK_NULL_HANDLE; ///< Attachment view spanning all aspects of the format.
             /// Depth-only view for a combined depth and stencil image, otherwise the attachment view.
             VkImageView SampleView = VK_NULL_HANDLE;
+            VkImageView StencilView = VK_NULL_HANDLE;         ///< Lazily requested stencil-only view.
             VkDeviceMemory Memory = VK_NULL_HANDLE;           ///< Allocation bound to the attachment image.
             VkImageLayout Layout = VK_IMAGE_LAYOUT_UNDEFINED; ///< Layout reached by the most recent recorded transition.
         };

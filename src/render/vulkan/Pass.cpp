@@ -62,6 +62,24 @@ namespace runner::render::vulkan
         return result;
     }
 
+    VkImageView Pass::ReadStencil(TargetHandle source) const
+    {
+        auto& renderer = static_cast<VulkanRenderer&>(*owner);
+        const auto found = renderer.targets.find(source.Value);
+        if (found == renderer.targets.end())
+            return VK_NULL_HANDLE;
+        auto& target = found->second;
+        if (!Depth.Image || target.Image != Depth.Image || target.Description.PixelFormat != Format::Depth24Stencil8)
+            return VK_NULL_HANDLE;
+        if (!target.StencilView)
+        {
+            const VkImageViewCreateInfo info{ .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = Depth.Image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = Depth.Format, .subresourceRange = { VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1 } };
+            if (renderer.vulkan->vkCreateImageView(Device, &info, nullptr, &target.StencilView) != VK_SUCCESS)
+                target.StencilView = VK_NULL_HANDLE;
+        }
+        return target.StencilView;
+    }
+
     Input Pass::Read(TargetHandle source) const
     {
         auto& renderer = static_cast<VulkanRenderer&>(*owner);

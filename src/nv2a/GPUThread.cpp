@@ -332,7 +332,7 @@ namespace runner::nv2a
         },
                        [&](const MarkPassCommand& c)
         {
-            gpu.GetRenderer().MarkPass(*c.Observer, c.Data);
+            gpu.MarkPass(*c.Observer, c.Data);
         },
                        [&](const RepeatFrameCommand&)
         {

@@ -1064,6 +1064,8 @@ namespace runner::render
     void VulkanRenderer::DestroyAttachment(Attachment& target)
     {
         const VulkanLoader& vk = *vulkan;
+        if (target.StencilView)
+            vk.vkDestroyImageView(device, target.StencilView, nullptr);
         if (target.SampleView && target.SampleView != target.View)
         {
             vk.vkDestroyImageView(device, target.SampleView, nullptr);
