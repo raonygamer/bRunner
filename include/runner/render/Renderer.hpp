@@ -177,7 +177,8 @@ namespace runner::render
         /// @param size Extent in target pixels.
         /// @param backBuffer Whether the pass draws into the title's presentation target.
         /// @param resolve Scene being transferred if this pass is the foreground stretch.
-        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {});
+        /// @param sample Sampling applied to world draws in this pass.
+        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {}, SceneSample sample = {});
         /// Closes the current pass if one is open.
         void EndPass();
 

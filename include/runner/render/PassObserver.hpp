@@ -16,6 +16,16 @@ namespace runner::render
         std::uint64_t Index = 0; ///< Zero-based frame number incremented once per present.
     };
 
+    /// Per-frame raster sampling requested by a scene filter.
+    struct SceneSample
+    {
+        std::uint32_t Height = 0; ///< Override of the requested pixel height, or zero to follow the display settings.
+        float X = 0.f;            ///< Horizontal sample shift in scene pixels.
+        float Y = 0.f;            ///< Vertical sample shift in scene pixels.
+        float LevelBias = 0.f;    ///< Additional mip bias for material textures.
+        bool Resolve = false;     ///< Request a separate foreground even at native resolution.
+    };
+
     /// Draws and clears sharing targets until they are rebound, read or presented.
     struct PassInfo
     {
@@ -25,16 +35,7 @@ namespace runner::render
         TargetHandle Depth;      ///< Depth or depth-stencil attachment, zero if absent.
         Extent Size;             ///< Drawable area of the pass in target pixels.
         bool BackBuffer = false; ///< Whether this pass writes the target the title presents.
-    };
-
-    /// Per-frame raster sampling requested by a scene filter.
-    struct SceneSample
-    {
-        std::uint32_t Height = 0; ///< Override of the requested pixel height, or zero to follow the display settings.
-        float X = 0.f;            ///< Horizontal sample shift in scene pixels.
-        float Y = 0.f;            ///< Vertical sample shift in scene pixels.
-        float LevelBias = 0.f;    ///< Additional mip bias for material textures.
-        bool Resolve = false;     ///< Request a separate foreground even at native resolution.
+        SceneSample Sample = {}; ///< Sampling of depth-tested world draws. Empty for other targets.
     };
 
     /// The rendered world at its own resolution immediately before foreground drawing.

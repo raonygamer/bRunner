@@ -511,7 +511,8 @@ namespace runner::nv2a
         passDepth = depth;
         passSize = size;
         passTargetSize = interfacePass ? passColorEntry->Size : Scaled(size);
-        renderer.BeginPass(colorHandle, depth, passTargetSize, colorHandle && color.Memory.Address == backBuffer);
+        const bool presented = colorHandle && color.Memory.Address == backBuffer;
+        renderer.BeginPass(colorHandle, depth, passTargetSize, presented, {}, presented && !interface && depth ? sceneSample : render::SceneSample{});
     }
 
     bool GPU::HasInterfaceDepth() const

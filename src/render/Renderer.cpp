@@ -227,7 +227,7 @@ namespace runner::render
         return scene;
     }
 
-    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve)
+    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve, SceneSample sample)
     {
         EndPass();
         if (!frameOpen)
@@ -241,6 +241,7 @@ namespace runner::render
             .Depth = depth,
             .Size = size,
             .BackBuffer = backBuffer,
+            .Sample = sample,
         };
         Record(BeginPassCommand{ *pass, resolve });
     }

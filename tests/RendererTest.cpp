@@ -207,8 +207,9 @@ namespace runner::tests
                     const render::Extent output{ 1280, 720 };
                     const auto source = renderer.CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
                     const auto target = renderer.CreateTarget({ .Size = output, .PixelFormat = render::Format::BGRA8 });
-                    renderer.BeginPass(source, {}, size, true);
-                    const auto scene = renderer.BeforeInterface(source, size, { .X = 0.25f, .Y = -0.125f, .Resolve = true });
+                    const render::SceneSample sample{ .X = 0.25f, .Y = -0.125f, .Resolve = true };
+                    renderer.BeginPass(source, {}, size, true, {}, sample);
+                    const auto scene = renderer.BeforeInterface(source, size, sample);
                     RUNNER_CHECK(!renderer.BeforeInterface(source, size).Source);
                     renderer.BeginPass(target, {}, output, false, scene);
                     renderer.Clear({});
@@ -221,6 +222,9 @@ namespace runner::tests
                         events.insert(events.end(), { "pass 1", "end 1" });
                     events.insert(events.end(), { "pass 2", "end 2", "present", "frame end 0" });
                     RUNNER_CHECK(observer.Events == events);
+                    RUNNER_CHECK(observer.Passes.front().Sample.X == sample.X);
+                    RUNNER_CHECK(observer.Passes.front().Sample.Y == sample.Y);
+                    RUNNER_CHECK(!observer.Passes.back().Sample.Resolve);
                     renderer.RemoveObserver(observer);
                 }
             }
