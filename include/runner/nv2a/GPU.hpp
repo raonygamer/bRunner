@@ -241,6 +241,20 @@ namespace runner::nv2a
             interfaceSize.store(std::uint64_t{ size.Width } << 32 | size.Height, std::memory_order_relaxed);
         }
 
+        /// Plans one sample between frames on the GPU thread.
+        /// @param frame Index of the next frame.
+        /// @param native Title back buffer size.
+        /// @param height Requested height in pixels, or zero for the native size.
+        /// @param output Fitted output extent.
+        /// @return Sampling for the next scene.
+        using SceneSampling = render::SceneSample (*)(std::uint64_t frame, render::Extent native, std::uint32_t height, render::Extent output) noexcept;
+
+        /// @param policy Optional scene policy. Drain the GPU before releasing its code.
+        void SetSceneSampling(SceneSampling policy) noexcept
+        {
+            sceneSampling.store(policy, std::memory_order_release);
+        }
+
         /// Adjusts the sampler of a cached title texture on the GPU thread.
         /// @param sampler Description for the current draw.
         /// @param levels Number of levels bound for sampling.
@@ -434,7 +448,8 @@ namespace runner::nv2a
         /// @param destination Target receiving the stretched picture.
         /// @param destinationSize Destination dimensions in renderer pixels.
         /// @return True if the copy was recorded, false if its shaders are unavailable.
-        bool Resample(render::TargetHandle original, render::TargetHandle destination, render::Extent destinationSize);
+        /// @param resolve Completed scene when switching to foreground density.
+        bool Resample(render::TargetHandle original, render::TargetHandle destination, render::Extent destinationSize, render::SceneInfo resolve = {});
         /// Releases cached scene and interface targets and invalidates the open pass's cached entries.
         void DropTargets();
         /// Advances write order for the modified views so later reads can choose the newer contents.
@@ -618,8 +633,10 @@ namespace runner::nv2a
             std::uint8_t Interface = 1; ///< Foreground canvas.
         };
 
-        std::atomic<SurfaceSamples> requestedSamples{}; ///< Request from the presentation owner.
-        SurfaceSamples samples;                         ///< Validated pair in use this frame.
+        std::atomic<SurfaceSamples> requestedSamples{};      ///< Request from the presentation owner.
+        SurfaceSamples samples;                              ///< Validated pair in use this frame.
+        std::atomic<SceneSampling> sceneSampling{ nullptr }; ///< Optional per-frame policy.
+        render::SceneSample sceneSample;                     ///< Sampling chosen for the current frame.
         /// Optional sampler policy for title textures, excluding targets and native materials.
         std::atomic<TextureSampling> textureSampling{ nullptr };
         /// Optional per-draw policy for filtering reads of scaled color targets.

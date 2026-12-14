@@ -326,8 +326,10 @@ namespace runner::render
         float DepthBiasSlope = 0.0f;                   ///< Multiplier on the primitive's depth slope.
         /// RGBA values used by constant blend factors.
         std::array<float, 4> BlendConstant{};
-        Rect Viewport; ///< Target pixel rectangle to which clip space is mapped.
-        Rect Scissor;  ///< Target pixel rectangle that limits fragment writes.
+        Rect Viewport;       ///< Target pixel rectangle to which clip space is mapped.
+        float OffsetX = 0.f; ///< Subpixel displacement of the viewport in pixels.
+        float OffsetY = 0.f; ///< Subpixel displacement of the viewport in pixels.
+        Rect Scissor;        ///< Target pixel rectangle that limits fragment writes.
     };
 
     /// Rule for sampling texels within one mip level.

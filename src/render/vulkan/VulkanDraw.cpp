@@ -432,8 +432,8 @@ namespace runner::render
 
         const DrawState& state = call.State;
         const VkViewport viewport{
-            .x = static_cast<float>(state.Viewport.X),
-            .y = static_cast<float>(state.Viewport.Y),
+            .x = static_cast<float>(state.Viewport.X) + state.OffsetX,
+            .y = static_cast<float>(state.Viewport.Y) + state.OffsetY,
             .width = static_cast<float>(state.Viewport.Width),
             .height = static_cast<float>(state.Viewport.Height),
             .minDepth = 0.0f,

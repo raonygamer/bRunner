@@ -123,7 +123,16 @@ namespace runner::nv2a
     {
         // Against the back buffer's height, which stays as the title presents surfaces of
         // other sizes, as its films do.
-        const std::uint32_t height = renderHeight.load(std::memory_order_relaxed);
+        auto height = renderHeight.load(std::memory_order_relaxed);
+        sceneSample = {};
+        if (const auto sample = sceneSampling.load(std::memory_order_acquire))
+        {
+            const auto packed = interfaceSize.load(std::memory_order_relaxed);
+            const render::Extent output{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
+            sceneSample = sample(renderer.GetFrameIndex(), backBufferSize, height, output);
+            if (sceneSample.Height)
+                height = sceneSample.Height;
+        }
         const float wanted = height != 0 && backBufferSize.Height != 0 ? std::max(static_cast<float>(height) / static_cast<float>(backBufferSize.Height), LeastScale) : 1.0f;
         auto requested = requestedSamples.load(std::memory_order_relaxed);
         const auto supported = renderer.GetCapabilities().SampleCounts;
@@ -606,8 +615,9 @@ namespace runner::nv2a
             open = &targets.at({ color.Memory.Address, color.Memory.Width, color.Memory.Height, 0 });
         }
         TargetEntry& entry = *open;
+        render::SceneInfo resolve{};
         if (interface && !entry.Interface && !whole && !usesZeta && entry.Written)
-            renderer.BeforeInterface(entry.Handle, entry.Size);
+            resolve = renderer.BeforeInterface(entry.Handle, entry.Size, sceneSample);
         const std::uint64_t packed = interfaceSize.load(std::memory_order_relaxed);
         render::Extent wanted{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
         const render::Extent scene = entry.Interface ? entry.OtherSize : entry.Size;
@@ -615,7 +625,7 @@ namespace runner::nv2a
         const bool larger = wanted.Width > scene.Width || wanted.Height > scene.Height;
         if (!larger || !wanted.Width || !wanted.Height)
             wanted = scene;
-        const bool drawsInterface = interface && !usesZeta && (wanted != scene || samples.Interface != samples.Scene);
+        const bool drawsInterface = interface && !usesZeta && (wanted != scene || samples.Interface != samples.Scene || sceneSample.Resolve);
         if (drawsInterface == entry.Interface && (!drawsInterface || entry.Size == wanted))
         {
             return;
@@ -649,7 +659,7 @@ namespace runner::nv2a
                 return;
             }
         }
-        if (!whole && !Resample(entry.Handle, entry.Other, entry.OtherSize))
+        if (!whole && !Resample(entry.Handle, entry.Other, entry.OtherSize, resolve))
         {
             interfaceFailed = true;
             return;
@@ -667,7 +677,7 @@ namespace runner::nv2a
         }
     }
 
-    bool GPU::Resample(render::TargetHandle original, render::TargetHandle destination, render::Extent destinationSize)
+    bool GPU::Resample(render::TargetHandle original, render::TargetHandle destination, render::Extent destinationSize, render::SceneInfo resolve)
     {
         if (!copyShader)
         {
@@ -700,7 +710,7 @@ namespace runner::nv2a
             .V = render::AddressMode::ClampToEdge,
             .W = render::AddressMode::ClampToEdge,
         };
-        renderer.BeginPass(destination, {}, destinationSize, false);
+        renderer.BeginPass(destination, {}, destinationSize, false, resolve);
         renderer.Draw(call);
         renderer.EndPass();
         return true;

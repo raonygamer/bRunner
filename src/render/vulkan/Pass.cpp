@@ -52,6 +52,17 @@ namespace runner::render::vulkan
         return result;
     }
 
+    Input Pass::Read(TargetHandle source) const
+    {
+        auto& renderer = static_cast<VulkanRenderer&>(*owner);
+        const auto input = renderer.targets.find(source.Value);
+        if (input == renderer.targets.end() || source.Value == destination.Color.Value || renderer.lost || renderer.pass)
+            return {};
+        auto& target = input->second;
+        renderer.Transition(target, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        return { target.Image, target.SampleView, renderer.VulkanFormat(target.Description.PixelFormat) };
+    }
+
     void Pass::Draw(VkPipeline pipeline, VkPipelineLayout layout, VkDescriptorSet descriptors) const
     {
         auto& renderer = static_cast<VulkanRenderer&>(*owner);

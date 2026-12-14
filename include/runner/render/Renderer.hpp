@@ -161,8 +161,9 @@ namespace runner::render
         ///
         /// @param source Back buffer containing the scene.
         /// @param size Pixel extent of that image.
-        /// @note Further markers within the frame have no effect.
-        void BeforeInterface(TargetHandle source, Extent size);
+        /// @param sample Raster sample used for this frame.
+        /// @return Scene for a subsequent resolve pass, empty on subsequent calls in this frame.
+        SceneInfo BeforeInterface(TargetHandle source, Extent size, SceneSample sample = {});
         /// Closes the active render pass and delivers a marker to a registered observer on playback.
         ///
         /// @param observer Recipient registered through the renderer until all submitted work has drained.
@@ -175,7 +176,8 @@ namespace runner::render
         /// @param depth Depth or depth-stencil target, or an empty handle for none.
         /// @param size Extent in target pixels.
         /// @param backBuffer Whether the pass draws into the title's presentation target.
-        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer);
+        /// @param resolve Scene being transferred if this pass is the foreground stretch.
+        void BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve = {});
         /// Closes the current pass if one is open.
         void EndPass();
 
@@ -383,7 +385,8 @@ namespace runner::render
         /// Starts a new attachment scope on playback.
         struct BeginPassCommand
         {
-            PassInfo Pass; ///< Frame and pass indices, attachments and drawable area.
+            PassInfo Pass;     ///< Frame and pass indices, attachments and drawable area.
+            SceneInfo Resolve; ///< A nonempty source permits an observer to replace the stretch.
         };
 
         /// Closes the active playback pass without repeating the attachment data.

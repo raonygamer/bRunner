@@ -27,12 +27,23 @@ namespace runner::render
         bool BackBuffer = false; ///< Whether this pass writes the target the title presents.
     };
 
+    /// Per-frame raster sampling requested by a scene filter.
+    struct SceneSample
+    {
+        std::uint32_t Height = 0; ///< Override of the requested pixel height, or zero to follow the display settings.
+        float X = 0.f;            ///< Horizontal sample shift in scene pixels.
+        float Y = 0.f;            ///< Vertical sample shift in scene pixels.
+        float LevelBias = 0.f;    ///< Additional mip bias for material textures.
+        bool Resolve = false;     ///< Request a separate foreground even at native resolution.
+    };
+
     /// The rendered world at its own resolution immediately before foreground drawing.
     struct SceneInfo
     {
         std::uint64_t Frame = 0; ///< Frame that owns this source.
         TargetHandle Source;     ///< Resolved colour available for filtering.
         Extent Size;             ///< Scene extent in pixels before the interface is composited.
+        SceneSample Sample;      ///< Sample used to draw the source.
     };
 
     /// Source image and display choices at the end of a frame.
@@ -82,6 +93,13 @@ namespace runner::render
         /// No render pass is open. Finish any passes started here before returning.
         virtual void BeforeInterface(Backend&, const SceneInfo&)
         {
+        }
+
+        /// Offers a separate scene-to-foreground transfer to observers after BeforeInterface.
+        /// @return True after filling the destination to replace the ordinary stretch for this pass.
+        virtual bool ResolveScene(Backend&, const SceneInfo&, const PassInfo&)
+        {
+            return false;
         }
 
         /// Receives the frame after colour filtering and before HDR encoding and backend presentation.

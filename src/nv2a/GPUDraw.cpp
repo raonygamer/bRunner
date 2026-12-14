@@ -625,6 +625,8 @@ namespace runner::nv2a
                 binding.Sampler.Mipmap = render::MipmapMode::Linear;
                 binding.Sampler.LevelBias = 0.0f;
             }
+            if (titleTexture && levels > 1 && !interface && passDepth && color.Memory.Address == backBuffer)
+                binding.Sampler.LevelBias += sceneSample.LevelBias;
             key.Textures[stage] = kind;
             key.AlphaKill |= static_cast<std::uint8_t>((control0 >> 2 & 1) << stage);
             if (kind == TextureKind::Texel2D && size.Width && size.Height)
@@ -682,6 +684,11 @@ namespace runner::nv2a
         state.DepthBiasSlope = kelvin.FloatValue(SetPolygonOffsetScaleFactor);
         state.BlendConstant = ColorOf(kelvin.Value(SetBlendColor));
         state.Viewport = { 0, 0, passTargetSize.Width, passTargetSize.Height };
+        if (!interface && state.DepthTest && color.Memory.Address == backBuffer)
+        {
+            state.OffsetX = sceneSample.X;
+            state.OffsetY = sceneSample.Y;
+        }
         state.Scissor = SurfaceClip();
     }
 

@@ -31,6 +31,16 @@ namespace runner::tests
         {
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
+            bool Replace = false;
+
+            bool ResolveScene(render::Backend&, const render::SceneInfo& scene, const render::PassInfo& target) override
+            {
+                RUNNER_CHECK(scene.Sample.X == 0.25f && scene.Sample.Y == -0.125f);
+                RUNNER_CHECK(scene.Source != target.Color && scene.Frame == target.Frame);
+                RUNNER_CHECK(scene.Size.Width == 640 && target.Size.Width == 1280);
+                Events.emplace_back("resolve");
+                return Replace;
+            }
 
             void MarkedPass(render::Backend&, const render::PassInfo& pass, std::span<const std::byte> data) override
             {
@@ -181,6 +191,39 @@ namespace runner::tests
             RUNNER_CHECK(borders.Events == events);
             RUNNER_CHECK(renderer.GetFrameIndex() == 1);
             renderer.RemoveObserver(borders);
+        });
+
+        const TestCase Resolve("Only a successful observer resolve replaces the scene stretch", []
+        {
+            for (bool threaded : { false, true })
+            {
+                for (bool replace : { false, true })
+                {
+                    render::Renderer renderer(std::make_unique<render::NullRenderer>(), threaded);
+                    Borders observer;
+                    observer.Replace = replace;
+                    renderer.AddObserver(observer);
+                    const render::Extent size{ 640, 480 };
+                    const render::Extent output{ 1280, 720 };
+                    const auto source = renderer.CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
+                    const auto target = renderer.CreateTarget({ .Size = output, .PixelFormat = render::Format::BGRA8 });
+                    renderer.BeginPass(source, {}, size, true);
+                    const auto scene = renderer.BeforeInterface(source, size, { .X = 0.25f, .Y = -0.125f, .Resolve = true });
+                    RUNNER_CHECK(!renderer.BeforeInterface(source, size).Source);
+                    renderer.BeginPass(target, {}, output, false, scene);
+                    renderer.Clear({});
+                    renderer.EndPass();
+                    renderer.BeginPass(target, {}, output, true);
+                    renderer.Present(target, output);
+                    renderer.Finish();
+                    std::vector<std::string> events = { "frame 0", "pass 0", "end 0", "scene 0", "resolve" };
+                    if (!replace)
+                        events.insert(events.end(), { "pass 1", "end 1" });
+                    events.insert(events.end(), { "pass 2", "end 2", "present", "frame end 0" });
+                    RUNNER_CHECK(observer.Events == events);
+                    renderer.RemoveObserver(observer);
+                }
+            }
         });
 
         const TestCase Passes("Clears into the same surfaces form one pass, and observers see its borders", []

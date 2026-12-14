@@ -216,16 +216,18 @@ namespace runner::render
         }
     }
 
-    void Renderer::BeforeInterface(TargetHandle source, Extent size)
+    SceneInfo Renderer::BeforeInterface(TargetHandle source, Extent size, SceneSample sample)
     {
         if (!frameOpen || sceneSent || !source)
-            return;
+            return {};
         sceneSent = true;
         EndPass();
-        Record(SceneInfo{ frame.Index, source, size });
+        const SceneInfo scene{ frame.Index, source, size, sample };
+        Record(scene);
+        return scene;
     }
 
-    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer)
+    void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer, SceneInfo resolve)
     {
         EndPass();
         if (!frameOpen)
@@ -240,7 +242,7 @@ namespace runner::render
             .Size = size,
             .BackBuffer = backBuffer,
         };
-        Record(BeginPassCommand{ *pass });
+        Record(BeginPassCommand{ *pass, resolve });
     }
 
     void Renderer::EndPass()
@@ -670,6 +672,14 @@ namespace runner::render
                        [&](const BeginPassCommand& c)
         {
             beginFrame();
+            if (c.Resolve.Source)
+            {
+                for (PassObserver* observer : state.Observers)
+                {
+                    if (observer->ResolveScene(implementation, c.Resolve, c.Pass))
+                        return;
+                }
+            }
             state.Pass = c.Pass;
             for (PassObserver* observer : state.Observers)
             {
