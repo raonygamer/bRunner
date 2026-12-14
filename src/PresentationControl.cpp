@@ -1,5 +1,6 @@
 #include "PresentationControl.hpp"
 #include "platform/Restart.hpp"
+#include "render/Picture.hpp"
 
 #include "Log.hpp"
 #include <runner/d3d/Direct3D.hpp>
@@ -267,13 +268,8 @@ namespace runner
     std::array<std::uint32_t, 2> PresentationControl::GetFittedPicture() const noexcept
     {
         const auto [width, height] = GetOutputSize();
-        const float aspect = renderer.GetDisplayAspect();
-        if (width == 0 || height == 0 || aspect <= 0.f)
-        {
-            return {};
-        }
-        const double shown = std::min(static_cast<double>(width), height * static_cast<double>(aspect));
-        return { static_cast<std::uint32_t>(shown), static_cast<std::uint32_t>(shown / aspect) };
+        const auto fit = render::FitPicture({ width, height }, renderer.GetDisplayAspect());
+        return { fit.Width, fit.Height };
     }
 
     void PresentationControl::ApplyRenderResolution() noexcept

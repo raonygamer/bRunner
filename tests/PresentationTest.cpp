@@ -1,5 +1,6 @@
 #include "Check.hpp"
 
+#include "render/Picture.hpp"
 #include "render/vulkan/VulkanRenderer.hpp"
 #include <runner/platform/Window.hpp>
 #include <runner/render/Renderer.hpp>
@@ -14,6 +15,18 @@ namespace runner::tests
 {
     namespace
     {
+        const TestCase Fit("A fitted picture keeps whole rows and columns at matching display ratios", []
+        {
+            constexpr float Wide = 16.f / 9.f;
+            constexpr render::Extent hd{ 1280, 720 };
+            constexpr render::Extent full{ 1920, 1080 };
+            RUNNER_CHECK(render::FitPicture(hd, Wide) == hd);
+            RUNNER_CHECK(render::FitPicture(full, Wide) == full);
+            RUNNER_CHECK(render::FitPicture({ 1280, 960 }, Wide) == hd);
+            RUNNER_CHECK(render::FitPicture({ 2560, 1080 }, Wide) == full);
+            RUNNER_CHECK(render::FitPicture({}, Wide).Height == 0);
+        });
+
         // Opens a window, so it runs only where asked to, on a display of its own:
         // RUNNER_TEST_WINDOW=1, inside a headless compositor.
         bool IsWindowRequested()

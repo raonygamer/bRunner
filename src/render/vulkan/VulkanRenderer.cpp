@@ -1,6 +1,7 @@
 #include "render/vulkan/VulkanRenderer.hpp"
 
 #include "Log.hpp"
+#include "render/Picture.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1544,9 +1545,9 @@ namespace runner::render
             // Fit the image inside the window at the aspect it is shown at, centered.
             const Extent size = source->Description.Size;
             const double shown = aspect > 0.f ? double(aspect) : double(size.Width) / size.Height;
-            const double fitted = std::min(double(swapchainExtent.width), swapchainExtent.height * shown);
-            const auto width = static_cast<std::int32_t>(fitted);
-            const auto height = static_cast<std::int32_t>(fitted / shown);
+            const auto fitted = FitPicture({ swapchainExtent.width, swapchainExtent.height }, shown);
+            const auto width = static_cast<std::int32_t>(fitted.Width);
+            const auto height = static_cast<std::int32_t>(fitted.Height);
             const auto left = static_cast<std::int32_t>((swapchainExtent.width - width) / 2);
             const auto top = static_cast<std::int32_t>((swapchainExtent.height - height) / 2);
             const VkImageBlit region{
