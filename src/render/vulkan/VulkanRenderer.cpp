@@ -1641,7 +1641,6 @@ namespace runner::render
         {
             return;
         }
-        const VulkanLoader& vk = *vulkan;
         Target* source = nullptr;
         if (const auto it = targets.find(present.Source.Value); it != targets.end())
         {
@@ -1703,6 +1702,12 @@ namespace runner::render
             // Nothing to show it on: leave it ready to be copied from.
             Transition(*source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
         }
+        SubmitFrame(imageIndex);
+    }
+
+    void VulkanRenderer::SubmitFrame(std::optional<std::uint32_t> imageIndex)
+    {
+        const VulkanLoader& vk = *vulkan;
         if (const VkResult result = vk.vkEndCommandBuffer(frame->Commands); result != VK_SUCCESS)
         {
             Fail("vkEndCommandBuffer", result);

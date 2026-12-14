@@ -33,6 +33,16 @@ namespace runner::render
 
     void VulkanRenderer::ReleaseObserver(PassObserver& observer)
     {
+        // A title may stop between its last draw and Present. Waiting on the device alone
+        // cannot retire references still held in a recording command buffer.
+        if (frame && !lost)
+        {
+            const bool resume = rendering;
+            SuspendRendering();
+            SubmitFrame(std::nullopt);
+            if (EnsureFrame() && resume)
+                ResumeRendering();
+        }
         if (presenterOwner != &observer)
             return;
         requestedPresenter = nullptr;

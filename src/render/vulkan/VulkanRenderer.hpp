@@ -166,6 +166,9 @@ namespace runner::render
         void ReleaseObserver(PassObserver& observer) override;
         /// @return Queue families and counts to request at device creation.
         std::vector<VkDeviceQueueCreateInfo> PlanQueues();
+        /// Submit open command buffers, optionally presenting a previously acquired image.
+        /// @param imageIndex Swapchain image or empty for offscreen submissions.
+        void SubmitFrame(std::optional<std::uint32_t> imageIndex);
         /// Waits for presentation workers to stop submitting before waiting on the device.
         void WaitForPresentation();
 
