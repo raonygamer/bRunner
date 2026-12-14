@@ -762,7 +762,8 @@ namespace runner::render
         },
                        [&](const RemoveObserverCommand& c)
         {
-            std::erase(state.Observers, c.Observer);
+            if (std::erase(state.Observers, c.Observer))
+                implementation.ReleaseObserver(*c.Observer);
         },
                    },
                    command);

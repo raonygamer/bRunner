@@ -122,6 +122,7 @@ add_library(bRunnerObjects OBJECT
     src/render/RendererFactory.cpp
     src/render/null/NullRenderer.cpp
     src/render/vulkan/Pass.cpp
+    src/render/vulkan/Presentation.cpp
     src/render/vulkan/VulkanLoader.cpp
     src/render/vulkan/VulkanDraw.cpp
     src/render/vulkan/VulkanRenderer.cpp

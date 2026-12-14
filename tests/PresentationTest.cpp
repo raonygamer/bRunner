@@ -35,6 +35,39 @@ namespace runner::tests
             return value && std::string_view(value) == "1";
         }
 
+        /// Rejects the first swapchain request to exercise device fallback on a real window.
+        struct Declined final : render::PassObserver, render::vulkan::Presentation
+        {
+            bool Requested = false;
+            bool Opened = false;
+            bool Distinct = false;
+
+            void FrameBegin(render::Backend& backend, const render::FrameInfo& frame) override
+            {
+                if (frame.Index == 2 && IsAvailable(backend))
+                    Requested = Select(backend, *this, this);
+            }
+
+            VkSwapchainKHR Open(const VkSwapchainCreateInfoKHR&, const render::vulkan::PresentationQueues& queues, render::vulkan::SwapchainFunctions&) noexcept override
+            {
+                Opened = true;
+                Distinct = queues.Drawing.Handle && queues.Presenting.Handle && queues.Acquisition.Handle && queues.Drawing.Handle != queues.Presenting.Handle && queues.Presenting.Handle != queues.Acquisition.Handle && queues.Drawing.Handle != queues.Acquisition.Handle;
+                return VK_NULL_HANDLE;
+            }
+
+            void Prepare(VkCommandBuffer, const render::PresentInfo&) noexcept override
+            {
+            }
+
+            void Drain() noexcept override
+            {
+            }
+
+            void Close() noexcept override
+            {
+            }
+        };
+
         const TestCase Present("Frames are presented into a window", []
         {
             if (!IsWindowRequested())
@@ -56,6 +89,8 @@ namespace runner::tests
                 return;
             }
             const auto renderer = std::make_unique<render::Renderer>(std::move(backend));
+            Declined observer;
+            renderer->AddObserver(observer);
             const render::Extent size{ 640, 480 };
             const render::TargetHandle target = renderer->CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
             RUNNER_CHECK(target);
@@ -69,6 +104,10 @@ namespace runner::tests
             }
             renderer->Finish();
             RUNNER_CHECK(renderer->GetBackend().GetFrameIndex() == 8);
+            renderer->RemoveObserver(observer);
+            RUNNER_CHECK(observer.Requested == observer.Opened);
+            RUNNER_CHECK(!observer.Opened || observer.Distinct);
+            std::println("presentation queues: {}", observer.Distinct ? "independent" : "single");
             renderer->DestroyTarget(target);
         });
     }

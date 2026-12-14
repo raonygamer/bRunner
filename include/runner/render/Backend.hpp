@@ -122,6 +122,13 @@ namespace runner::render
         /// @param present The image to show and how, or that the image shown before stays.
         virtual void Present(const PresentInfo& present) = 0;
 
+        /// Releases any backend resources borrowed from this observer before its removal.
+        /// @param observer Observer being detached on the playback thread.
+        virtual void ReleaseObserver(PassObserver& observer)
+        {
+            (void)observer;
+        }
+
         /// Counts frames completed by playback, including frames that retained the previous image.
         ///
         /// @return Index of the active frame, or the next frame between presentations.

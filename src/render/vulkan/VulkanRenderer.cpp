@@ -244,7 +244,7 @@ namespace runner::render
         const VulkanLoader& vk = *vulkan;
         if (device)
         {
-            vk.vkDeviceWaitIdle(device);
+            WaitForPresentation();
             // Its workers stop, and its pipelines go, before the shaders they use.
             pipelines.reset();
             DestroySwapchain();
@@ -740,13 +740,7 @@ namespace runner::render
                 .shaderInt16 = available.features.shaderInt16,
             },
         };
-        const float priority = 1.0f;
-        const VkDeviceQueueCreateInfo queueInfo{
-            .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-            .queueFamilyIndex = queueFamily,
-            .queueCount = 1,
-            .pQueuePriorities = &priority,
-        };
+        auto plan = PlanQueues();
         std::vector<const char*> extensions(RequiredExtensions.begin(), RequiredExtensions.end());
         if (groupControl)
             extensions.push_back(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME);
@@ -765,15 +759,24 @@ namespace runner::render
         {
             extensions.push_back(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
         }
-        const VkDeviceCreateInfo info{
+        VkDeviceCreateInfo info{
             .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
             .pNext = &features,
-            .queueCreateInfoCount = 1,
-            .pQueueCreateInfos = &queueInfo,
+            .queueCreateInfoCount = static_cast<std::uint32_t>(plan.size()),
+            .pQueueCreateInfos = plan.data(),
             .enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
             .ppEnabledExtensionNames = extensions.data(),
         };
-        if (const VkResult result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device); result != VK_SUCCESS)
+        bool independent = plan.size() > 1 || plan.front().queueCount > 1;
+        auto result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+        if (result != VK_SUCCESS && independent)
+        {
+            independent = false;
+            plan.front().queueCount = 1;
+            info.queueCreateInfoCount = 1;
+            result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+        }
+        if (result != VK_SUCCESS)
         {
             failure = std::format("vkCreateDevice failed with {}", static_cast<int>(result));
             return false;
@@ -794,6 +797,12 @@ namespace runner::render
             pushDescriptors = false;
         }
         vk.vkGetDeviceQueue(device, queueFamily, 0, &queue);
+        if (independent)
+        {
+            queues.Drawing.Handle = queue;
+            vk.vkGetDeviceQueue(device, queues.Presenting.Family, presentQueueIndex, &queues.Presenting.Handle);
+            vk.vkGetDeviceQueue(device, queues.Acquisition.Family, acquireQueueIndex, &queues.Acquisition.Handle);
+        }
         FindHDRFormat();
         return true;
     }
@@ -873,7 +882,7 @@ namespace runner::render
     {
         const VulkanLoader& vk = *vulkan;
         LogLine("vulkan: surface lost, waiting for the window");
-        vk.vkDeviceWaitIdle(device);
+        WaitForPresentation();
         DestroySwapchain();
         vk.vkDestroySurfaceKHR(instance, surface, nullptr);
         surface = VK_NULL_HANDLE;
@@ -1441,7 +1450,7 @@ namespace runner::render
             if (swapchainFormat == VK_FORMAT_UNDEFINED)
             {
                 LogLine("vulkan: no 8-bit UNORM surface format, rendering offscreen");
-                vk.vkDeviceWaitIdle(device);
+                WaitForPresentation();
                 DestroySwapchain();
                 vk.vkDestroySurfaceKHR(instance, surface, nullptr);
                 surface = VK_NULL_HANDLE;
@@ -1472,7 +1481,7 @@ namespace runner::render
             LogLine("vulkan: present mode {1} ({0})", chosenMode == VK_PRESENT_MODE_FIFO_KHR ? "vsync" : "unpaced", static_cast<int>(chosenMode));
             presentMode = chosenMode;
         }
-        const VkSwapchainKHR old = swapchain;
+        const VkSwapchainKHR old = (presenter || requestedPresenter) ? VK_NULL_HANDLE : swapchain;
         const std::uint32_t imageCount = surfaceCapabilities.maxImageCount ? std::min(surfaceCapabilities.minImageCount + 1, surfaceCapabilities.maxImageCount) : surfaceCapabilities.minImageCount + 1;
         const VkSwapchainCreateInfoKHR info{
             .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -1491,22 +1500,37 @@ namespace runner::render
             .oldSwapchain = old,
         };
         // Recreating is rare: wait until nothing uses the old images or semaphores.
-        vk.vkDeviceWaitIdle(device);
-        VkSwapchainKHR created = VK_NULL_HANDLE;
-        const VkResult result = vk.vkCreateSwapchainKHR(device, &info, nullptr, &created);
-        DestroySwapchain();
-        if (result != VK_SUCCESS)
+        WaitForPresentation();
+        if (presenter || requestedPresenter)
+            DestroySwapchain();
+        if (requestedPresenter)
         {
-            LogLine("vulkan: vkCreateSwapchainKHR failed: {}", static_cast<int>(result));
-            return false;
+            swapchain = requestedPresenter->Open(info, queues, functions);
+            if (swapchain)
+                presenter = requestedPresenter;
+            else
+                requestedPresenter = nullptr;
         }
-        swapchain = created;
+        if (!presenter)
+        {
+            presenterOwner = nullptr;
+            VkSwapchainKHR created = VK_NULL_HANDLE;
+            const VkResult result = vk.vkCreateSwapchainKHR(device, &info, nullptr, &created);
+            DestroySwapchain();
+            if (result != VK_SUCCESS)
+            {
+                LogLine("vulkan: vkCreateSwapchainKHR failed: {}", static_cast<int>(result));
+                return false;
+            }
+            swapchain = created;
+            functions = { vk.vkGetSwapchainImagesKHR, vk.vkAcquireNextImageKHR, vk.vkQueuePresentKHR };
+        }
         swapchainExtent = extent;
         swapchainStale = false;
         std::uint32_t count = 0;
-        vk.vkGetSwapchainImagesKHR(device, swapchain, &count, nullptr);
+        functions.Images(device, swapchain, &count, nullptr);
         std::vector<VkImage> images(count);
-        vk.vkGetSwapchainImagesKHR(device, swapchain, &count, images.data());
+        functions.Images(device, swapchain, &count, images.data());
         const VkSemaphoreCreateInfo binary{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
         for (const VkImage image : images)
         {
@@ -1527,7 +1551,12 @@ namespace runner::render
         swapchainImages.clear();
         if (swapchain)
         {
-            vk.vkDestroySwapchainKHR(device, swapchain, nullptr);
+            if (presenter)
+                presenter->Close();
+            else
+                vk.vkDestroySwapchainKHR(device, swapchain, nullptr);
+            presenter = nullptr;
+            functions = {};
             swapchain = VK_NULL_HANDLE;
         }
     }
@@ -1620,7 +1649,7 @@ namespace runner::render
         if (present.Shown && surface && UpdateSwapchain())
         {
             std::uint32_t index = 0;
-            const VkResult acquired = vk.vkAcquireNextImageKHR(device, swapchain, std::numeric_limits<std::uint64_t>::max(), frame->Acquired, VK_NULL_HANDLE, &index);
+            const VkResult acquired = functions.Acquire(device, swapchain, std::numeric_limits<std::uint64_t>::max(), frame->Acquired, VK_NULL_HANDLE, &index);
             if (acquired == VK_SUCCESS || acquired == VK_SUBOPTIMAL_KHR)
             {
                 imageIndex = index;
@@ -1642,6 +1671,8 @@ namespace runner::render
         }
         if (imageIndex)
         {
+            if (presenter)
+                presenter->Prepare(frame->Commands, present);
             RecordPresentation(source, present.Aspect, swapchainImages[*imageIndex]);
         }
         else if (source)
@@ -1714,7 +1745,7 @@ namespace runner::render
                 .pSwapchains = &swapchain,
                 .pImageIndices = &*imageIndex,
             };
-            const VkResult presented = vk.vkQueuePresentKHR(queue, &info);
+            const VkResult presented = functions.Present(queue, &info);
             if (presented == VK_SUBOPTIMAL_KHR || presented == VK_ERROR_OUT_OF_DATE_KHR)
             {
                 swapchainStale = true;

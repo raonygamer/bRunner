@@ -5,6 +5,7 @@
 #include <runner/platform/Window.hpp>
 #include <runner/render/Backend.hpp>
 #include <runner/render/vulkan/Pass.hpp>
+#include <runner/render/vulkan/Presentation.hpp>
 
 #include <array>
 #include <cstddef>
@@ -159,6 +160,14 @@ namespace runner::render
 
     private:
         friend class vulkan::Pass;
+        friend class vulkan::Presentation;
+
+        /// @param observer Observer about to be removed.
+        void ReleaseObserver(PassObserver& observer) override;
+        /// @return Queue families and counts to request at device creation.
+        std::vector<VkDeviceQueueCreateInfo> PlanQueues();
+        /// Waits for presentation workers to stop submitting before waiting on the device.
+        void WaitForPresentation();
 
         /// A single allocation used for rasterization or as a resolved title image.
         struct Attachment
@@ -628,11 +637,18 @@ namespace runner::render
         StreamedUniforms fragmentUniforms;         ///< Last streamed fragment block in the active frame.
         /// Window presentation surface, null during surface loss or offscreen rendering.
         VkSurfaceKHR surface = VK_NULL_HANDLE;
-        VkSwapchainKHR swapchain = VK_NULL_HANDLE;      ///< Images acquired and presented on the current surface.
-        VkFormat swapchainFormat = VK_FORMAT_UNDEFINED; ///< Eight-bit UNORM format selected for SDR presentation.
-        bool colourSpaces = false;                      ///< Whether the instance supports swapchain colour spaces beyond sRGB.
-        VkFormat hdrFormat = VK_FORMAT_UNDEFINED;       ///< Supported ten-bit HDR10 surface format, undefined if absent.
-        bool hdr10 = false;                             ///< Whether to use the HDR10 format and colour space for the swapchain.
+        vulkan::PresentationQueues queues;                  ///< Independent presentation queues when available.
+        std::uint32_t presentQueueIndex = 0;                ///< Queue number within the presentation family.
+        std::uint32_t acquireQueueIndex = 0;                ///< Queue number within the acquisition family.
+        PassObserver* presenterOwner = nullptr;             ///< Owner of any borrowed presentation functions.
+        vulkan::Presentation* requestedPresenter = nullptr; ///< Selection for the next image.
+        vulkan::Presentation* presenter = nullptr;          ///< Owner of the current swapchain if external.
+        vulkan::SwapchainFunctions functions;               ///< Vulkan loader or selected presentation provider.
+        VkSwapchainKHR swapchain = VK_NULL_HANDLE;          ///< Images acquired and presented on the current surface.
+        VkFormat swapchainFormat = VK_FORMAT_UNDEFINED;     ///< Eight-bit UNORM format selected for SDR presentation.
+        bool colourSpaces = false;                          ///< Whether the instance supports swapchain colour spaces beyond sRGB.
+        VkFormat hdrFormat = VK_FORMAT_UNDEFINED;           ///< Supported ten-bit HDR10 surface format, undefined if absent.
+        bool hdr10 = false;                                 ///< Whether to use the HDR10 format and colour space for the swapchain.
         /// Selected pacing mode, falling back to FIFO when immediate and mailbox are unavailable.
         VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
         VkExtent2D swapchainExtent{};                ///< Current presentation image dimensions in pixels.
