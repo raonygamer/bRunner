@@ -41,6 +41,7 @@ namespace runner::render
             VkFormat Depth16Format = VK_FORMAT_UNDEFINED; ///< Device format for depth-only attachments.
             /// Selected device format for combined depth and stencil.
             VkFormat Depth24Stencil8Format = VK_FORMAT_UNDEFINED;
+            std::uint32_t SampleCounts = 1;  ///< Raster counts eligible for warmup on the current device.
             bool DepthClamp = false;         ///< Whether rasterization may clamp depth outside the clip range.
             bool Libraries = false;          ///< Whether VK_EXT_graphics_pipeline_library with fast linking is available.
             std::filesystem::path Directory; ///< Folder for the driver cache and records, empty to disable disk storage.

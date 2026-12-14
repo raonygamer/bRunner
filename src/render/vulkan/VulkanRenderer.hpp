@@ -157,17 +157,23 @@ namespace runner::render
         void Present(const PresentInfo& present) override;
 
     private:
-        /// Owned attachment image that can also be copied or sampled between draws.
-        struct Target
+        /// A single allocation used for rasterization or as a resolved title image.
+        struct Attachment
         {
-            TargetDescription Description;     ///< Image dimensions, portable format and associated title address.
             VkImage Image = VK_NULL_HANDLE;    ///< Device image usable for attachment, sampling and transfer.
             VkImageView View = VK_NULL_HANDLE; ///< Attachment view spanning all aspects of the format.
             /// Depth-only view for a combined depth and stencil image, otherwise the attachment view.
             VkImageView SampleView = VK_NULL_HANDLE;
             VkDeviceMemory Memory = VK_NULL_HANDLE;           ///< Allocation bound to the attachment image.
             VkImageLayout Layout = VK_IMAGE_LAYOUT_UNDEFINED; ///< Layout reached by the most recent recorded transition.
-            TargetHandle Copy;                                ///< Lazily allocated matching target sampled when the draw reads its own attachment.
+        };
+
+        /// A sampleable target and its optional persistent multisample storage.
+        struct Target : Attachment
+        {
+            TargetDescription Description; ///< Extent and format common to both images.
+            Attachment Raster;             ///< Retained across LOAD operations and feedback reads.
+            TargetHandle Copy;             ///< Lazily allocated matching target sampled when the draw reads its own attachment.
         };
 
         /// Uploaded image kept in shader-read layout between transfers.
@@ -415,6 +421,17 @@ namespace runner::render
         /// @param aspect Display width divided by height, zero to use the source dimensions.
         /// @param image Acquired swapchain image to transition and fill.
         void RecordPresentation(Target* source, float aspect, const SwapchainImage& image);
+        /// Allocates an attachment and its views.
+        ///
+        /// @param target Empty image record, released by the caller even on failure.
+        /// @param description Format and dimensions of the parent target.
+        /// @param samples One for a resolved image, otherwise a supported raster count.
+        /// @return Vulkan result of allocation, binding and view creation.
+        VkResult AllocateAttachment(Attachment& target, const TargetDescription& description, VkSampleCountFlagBits samples);
+
+        /// @param target Image no longer in flight, including partially initialized allocations.
+        void DestroyAttachment(Attachment& target);
+
         /// Releases both views, the attachment image and its allocation, then resets the record.
         ///
         /// @param target Complete or partially created target no longer in GPU use.
@@ -599,6 +616,7 @@ namespace runner::render
         VkFormat depthStencilFormat = VK_FORMAT_UNDEFINED;
         /// Required streaming alignment for dynamic uniform offsets, at least 16 bytes.
         VkDeviceSize uniformAlignment = 256;
+        std::uint8_t rasterSamples = 1;            ///< Active sample count shared by the pass's attachments and pipeline.
         std::optional<PassInfo> pass;              ///< Current logical pass retained across temporary rendering interruptions.
         bool rendering = false;                    ///< Whether a dynamic rendering scope is active in the command buffer.
         VkPipeline boundPipeline = VK_NULL_HANDLE; ///< Current graphics pipeline used to skip redundant binds.

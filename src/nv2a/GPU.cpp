@@ -125,11 +125,20 @@ namespace runner::nv2a
         // other sizes, as its films do.
         const std::uint32_t height = renderHeight.load(std::memory_order_relaxed);
         const float wanted = height != 0 && backBufferSize.Height != 0 ? std::max(static_cast<float>(height) / static_cast<float>(backBufferSize.Height), LeastScale) : 1.0f;
-        if (std::fabs(wanted - scale) <= ScaleTolerance)
+        auto requested = requestedSamples.load(std::memory_order_relaxed);
+        const auto supported = renderer.GetCapabilities().SampleCounts;
+        const auto validate = [supported](std::uint8_t count) -> std::uint8_t
+        {
+            return count && (count & (count - 1)) == 0 && (supported & count) ? count : 1;
+        };
+        requested.Scene = validate(requested.Scene);
+        requested.Interface = validate(requested.Interface);
+        if (std::fabs(wanted - scale) <= ScaleTolerance && requested.Scene == samples.Scene && requested.Interface == samples.Interface)
         {
             return;
         }
-        LogLine("nv2a: surface scale {:.3f}", wanted);
+        samples = requested;
+        LogLine("nv2a: surface scale {:.3f}, scene {}x, interface {}x", wanted, samples.Scene, samples.Interface);
         renderer.EndPass();
         DropTargets();
         scale = wanted;
@@ -283,6 +292,7 @@ namespace runner::nv2a
             .Size = Scaled({ key.Width, key.Height }),
             .PixelFormat = format,
             .TitleAddress = key.Address,
+            .Samples = render::Extent{ key.Width, key.Height } == backBufferSize ? samples.Scene : std::uint8_t{ 1 },
         };
         const render::TargetHandle handle = renderer.CreateTarget(description);
         if (!handle)
@@ -521,7 +531,7 @@ namespace runner::nv2a
             {
                 renderer.DestroyTarget(interfaceZeta);
             }
-            interfaceZeta = renderer.CreateTarget({ .Size = size, .PixelFormat = RenderFormat(zeta.Format), .TitleAddress = zeta.Memory.Address });
+            interfaceZeta = renderer.CreateTarget({ .Size = size, .PixelFormat = RenderFormat(zeta.Format), .TitleAddress = zeta.Memory.Address, .Samples = samples.Interface });
             interfaceZetaSize = size;
             interfaceZetaFor = 0;
             if (!interfaceZeta)
@@ -597,11 +607,13 @@ namespace runner::nv2a
         }
         TargetEntry& entry = *open;
         const std::uint64_t packed = interfaceSize.load(std::memory_order_relaxed);
-        const render::Extent wanted{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
+        render::Extent wanted{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
         const render::Extent scene = entry.Interface ? entry.OtherSize : entry.Size;
-        // As the scene's own target already is that large, the interface is drawn into it.
+        // Different raster densities require separate targets even at the same resolution.
         const bool larger = wanted.Width > scene.Width || wanted.Height > scene.Height;
-        const bool drawsInterface = interface && !usesZeta && larger && wanted.Width != 0 && wanted.Height != 0;
+        if (!larger || !wanted.Width || !wanted.Height)
+            wanted = scene;
+        const bool drawsInterface = interface && !usesZeta && (wanted != scene || samples.Interface != samples.Scene);
         if (drawsInterface == entry.Interface && (!drawsInterface || entry.Size == wanted))
         {
             return;
@@ -626,7 +638,7 @@ namespace runner::nv2a
             {
                 renderer.DestroyTarget(entry.Other);
             }
-            entry.Other = renderer.CreateTarget({ .Size = wanted, .PixelFormat = RenderFormat(color.Format), .TitleAddress = color.Memory.Address });
+            entry.Other = renderer.CreateTarget({ .Size = wanted, .PixelFormat = RenderFormat(color.Format), .TitleAddress = color.Memory.Address, .Samples = samples.Interface });
             entry.OtherSize = wanted;
             if (!entry.Other)
             {

@@ -44,7 +44,7 @@ namespace runner::render
         };
         mix(description.VertexShader.Value | std::uint64_t{ description.FragmentShader.Value } << 32);
         mix(static_cast<std::uint64_t>(description.PrimitiveTopology) | std::uint64_t{ description.AttributeCount } << 8 | std::uint64_t{ description.BindingCount } << 16 |
-            static_cast<std::uint64_t>(description.ColorFormat) << 24 | static_cast<std::uint64_t>(description.DepthFormat) << 32);
+            static_cast<std::uint64_t>(description.ColorFormat) << 24 | static_cast<std::uint64_t>(description.DepthFormat) << 32 | std::uint64_t{ description.Samples } << 40);
         for (std::uint32_t i = 0; i < description.AttributeCount; i++)
         {
             const VertexAttribute& attribute = description.Attributes[i];

@@ -162,7 +162,8 @@ namespace runner::render
             case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
                 return { VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT };
             case VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:
-                return { VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT };
+                // Depth and stencil resolves write during colour attachment output.
+                return { VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT };
             case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
                 return { VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT };
             case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
@@ -510,6 +511,23 @@ namespace runner::render
             failure = "the device has no sampled depth and stencil format";
             return false;
         }
+        VkPhysicalDeviceDepthStencilResolveProperties resolve{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES };
+        VkPhysicalDeviceProperties2 info{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &resolve };
+        vk.vkGetPhysicalDeviceProperties2(physicalDevice, &info);
+        if ((resolve.supportedDepthResolveModes & resolve.supportedStencilResolveModes & VK_RESOLVE_MODE_SAMPLE_ZERO_BIT) != 0)
+        {
+            auto counts = properties.limits.framebufferColorSampleCounts & properties.limits.framebufferDepthSampleCounts & properties.limits.framebufferStencilSampleCounts;
+            for (auto format : { Format::BGRA8, Format::Depth24Stencil8, Format::Depth16 })
+            {
+                VkImageFormatProperties image{};
+                const auto usage = IsDepth(format) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+                if (vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0, &image) != VK_SUCCESS)
+                    counts = 1;
+                counts &= image.sampleCounts;
+            }
+            capabilities.SampleCounts |= counts & (VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT | VK_SAMPLE_COUNT_8_BIT);
+        }
+        LogLine("vulkan: supported raster sample mask {:#x}", capabilities.SampleCounts);
         if (surface && !bestPresents)
         {
             LogLine("vulkan: {} cannot present, rendering offscreen", capabilities.DeviceName);
@@ -810,14 +828,39 @@ namespace runner::render
 
     void VulkanRenderer::CreateTarget(TargetHandle handle, const TargetDescription& description)
     {
-        const VulkanLoader& vk = *vulkan;
-        const VkFormat format = VulkanFormat(description.PixelFormat);
-        if (format == VK_FORMAT_UNDEFINED || lost)
+        if (lost || VulkanFormat(description.PixelFormat) == VK_FORMAT_UNDEFINED)
+            return;
+        Target target{};
+        target.Description = description;
+        if (const VkResult result = AllocateAttachment(target, description, VK_SAMPLE_COUNT_1_BIT); result != VK_SUCCESS)
         {
+            DestroyTargetResources(target);
+            Fail("allocate render target", result);
             return;
         }
-        const bool depth = IsDepth(description.PixelFormat);
-        Target target{ .Description = description };
+        const auto count = description.Samples;
+        target.Description.Samples = 1;
+        if (count > 1 && !(count & (count - 1)) && (capabilities.SampleCounts & count))
+        {
+            const VkResult result = AllocateAttachment(target.Raster, description, static_cast<VkSampleCountFlagBits>(count));
+            if (result == VK_SUCCESS)
+                target.Description.Samples = count;
+            else
+            {
+                DestroyAttachment(target.Raster);
+                LogLine("vulkan: {}x raster attachment allocation failed ({}), retaining single sample target", count, static_cast<int>(result));
+            }
+        }
+        targets.insert_or_assign(handle.Value, target);
+    }
+
+    VkResult VulkanRenderer::AllocateAttachment(Attachment& target, const TargetDescription& description, VkSampleCountFlagBits samples)
+    {
+        const VulkanLoader& vk = *vulkan;
+        const VkFormat format = VulkanFormat(description.PixelFormat);
+        VkImageUsageFlags usage = IsDepth(description.PixelFormat) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        if (samples == VK_SAMPLE_COUNT_1_BIT)
+            usage |= VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         const VkImageCreateInfo image{
             .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
             .imageType = VK_IMAGE_TYPE_2D,
@@ -825,16 +868,15 @@ namespace runner::render
             .extent = { description.Size.Width, description.Size.Height, 1 },
             .mipLevels = 1,
             .arrayLayers = 1,
-            .samples = VK_SAMPLE_COUNT_1_BIT,
+            .samples = samples,
             .tiling = VK_IMAGE_TILING_OPTIMAL,
-            .usage = static_cast<VkImageUsageFlags>((depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT),
+            .usage = usage,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         };
         if (const VkResult result = vk.vkCreateImage(device, &image, nullptr, &target.Image); result != VK_SUCCESS)
         {
-            Fail("vkCreateImage", result);
-            return;
+            return result;
         }
         VkMemoryRequirements requirements;
         vk.vkGetImageMemoryRequirements(device, target.Image, &requirements);
@@ -850,11 +892,10 @@ namespace runner::render
         };
         if (const VkResult result = vk.vkAllocateMemory(device, &allocate, nullptr, &target.Memory); result != VK_SUCCESS)
         {
-            DestroyTargetResources(target);
-            Fail("vkAllocateMemory", result);
-            return;
+            return result;
         }
-        vk.vkBindImageMemory(device, target.Image, target.Memory, 0);
+        if (const VkResult result = vk.vkBindImageMemory(device, target.Image, target.Memory, 0); result != VK_SUCCESS)
+            return result;
         const VkImageViewCreateInfo view{
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
             .image = target.Image,
@@ -864,12 +905,10 @@ namespace runner::render
         };
         if (const VkResult result = vk.vkCreateImageView(device, &view, nullptr, &target.View); result != VK_SUCCESS)
         {
-            DestroyTargetResources(target);
-            Fail("vkCreateImageView", result);
-            return;
+            return result;
         }
         target.SampleView = target.View;
-        if (description.PixelFormat == Format::Depth24Stencil8)
+        if (samples == VK_SAMPLE_COUNT_1_BIT && description.PixelFormat == Format::Depth24Stencil8)
         {
             const VkImageViewCreateInfo depthView{
                 .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -881,12 +920,10 @@ namespace runner::render
             if (const VkResult result = vk.vkCreateImageView(device, &depthView, nullptr, &target.SampleView); result != VK_SUCCESS)
             {
                 target.SampleView = VK_NULL_HANDLE;
-                DestroyTargetResources(target);
-                Fail("vkCreateImageView", result);
-                return;
+                return result;
             }
         }
-        targets.insert_or_assign(handle.Value, target);
+        return VK_SUCCESS;
     }
 
     void VulkanRenderer::DestroyTarget(TargetHandle handle)
@@ -910,6 +947,12 @@ namespace runner::render
     }
 
     void VulkanRenderer::DestroyTargetResources(Target& target)
+    {
+        DestroyAttachment(target.Raster);
+        DestroyAttachment(target);
+    }
+
+    void VulkanRenderer::DestroyAttachment(Attachment& target)
     {
         const VulkanLoader& vk = *vulkan;
         if (target.SampleView && target.SampleView != target.View)
@@ -1082,28 +1125,43 @@ namespace runner::render
     {
         VkRenderingAttachmentInfo color{ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
         VkRenderingAttachmentInfo depth{ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-        bool hasColor = false;
-        bool hasDepth = false;
-        bool hasStencil = false;
-        if (const auto it = targets.find(pass->Color.Value); it != targets.end())
+        const auto find = [this](TargetHandle handle) -> Target*
         {
-            Transition(it->second, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-            color.imageView = it->second.View;
-            color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-            color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-            hasColor = true;
-        }
-        if (const auto it = targets.find(pass->Depth.Value); it != targets.end())
+            const auto it = targets.find(handle.Value);
+            return it == targets.end() ? nullptr : &it->second;
+        };
+        auto* output = find(pass->Color);
+        auto* zeta = find(pass->Depth);
+        const bool hasColor = output != nullptr;
+        const bool hasDepth = zeta != nullptr;
+        const bool hasStencil = zeta && zeta->Description.PixelFormat == Format::Depth24Stencil8;
+        rasterSamples = 1;
+        if (output)
+            rasterSamples = output->Description.Samples;
+        if (zeta)
+            rasterSamples = !output || zeta->Description.Samples == rasterSamples ? zeta->Description.Samples : 1;
+        const auto bind = [this](Target& target, VkRenderingAttachmentInfo& info, VkImageLayout layout, VkResolveModeFlagBits mode)
         {
-            Transition(it->second, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
-            depth.imageView = it->second.View;
-            depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-            depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-            depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-            hasDepth = true;
-            hasStencil = it->second.Description.PixelFormat == Format::Depth24Stencil8;
-        }
+            Transition(target, layout);
+            info.imageView = target.View;
+            info.imageLayout = layout;
+            info.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+            info.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            if (rasterSamples > 1)
+            {
+                auto& raster = target.Raster;
+                Transition(frame->Commands, raster.Image, { Aspects(target.Description.PixelFormat), 0, 1, 0, 1 }, raster.Layout, layout);
+                raster.Layout = layout;
+                info.imageView = raster.View;
+                info.resolveMode = mode;
+                info.resolveImageView = target.View;
+                info.resolveImageLayout = layout;
+            }
+        };
+        if (output)
+            bind(*output, color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_AVERAGE_BIT);
+        if (zeta)
+            bind(*zeta, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_SAMPLE_ZERO_BIT);
         const VkRenderingInfo renderingInfo{
             .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
             .renderArea = { { 0, 0 }, { pass->Size.Width, pass->Size.Height } },
@@ -1139,7 +1197,9 @@ namespace runner::render
         if (!target.Copy)
         {
             target.Copy = TargetHandle{ nextInternal++ };
-            CreateTarget(target.Copy, target.Description);
+            auto description = target.Description;
+            description.Samples = 1;
+            CreateTarget(target.Copy, description);
         }
         const auto it = targets.find(target.Copy.Value);
         if (it == targets.end())

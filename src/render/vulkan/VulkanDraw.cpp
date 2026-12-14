@@ -287,11 +287,23 @@ namespace runner::render
 
         // The draw's pipeline, or while it is being built, its fallback's.
         const bool fallbackGiven = pipelines->HasLibraries() && call.Fallback.VertexShader && call.Fallback.FragmentShader;
-        VkPipeline drawPipeline = fallbackGiven && fallbackAlways ? VK_NULL_HANDLE : pipelines->Pipeline(call.Pipeline, !fallbackGiven);
+        const auto select = [this, fallbackGiven](const PipelineDescription& description, bool link)
+        {
+            const auto pipeline = [this, fallbackGiven, link](const PipelineDescription& pipelineKey)
+            {
+                return link ? pipelines->Linked(pipelineKey) : pipelines->Pipeline(pipelineKey, !fallbackGiven);
+            };
+            if (description.Samples == rasterSamples)
+                return pipeline(description);
+            auto pipelineKey = description;
+            pipelineKey.Samples = rasterSamples;
+            return pipeline(pipelineKey);
+        };
+        VkPipeline drawPipeline = fallbackGiven && fallbackAlways ? VK_NULL_HANDLE : select(call.Pipeline, false);
         const bool fallback = !drawPipeline && fallbackGiven;
         if (fallback)
         {
-            drawPipeline = pipelines->Linked(call.Fallback);
+            drawPipeline = select(call.Fallback, true);
         }
         if (!drawPipeline)
         {

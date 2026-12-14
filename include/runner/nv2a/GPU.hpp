@@ -221,6 +221,15 @@ namespace runner::nv2a
             renderHeight.store(pixels, std::memory_order_relaxed);
         }
 
+        /// Requests raster sample counts for display-sized surfaces. The pair changes atomically between frames.
+        ///
+        /// @param scene Samples used for the scene and its depth.
+        /// @param overlay Samples for the interface drawn over the scene.
+        void SetSamples(std::uint8_t scene, std::uint8_t overlay) noexcept
+        {
+            requestedSamples.store({ scene, overlay }, std::memory_order_relaxed);
+        }
+
         /// Sets the resolution for eligible interface draws independently of scene resolution.
         ///
         /// @note May be called from any thread. The GPU checks the request when choosing a target for interface
@@ -601,6 +610,16 @@ namespace runner::nv2a
 
         /// Desired back buffer height from any thread, sampled at presentation.
         std::atomic<std::uint32_t> renderHeight{ 0 };
+
+        /// Sample counts shared by each pair of colour and depth attachments.
+        struct SurfaceSamples
+        {
+            std::uint8_t Scene = 1;     ///< Full-sized title surfaces.
+            std::uint8_t Interface = 1; ///< Foreground canvas.
+        };
+
+        std::atomic<SurfaceSamples> requestedSamples{}; ///< Request from the presentation owner.
+        SurfaceSamples samples;                         ///< Validated pair in use this frame.
         /// Optional sampler policy for title textures, excluding targets and native materials.
         std::atomic<TextureSampling> textureSampling{ nullptr };
         /// Optional per-draw policy for filtering reads of scaled color targets.

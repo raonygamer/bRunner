@@ -213,6 +213,7 @@ namespace runner::render
                                                               .ColorFormat = VulkanFormat(Format::BGRA8),
                                                               .Depth16Format = VulkanFormat(Format::Depth16),
                                                               .Depth24Stencil8Format = VulkanFormat(Format::Depth24Stencil8),
+                                                              .SampleCounts = capabilities.SampleCounts,
                                                               .DepthClamp = capabilities.DepthClamp,
                                                               .Libraries = capabilities.FallbackShaders,
                                                               .Directory = platform::GetCacheDirectory(),

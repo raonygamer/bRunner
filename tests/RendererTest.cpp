@@ -13,6 +13,20 @@ namespace runner::tests
 {
     namespace
     {
+        /// The same shaders at different attachment densities must produce separate pipelines.
+        const TestCase RasterSamples("Raster sample counts participate in pipeline lookup", []
+        {
+            const render::PipelineDescription regular;
+            RUNNER_CHECK(regular.Samples == 1);
+            auto multi = regular;
+            for (std::uint8_t count : { 2, 4, 8 })
+            {
+                multi.Samples = count;
+                RUNNER_CHECK(multi != regular);
+                RUNNER_CHECK(render::HashOf(multi) != render::HashOf(regular));
+            }
+        });
+
         struct Borders final : render::PassObserver
         {
             std::vector<std::string> Events;

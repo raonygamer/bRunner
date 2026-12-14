@@ -284,6 +284,7 @@ namespace runner::render
         BlendState Blend;                     ///< Channel write and compositing rules.
         Format ColorFormat = Format::Unknown; ///< Format of the pass colour target, Unknown if absent.
         Format DepthFormat = Format::Unknown; ///< Format of the pass depth target, Unknown if absent.
+        std::uint8_t Samples = 1;             ///< Raster sample count of the active attachments.
 
         /// Compares pipeline cache keys.
         ///

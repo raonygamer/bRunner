@@ -21,7 +21,7 @@ namespace runner::render
         constexpr const char* RecordFile = "vulkan-pipeline-records.bin";
         /// Signature checked alongside the file version and record size before loading.
         constexpr std::uint32_t RecordMagic = 0x52504F42; // BOPR
-        constexpr std::uint32_t RecordVersion = 1;        ///< Serialization version used to reject incompatible record layouts.
+        constexpr std::uint32_t RecordVersion = 2;        ///< Serialization version used to reject incompatible record layouts.
         /// Target bound for saved records after retaining all descriptions used this run.
         constexpr std::size_t RecordLimit = 8192;
 
@@ -592,7 +592,7 @@ namespace runner::render
             };
             Multisample = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
-                .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
+                .rasterizationSamples = static_cast<VkSampleCountFlagBits>(description.Samples),
             };
             DepthStencil = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
             const BlendState& blend = description.Blend;
@@ -746,7 +746,8 @@ namespace runner::render
             .pStages = vertex ? &parts.VertexStage : &parts.FragmentStage,
             .pViewportState = vertex ? &parts.Viewport : nullptr,
             .pRasterizationState = vertex ? &parts.Rasterization : nullptr,
-            .pMultisampleState = vertex ? nullptr : &parts.Multisample,
+            // No sample shading. Dynamic rendering takes this state from the output library.
+            .pMultisampleState = nullptr,
             .pDepthStencilState = vertex ? nullptr : &parts.DepthStencil,
             .pDynamicState = &dynamic,
             .layout = settings.Layout,
@@ -790,6 +791,7 @@ namespace runner::render
         key.Blend = description.Blend;
         key.ColorFormat = description.ColorFormat;
         key.DepthFormat = description.DepthFormat;
+        key.Samples = description.Samples;
         const auto [it, inserted] = outputLibraries.try_emplace(key);
         if (inserted)
         {
@@ -915,6 +917,9 @@ namespace runner::render
         {
             Record record;
             std::memcpy(&record, data.data() + offset, sizeof(Record));
+            const auto samples = record.Description.Samples;
+            if (!(samples & settings.SampleCounts) || (samples & (samples - 1)))
+                continue;
             if (records.emplace(record, false).second)
             {
                 waiting.emplace(record.VertexShader, record);

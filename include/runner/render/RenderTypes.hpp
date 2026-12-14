@@ -31,7 +31,8 @@ namespace runner::render
         bool Buffers = false; ///< Support for persistent vertex buffers. Otherwise each draw supplies its vertex data.
         /// Whether the display path accepts RGB10A2 frames encoded as HDR10 with PQ and BT.2020 primaries.
         bool HDROutput = false;
-        float MaxAnisotropy = 1.0f; ///< Highest supported texture filtering ratio.
+        float MaxAnisotropy = 1.0f;     ///< Highest supported texture filtering ratio.
+        std::uint32_t SampleCounts = 1; ///< Bitwise union of counts supported by both colour and depth attachments.
     };
 
     /// Pixel storage shared by textures, render targets and pipeline descriptions.
@@ -113,6 +114,7 @@ namespace runner::render
         Format PixelFormat = Format::Unknown; ///< Colour or depth and stencil storage required by the pass.
         /// Title address represented by this target, such as surface data, for diagnostics and observers.
         std::uint32_t TitleAddress = 0;
+        std::uint8_t Samples = 1; ///< Raster samples per pixel. Sampling and presentation always use the resolve.
     };
 
     /// Selects the aspects, replacement values and pixel region for a pass clear.
