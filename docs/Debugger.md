@@ -90,9 +90,20 @@ Copy the snapshot while the thread is stopped. bJIT's instruction context is bor
 
 The C++ operations belong to the layer owning the state. Both F7 and automation are callers. F7 settings and title controls are documented in [the overlay guide](../packages/bFoundry/docs/debug-overlay.md).
 
-## Translation review queue
+## Inspecting aligned moves
 
-Open function `0x00011000` in F7 → Functions. Compare the i386 and AMD64 columns with the T1 and T2 diffs.
+Open `0x00011000` in F7 → Functions on the US release. Use **Emit** if the function is cold. With Magnum T2 on, the guest store at `0x00011027` still writes the stack. The reload at `0x0001102F` reuses the unchanged XMM register and has no host bytes. A watch, hook, rule or possible clobber breaks that proof. At `0x00011034`, successful MOVAPS stores touch one page, even at offset `0xFF0`. They need one mark after the store. MOVUPS and [gathered spans](../vendor/bJIT/bJIT/src/translate/WritePlan.hpp) still cover both endpoints.
 
-1. **Page tracking at `0x00011034`.** A successful `movaps [eax], xmm0` writes 16 aligned bytes. The last possible start within a 4 KiB page is offset `0xFF0`. Review [ToPages and MarkPages](../vendor/bJIT/bJIT/src/translate/amd64/Translator.cpp) for a single post-store mark when the instruction guarantees alignment. Preserve fault behavior, unaligned writes and [gathered spans](../vendor/bJIT/bJIT/src/translate/WritePlan.hpp) that can touch two pages. Test both sides of a page boundary with and without BMI2.
-2. **Stack round trip at `0x00011027` and `0x0001102F`.** The store and reload of XMM0 through `[esp+0x10]` already appear in the guest. Check [stack forwarding](../vendor/bJIT/bJIT/src/magnum/amd64/StackForwarding.cpp) for redundant reloads separately from host register spills. Verify aliasing, observable stack writes and hook or debugger boundaries before eliminating either operation. Compare emitted instructions and execution time.
+To measure, build bJITBenchmark from [bJIT](../vendor/bJIT) in Release and run it with `--only vector --functions 64 --workers 0 --repeats 1 --magnum`. Repeat with `--based`. Use `--dump-translation` with a fresh output directory to inspect each loop. The MOVUPS control uses the same aligned destination as MOVAPS.
+
+On a Ryzen 5 9600X, ten alternating warm pairs against bJIT cc5e92e (same kernels, one pinned core, `--scale 0.6`) gave these medians in ns per iteration.
+
+| Kernel | Original | Revised | Original based | Revised based |
+| --- | ---: | ---: | ---: | ---: |
+| MOVAPS | 0.404 | 0.397 | 0.409 | 0.401 |
+| MOVUPS | 0.410 | 0.412 | 0.405 | 0.419 |
+| Dependent stack reload | 3.268 | 1.710 | 3.278 | 1.714 |
+
+The aligned loop retired three fewer instructions per iteration. Its time difference falls within control variation. The dependent stack chain took about 48% less time. Neither figure measures frame rate.
+
+Two six-second Linux Release profiles at the level 7 spawn (1280×720, 50% render resolution, uncapped, two GPU threads, user cycles, JIT map) put the [collision vertex rule](../packages/bFoundry/src/translation/TranslationRules.cpp) at 4.1% of process samples in both builds. [NV2A draw setup](../src/nv2a/GPUDraw.cpp) accounted for 3.1–3.2%. Next, isolate the rule's arithmetic and memory traffic, then measure reuse of unchanged per-draw state and sampler lookups. Verify collision outputs and draw state before comparing frame times.
