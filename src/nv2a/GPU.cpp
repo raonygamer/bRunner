@@ -606,6 +606,8 @@ namespace runner::nv2a
             open = &targets.at({ color.Memory.Address, color.Memory.Width, color.Memory.Height, 0 });
         }
         TargetEntry& entry = *open;
+        if (interface && !entry.Interface && !whole && !usesZeta && entry.Written)
+            renderer.BeforeInterface(entry.Handle, entry.Size);
         const std::uint64_t packed = interfaceSize.load(std::memory_order_relaxed);
         render::Extent wanted{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
         const render::Extent scene = entry.Interface ? entry.OtherSize : entry.Size;

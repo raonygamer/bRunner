@@ -32,6 +32,11 @@ namespace runner::tests
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
 
+            void BeforeInterface(render::Backend&, const render::SceneInfo& scene) override
+            {
+                Events.push_back("scene " + std::to_string(scene.Frame));
+            }
+
             void FrameBegin(render::Backend&, const render::FrameInfo& frame) override
             {
                 Events.push_back("frame " + std::to_string(frame.Index));
@@ -79,6 +84,10 @@ namespace runner::tests
             gpu.Clear({ .Depth = true, .Area = { 0, 0, 640, 480 } });
             gpu.SetSurfaces(Color(0x80100000), depth);
             gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
+            gpu.SetInterface(true);
+            gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
+            gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
+            gpu.SetInterface(false);
             gpu.Present(Color(0x80100000));
             // Rebinding the same surfaces does not split the next frame's pass.
             gpu.SetSurfaces(Color(0x80100000), depth);
@@ -97,6 +106,9 @@ namespace runner::tests
                 "end 0",
                 "pass 1",
                 "end 1",
+                "scene 0",
+                "pass 2",
+                "end 2",
                 "present",
                 "frame end 0",
                 "frame 1",
@@ -106,8 +118,8 @@ namespace runner::tests
                 "frame end 1",
             };
             RUNNER_CHECK(borders.Events == expected);
-            RUNNER_CHECK(borders.Passes.size() == 3);
-            if (borders.Passes.size() == 3)
+            RUNNER_CHECK(borders.Passes.size() == 4);
+            if (borders.Passes.size() == 4)
             {
                 RUNNER_CHECK(!borders.Passes[0].BackBuffer);
                 RUNNER_CHECK(borders.Passes[1].BackBuffer);

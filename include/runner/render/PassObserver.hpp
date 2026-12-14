@@ -25,6 +25,14 @@ namespace runner::render
         bool BackBuffer = false; ///< Whether this pass writes the target the title presents.
     };
 
+    /// The rendered world at its own resolution immediately before foreground drawing.
+    struct SceneInfo
+    {
+        std::uint64_t Frame = 0; ///< Frame that owns this source.
+        TargetHandle Source;     ///< Resolved colour available for filtering.
+        Extent Size;             ///< Scene extent in pixels before the interface is composited.
+    };
+
     /// Source image and display choices at the end of a frame.
     struct PresentInfo
     {
@@ -59,6 +67,12 @@ namespace runner::render
 
         /// Receives the completed pass after the backend ends it, so its targets can be read.
         virtual void PassEnd(Backend&, const PassInfo&)
+        {
+        }
+
+        /// Receives the scene once before the first overlay when a frame has a separate foreground.
+        /// No render pass is open. Finish any passes started here before returning.
+        virtual void BeforeInterface(Backend&, const SceneInfo&)
         {
         }
 

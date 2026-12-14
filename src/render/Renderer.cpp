@@ -91,9 +91,14 @@ namespace runner::render
         }
     }
 
+    TargetHandle Renderer::ReserveTarget() noexcept
+    {
+        return TargetHandle{ nextTarget++ };
+    }
+
     TargetHandle Renderer::CreateTarget(const TargetDescription& description)
     {
-        const TargetHandle target{ nextTarget++ };
+        const auto target = ReserveTarget();
         Record(CreateTargetCommand{ target, description });
         return target;
     }
@@ -198,7 +203,17 @@ namespace runner::render
     void Renderer::BeginFrame()
     {
         frameOpen = true;
+        sceneSent = false;
         passCount = 0;
+    }
+
+    void Renderer::BeforeInterface(TargetHandle source, Extent size)
+    {
+        if (!frameOpen || sceneSent || !source)
+            return;
+        sceneSent = true;
+        EndPass();
+        Record(SceneInfo{ frame.Index, source, size });
     }
 
     void Renderer::BeginPass(TargetHandle color, TargetHandle depth, Extent size, bool backBuffer)
@@ -284,7 +299,7 @@ namespace runner::render
     {
         filterVertex = vertex;
         filterFragment = fragment;
-        filterTarget = TargetHandle{ nextTarget++ };
+        filterTarget = ReserveTarget();
     }
 
     void Renderer::SetColourMatrix(std::optional<std::array<float, 9>> matrix)
@@ -356,7 +371,7 @@ namespace runner::render
     {
         encoderVertex = vertex;
         encoderFragment = fragment;
-        encoderTarget = TargetHandle{ nextTarget++ };
+        encoderTarget = ReserveTarget();
     }
 
     void Renderer::SetHDROutput(std::optional<HDROutput> output)
@@ -666,6 +681,11 @@ namespace runner::render
             {
                 observer->PassEnd(implementation, ended);
             }
+        },
+                       [&](const SceneInfo& scene)
+        {
+            for (PassObserver* observer : state.Observers)
+                observer->BeforeInterface(implementation, scene);
         },
                        [&](const ClearCommand& c)
         {

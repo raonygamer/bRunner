@@ -76,6 +76,11 @@ namespace runner::render
             return backend->GetCapabilities();
         }
 
+        /// Reserves a target identifier on the recording thread for use by a playback observer.
+        ///
+        /// @return A unique handle. Its owner creates storage on the backend and retires it after its last use.
+        TargetHandle ReserveTarget() noexcept;
+
         /// Reserves a target handle and records creation of its storage.
         ///
         /// @param description Dimensions, format and optional title address.
@@ -151,6 +156,13 @@ namespace runner::render
         /// @param observer Previously registered recipient, ignored if absent.
         /// @note Like Finish(), call this from the recording side, outside playback callbacks.
         void RemoveObserver(PassObserver& observer);
+
+        /// Marks a completed scene for observers before its foreground is composited.
+        ///
+        /// @param source Back buffer containing the scene.
+        /// @param size Pixel extent of that image.
+        /// @note Further markers within the frame have no effect.
+        void BeforeInterface(TargetHandle source, Extent size);
 
         /// Ends any open pass and binds targets for the next one, opening the frame if necessary.
         ///
@@ -405,7 +417,7 @@ namespace runner::render
         };
 
         /// One operation in the ordered stream from recording to playback.
-        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, ClearCommand, DrawCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand>;
+        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, SceneInfo, ClearCommand, DrawCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand>;
 
         /// Unit of work transferred to the render thread with storage retained for reuse.
         struct Batch
@@ -503,6 +515,7 @@ namespace runner::render
 
         std::unique_ptr<Batch> batch;           ///< Current recording batch owned by the title side.
         FrameInfo frame;                        ///< Frame number assigned to new commands.
+        bool sceneSent = false;                 ///< The current frame has reached its first interface draw.
         bool frameOpen = false;                 ///< Whether recording has started the current frame.
         float displayAspect = 0.f;              ///< Width divided by height copied into future presents, zero for native proportions.
         std::atomic<bool> verticalSync{ true }; ///< Pacing request sampled when recording a presentation.
