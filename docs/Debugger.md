@@ -89,3 +89,10 @@ Copy the snapshot while the thread is stopped. bJIT's instruction context is bor
 7. Drive the same operations through an opt-in local HTTP interface. Bind only to loopback, authenticate requests and require an explicit grant for changes. A client must be able to inspect and resume a parked guest without waiting for another title frame.
 
 The C++ operations belong to the layer owning the state. Both F7 and automation are callers. F7 settings and title controls are documented in [the overlay guide](../packages/bFoundry/docs/debug-overlay.md).
+
+## Translation review queue
+
+Open function `0x00011000` in F7 → Functions. Compare the i386 and AMD64 columns with the T1 and T2 diffs.
+
+1. **Page tracking at `0x00011034`.** A successful `movaps [eax], xmm0` writes 16 aligned bytes. The last possible start within a 4 KiB page is offset `0xFF0`. Review [ToPages and MarkPages](../vendor/bJIT/bJIT/src/translate/amd64/Translator.cpp) for a single post-store mark when the instruction guarantees alignment. Preserve fault behavior, unaligned writes and [gathered spans](../vendor/bJIT/bJIT/src/translate/WritePlan.hpp) that can touch two pages. Test both sides of a page boundary with and without BMI2.
+2. **Stack round trip at `0x00011027` and `0x0001102F`.** The store and reload of XMM0 through `[esp+0x10]` already appear in the guest. Check [stack forwarding](../vendor/bJIT/bJIT/src/magnum/amd64/StackForwarding.cpp) for redundant reloads separately from host register spills. Verify aliasing, observable stack writes and hook or debugger boundaries before eliminating either operation. Compare emitted instructions and execution time.
