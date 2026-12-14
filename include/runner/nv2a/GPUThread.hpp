@@ -63,6 +63,11 @@ namespace runner::nv2a
         ///
         /// @param drawing True while subsequent draws belong to the interface.
         void SetInterface(bool drawing);
+        /// Closes the active render pass and delivers a marker to a registered observer on playback.
+        ///
+        /// @param observer Recipient registered through the renderer until all submitted work has drained.
+        /// @param data Opaque value bytes copied before returning. No marker is sent outside a pass.
+        void MarkPass(render::PassObserver& observer, std::span<const std::byte> data);
         /// Requests that the next presentation keep the previous frame on display.
         void RepeatFrame();
         /// Submits a contiguous range of the currently bound arrays.
@@ -169,6 +174,13 @@ namespace runner::nv2a
             bool Drawing; ///< True on entry to the interface, false on return to the scene.
         };
 
+        /// Ordered marker placed after all preceding push methods.
+        struct MarkPassCommand
+        {
+            render::PassObserver* Observer;  ///< Registered on the renderer until this queue drains.
+            std::span<const std::byte> Data; ///< Bytes held by this batch until recording.
+        };
+
         /// Request to leave the prior frame visible at the next present.
         struct RepeatFrameCommand
         {
@@ -248,7 +260,7 @@ namespace runner::nv2a
         };
 
         /// One operation in the ordered stream from Direct3D to the NV2A layer.
-        using Command = std::variant<ExecuteCommand, RestartCommand, SetSurfacesCommand, SetBackBufferCommand, SetInterfaceCommand, RepeatFrameCommand, DrawArraysCommand, DrawElementsCommand, DrawInlineCommand, SetGammaRampCommand, PresentCommand, CreateNativeImageCommand, UpdateNativeImageCommand, DestroyNativeImageCommand, DrawNativeCommand, ReachCommand>;
+        using Command = std::variant<ExecuteCommand, RestartCommand, SetSurfacesCommand, SetBackBufferCommand, SetInterfaceCommand, MarkPassCommand, RepeatFrameCommand, DrawArraysCommand, DrawElementsCommand, DrawInlineCommand, SetGammaRampCommand, PresentCommand, CreateNativeImageCommand, UpdateNativeImageCommand, DestroyNativeImageCommand, DrawNativeCommand, ReachCommand>;
 
         /// Unit of work passed to the worker together with the payload storage its commands reference.
         struct Batch

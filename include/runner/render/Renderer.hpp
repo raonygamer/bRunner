@@ -163,6 +163,11 @@ namespace runner::render
         /// @param size Pixel extent of that image.
         /// @note Further markers within the frame have no effect.
         void BeforeInterface(TargetHandle source, Extent size);
+        /// Closes the active render pass and delivers a marker to a registered observer on playback.
+        ///
+        /// @param observer Recipient registered through the renderer until all submitted work has drained.
+        /// @param data Opaque value bytes copied before returning. No marker is sent outside a pass.
+        void MarkPass(PassObserver& observer, std::span<const std::byte> data);
 
         /// Ends any open pass and binds targets for the next one, opening the frame if necessary.
         ///
@@ -384,6 +389,8 @@ namespace runner::render
         /// Closes the active playback pass without repeating the attachment data.
         struct EndPassCommand
         {
+            PassObserver* Observer = nullptr;  ///< Optional recipient of an explicitly marked pass.
+            std::span<const std::byte> Data{}; ///< Snapshot in the recording batch's arena.
         };
 
         /// Replaces selected parts of the active attachments.

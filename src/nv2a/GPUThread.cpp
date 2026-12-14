@@ -92,6 +92,11 @@ namespace runner::nv2a
         Record(SetBackBufferCommand{ address, size });
     }
 
+    void GPUThread::MarkPass(render::PassObserver& observer, std::span<const std::byte> data)
+    {
+        Record(MarkPassCommand{ &observer, Copy(data) });
+    }
+
     void GPUThread::SetInterface(bool drawing)
     {
         Record(SetInterfaceCommand{ drawing });
@@ -324,6 +329,10 @@ namespace runner::nv2a
                        [&](const SetInterfaceCommand& c)
         {
             gpu.SetInterface(c.Drawing);
+        },
+                       [&](const MarkPassCommand& c)
+        {
+            gpu.GetRenderer().MarkPass(*c.Observer, c.Data);
         },
                        [&](const RepeatFrameCommand&)
         {

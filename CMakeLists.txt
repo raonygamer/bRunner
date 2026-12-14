@@ -121,6 +121,7 @@ add_library(bRunnerObjects OBJECT
     src/support/ByteArena.cpp
     src/render/RendererFactory.cpp
     src/render/null/NullRenderer.cpp
+    src/render/vulkan/Pass.cpp
     src/render/vulkan/VulkanLoader.cpp
     src/render/vulkan/VulkanDraw.cpp
     src/render/vulkan/VulkanRenderer.cpp
@@ -176,7 +177,7 @@ add_library(bRunnerCore SHARED $<TARGET_OBJECTS:bRunnerObjects>)
 add_library(bRunner::Core ALIAS bRunnerCore)
 target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_include_directories(bRunnerCore SYSTEM PUBLIC vendor/Vulkan-Headers/include vendor/SPIRV-Headers/include)
-target_link_libraries(bRunnerCore PUBLIC bJIT::Shared PRIVATE bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared PRIVATE SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 set_target_properties(bRunnerCore PROPERTIES OUTPUT_NAME bRunnerCore)
 if(ANDROID)
     # SDL's symbols stay its own but JNI_OnLoad, which registers its Java natives.

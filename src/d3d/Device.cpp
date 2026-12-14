@@ -301,6 +301,14 @@ namespace runner::d3d
         CompleteWork();
     }
 
+    void Device::MarkPass(render::PassObserver& observer, std::span<const std::byte> data)
+    {
+        if (!created)
+            return;
+        push.Execute(GetState().Push);
+        gpu.MarkPass(observer, data);
+    }
+
     void Device::SetInterface(bool drawing)
     {
         if (!created)

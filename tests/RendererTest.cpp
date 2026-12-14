@@ -32,6 +32,12 @@ namespace runner::tests
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
 
+            void MarkedPass(render::Backend&, const render::PassInfo& pass, std::span<const std::byte> data) override
+            {
+                RUNNER_CHECK(data.size() == 1 && data.front() == std::byte{ 42 });
+                Events.push_back("marker " + std::to_string(pass.Index));
+            }
+
             void BeforeInterface(render::Backend&, const render::SceneInfo& scene) override
             {
                 Events.push_back("scene " + std::to_string(scene.Frame));
@@ -88,6 +94,10 @@ namespace runner::tests
             gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
             gpu.Clear({ .Color = true, .Area = { 0, 0, 10, 10 } });
             gpu.SetInterface(false);
+            std::byte value{ 42 };
+            renderer.MarkPass(borders, { &value, 1 });
+            value = std::byte{};
+            renderer.MarkPass(borders, {});
             gpu.Present(Color(0x80100000));
             // Rebinding the same surfaces does not split the next frame's pass.
             gpu.SetSurfaces(Color(0x80100000), depth);
@@ -109,6 +119,7 @@ namespace runner::tests
                 "scene 0",
                 "pass 2",
                 "end 2",
+                "marker 2",
                 "present",
                 "frame end 0",
                 "frame 1",

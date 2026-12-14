@@ -32,6 +32,9 @@ namespace runner::render
         /// Whether the display path accepts RGB10A2 frames encoded as HDR10 with PQ and BT.2020 primaries.
         bool HDROutput = false;
         float MaxAnisotropy = 1.0f;     ///< Highest supported texture filtering ratio.
+        bool Compute = false;           ///< The active graphics queue accepts compute commands.
+        bool RayQueries = false;        ///< Inline triangle queries and sampled depth are available to observer programs.
+        bool SampleShading = false;     ///< Fragment programs can evaluate individual samples.
         std::uint32_t SampleCounts = 1; ///< Bitwise union of counts supported by both colour and depth attachments.
     };
 

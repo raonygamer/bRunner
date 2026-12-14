@@ -1,0 +1,60 @@
+#pragma once
+
+#include <runner/Export.hpp>
+#include <runner/render/PassObserver.hpp>
+
+#include <vulkan/vulkan.h>
+
+#include <optional>
+
+/// Optional Vulkan interoperation for observer programs requiring native commands.
+namespace runner::render::vulkan
+{
+    /// A borrowed image in shader-read layout. Both handles are valid only in the current callback.
+    struct Input
+    {
+        VkImage Image = VK_NULL_HANDLE;        ///< Owned by the renderer. Leave its layout unchanged.
+        VkImageView View = VK_NULL_HANDLE;     ///< Single mip and aspect, depth only for combined formats.
+        VkFormat Format = VK_FORMAT_UNDEFINED; ///< Image storage format.
+    };
+
+    /// Access to the current submission from a pass observer. Never submit, reset or end the command buffer.
+    /// Dispatch compute work between passes. Use Draw for graphics so attachment loads, resolves and tracked
+    /// bindings remain consistent with the title. Keep referenced resources alive until the slot returns.
+    class RUNNER_API Pass
+    {
+    public:
+        /// Borrows an ended pass's attachments on the playback thread and prepares requested inputs for reading.
+        ///
+        /// @param backend Renderer supplied to the observer.
+        /// @param ended Completed pass or source of the frame being presented.
+        /// @param readColour Whether to sample a resolved snapshot of the colour before drawing over it.
+        /// @return An empty result outside an active frame, for invalid attachments or on unsupported backends.
+        static std::optional<Pass> Open(Backend& backend, const PassInfo& ended, bool readColour = false);
+
+        /// Blends a full-screen triangle into the original colour attachment with the observer's pipeline.
+        ///
+        /// @param pipeline Dynamic rendering pipeline matching ColourFormat and Samples. No depth attachment.
+        /// @param layout Layout for the single descriptor set.
+        /// @param descriptors Set zero for the triangle's shaders.
+        void Draw(VkPipeline pipeline, VkPipelineLayout layout, VkDescriptorSet descriptors) const;
+
+        VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;      ///< Device for feature, limit and memory queries.
+        VkDevice Device = VK_NULL_HANDLE;                      ///< Logical device owning all resources.
+        VkCommandBuffer Commands = VK_NULL_HANDLE;             ///< Recording between passes, borrowed for this callback only.
+        PFN_vkGetDeviceProcAddr GetDeviceProcAddr = nullptr;   ///< Loader belonging to this device.
+        std::uint32_t Slot = 0;                                ///< Recycled only after its previous submission has finished.
+        std::uint32_t SlotCount = 0;                           ///< Maximum number of submissions in flight.
+        VkFormat ColourFormat = VK_FORMAT_UNDEFINED;           ///< Pipeline attachment format.
+        VkSampleCountFlagBits Samples = VK_SAMPLE_COUNT_1_BIT; ///< Pipeline sample count.
+        Input Colour;                                          ///< Optional snapshot, empty by default.
+        Input Depth;                                           ///< Resolved depth, empty for a colour-only pass.
+        Input DepthSamples;                                    ///< Original samples when the device permits reading multisample depth.
+
+    private:
+        /// Only Open may bind a pass to a renderer.
+        Pass() = default;
+        Backend* owner = nullptr; ///< Valid for the duration of the observer callback.
+        PassInfo destination;     ///< Colour target defining the output scope.
+    };
+}

@@ -84,6 +84,11 @@ namespace runner::d3d
         /// @note Call on the drawing thread in order with title draws.
         /// @param drawing True to begin drawing the interface, false to resume the scene.
         void SetInterface(bool drawing);
+        /// Closes the active render pass and delivers a marker to a registered observer on playback.
+        ///
+        /// @param observer Recipient registered through the renderer until all submitted work has drained.
+        /// @param data Opaque value bytes copied before returning. No marker is sent outside a pass.
+        void MarkPass(render::PassObserver& observer, std::span<const std::byte> data);
         /// Keeps the previous frame on display instead of showing the one being drawn.
         ///
         /// @note Call on the drawing thread. Pending methods are submitted first and may end the preceding frame.

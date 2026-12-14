@@ -31,6 +31,17 @@ namespace runner::render
             VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME,
         };
 
+        /// Dependencies of inline ray queries with the renderer's Vulkan 1.1 instance.
+        constexpr std::array QueryExtensions{
+            VK_KHR_RAY_QUERY_EXTENSION_NAME,
+            VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
+            VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
+            VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
+            VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME,
+            VK_KHR_SPIRV_1_4_EXTENSION_NAME,
+            VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
+        };
+
         /// Self-referencing feature chain for querying support and enabling required features on a device.
         struct RequiredFeatures
         {
@@ -154,8 +165,9 @@ namespace runner::render
         /// Determines the stage and access masks for one side of an image barrier.
         ///
         /// @param layout Image layout before or after the barrier.
+        /// @param compute Whether the queue can read the image in a compute dispatch.
         /// @return Attachment, sampling or transfer scope, or empty masks for other layouts.
-        LayoutUse GetLayoutUse(VkImageLayout layout)
+        LayoutUse GetLayoutUse(VkImageLayout layout, bool compute)
         {
             switch (layout)
             {
@@ -165,7 +177,7 @@ namespace runner::render
                 // Depth and stencil resolves write during colour attachment output.
                 return { VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT };
             case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
-                return { VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT };
+                return { VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | (compute ? VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT : 0), VK_ACCESS_2_SHADER_SAMPLED_READ_BIT };
             case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
                 return { VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT };
             case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
@@ -478,6 +490,7 @@ namespace runner::render
                 bestPresents = presents;
                 physicalDevice = candidate;
                 queueFamily = *family;
+                capabilities.Compute = (families[*family].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0;
                 capabilities.DeviceName = properties.deviceName;
                 capabilities.MaxTargetSize = properties.limits.maxImageDimension2D;
             }
@@ -517,13 +530,21 @@ namespace runner::render
         if ((resolve.supportedDepthResolveModes & resolve.supportedStencilResolveModes & VK_RESOLVE_MODE_SAMPLE_ZERO_BIT) != 0)
         {
             auto counts = properties.limits.framebufferColorSampleCounts & properties.limits.framebufferDepthSampleCounts & properties.limits.framebufferStencilSampleCounts;
+            sampledDepthCounts = counts;
             for (auto format : { Format::BGRA8, Format::Depth24Stencil8, Format::Depth16 })
             {
                 VkImageFormatProperties image{};
-                const auto usage = IsDepth(format) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+                const VkImageUsageFlags usage = IsDepth(format) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
                 if (vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0, &image) != VK_SUCCESS)
                     counts = 1;
                 counts &= image.sampleCounts;
+                if (IsDepth(format))
+                {
+                    if (vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage | VK_IMAGE_USAGE_SAMPLED_BIT, 0, &image) != VK_SUCCESS)
+                        sampledDepthCounts = 0;
+                    else
+                        sampledDepthCounts &= image.sampleCounts;
+                }
             }
             capabilities.SampleCounts |= counts & (VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT | VK_SAMPLE_COUNT_8_BIT);
         }
@@ -657,13 +678,45 @@ namespace runner::render
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT,
             .graphicsPipelineLibrary = VK_TRUE,
         };
+        capabilities.SampleShading = available.features.sampleRateShading;
+        VkPhysicalDeviceBufferDeviceAddressFeatures addresses{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES };
+        VkPhysicalDeviceAccelerationStructureFeaturesKHR structures{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, .pNext = &addresses };
+        VkPhysicalDeviceRayQueryFeaturesKHR queries{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, .pNext = &structures };
+        void* optional = capabilities.FallbackShaders ? &libraries : nullptr;
+        if (capabilities.Compute && available.features.shaderStorageImageExtendedFormats)
+        {
+            std::uint32_t count = 0;
+            vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, nullptr);
+            std::vector<VkExtensionProperties> offered(count);
+            vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &count, offered.data());
+            if (std::ranges::all_of(QueryExtensions, [&](std::string_view name)
+            {
+                return std::ranges::any_of(offered, [name](const auto& item)
+                {
+                    return name == item.extensionName;
+                });
+            }))
+            {
+                VkPhysicalDeviceFeatures2 supported{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &queries };
+                vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &supported);
+                if (queries.rayQuery && structures.accelerationStructure && addresses.bufferDeviceAddress)
+                {
+                    capabilities.RayQueries = true;
+                    addresses = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES, .pNext = optional, .bufferDeviceAddress = VK_TRUE };
+                    structures = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, .pNext = &addresses, .accelerationStructure = VK_TRUE };
+                    optional = &queries;
+                }
+            }
+        }
         const VkPhysicalDeviceFeatures2 features{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-            .pNext = required.Chain(capabilities.FallbackShaders ? &libraries : nullptr),
+            .pNext = required.Chain(optional),
             .features = {
+                .sampleRateShading = available.features.sampleRateShading,
                 .depthClamp = available.features.depthClamp,
                 .samplerAnisotropy = available.features.samplerAnisotropy,
                 .textureCompressionBC = available.features.textureCompressionBC,
+                .shaderStorageImageExtendedFormats = available.features.shaderStorageImageExtendedFormats,
             },
         };
         const float priority = 1.0f;
@@ -674,6 +727,8 @@ namespace runner::render
             .pQueuePriorities = &priority,
         };
         std::vector<const char*> extensions(RequiredExtensions.begin(), RequiredExtensions.end());
+        if (capabilities.RayQueries)
+            extensions.insert(extensions.end(), QueryExtensions.begin(), QueryExtensions.end());
         if (surface)
         {
             extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
@@ -859,6 +914,8 @@ namespace runner::render
         const VulkanLoader& vk = *vulkan;
         const VkFormat format = VulkanFormat(description.PixelFormat);
         VkImageUsageFlags usage = IsDepth(description.PixelFormat) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        if (IsDepth(description.PixelFormat) && (sampledDepthCounts & samples))
+            usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
         if (samples == VK_SAMPLE_COUNT_1_BIT)
             usage |= VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         const VkImageCreateInfo image{
@@ -908,7 +965,7 @@ namespace runner::render
             return result;
         }
         target.SampleView = target.View;
-        if (samples == VK_SAMPLE_COUNT_1_BIT && description.PixelFormat == Format::Depth24Stencil8)
+        if (description.PixelFormat == Format::Depth24Stencil8)
         {
             const VkImageViewCreateInfo depthView{
                 .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -998,8 +1055,8 @@ namespace runner::render
     {
         // Every use waits for the one before, layout change or not, so that one pass's
         // writes are seen by the next pass into the same target.
-        const LayoutUse before = GetLayoutUse(target.Layout);
-        const LayoutUse after = GetLayoutUse(layout);
+        const LayoutUse before = GetLayoutUse(target.Layout, capabilities.Compute);
+        const LayoutUse after = GetLayoutUse(layout, capabilities.Compute);
         const VkImageMemoryBarrier2 barrier{
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
             .srcStageMask = before.Stages,
@@ -1024,8 +1081,8 @@ namespace runner::render
 
     void VulkanRenderer::Transition(VkCommandBuffer commands, VkImage image, VkImageSubresourceRange range, VkImageLayout from, VkImageLayout to)
     {
-        const LayoutUse before = GetLayoutUse(from);
-        const LayoutUse after = GetLayoutUse(to);
+        const LayoutUse before = GetLayoutUse(from, capabilities.Compute);
+        const LayoutUse after = GetLayoutUse(to, capabilities.Compute);
         const VkImageMemoryBarrier2 barrier{
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
             .srcStageMask = before.Stages,

@@ -79,6 +79,12 @@ namespace runner::d3d
         bound.push_back(symbols::D3DDevice_Swap);
     }
 
+    void Direct3D::MarkPass(render::PassObserver& observer, std::span<const std::byte> data)
+    {
+        const std::lock_guard lock(mutex);
+        device.MarkPass(observer, data);
+    }
+
     void Direct3D::SetInterface(bool drawing)
     {
         const std::lock_guard lock(mutex);

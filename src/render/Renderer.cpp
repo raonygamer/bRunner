@@ -207,6 +207,15 @@ namespace runner::render
         passCount = 0;
     }
 
+    void Renderer::MarkPass(PassObserver& observer, std::span<const std::byte> data)
+    {
+        if (pass)
+        {
+            pass.reset();
+            Record(EndPassCommand{ &observer, Copy(data) });
+        }
+    }
+
     void Renderer::BeforeInterface(TargetHandle source, Extent size)
     {
         if (!frameOpen || sceneSent || !source)
@@ -668,7 +677,7 @@ namespace runner::render
             }
             implementation.BeginPass(c.Pass);
         },
-                       [&](const EndPassCommand&)
+                       [&](const EndPassCommand& c)
         {
             if (!state.Pass)
             {
@@ -681,6 +690,8 @@ namespace runner::render
             {
                 observer->PassEnd(implementation, ended);
             }
+            if (c.Observer && std::ranges::find(state.Observers, c.Observer) != state.Observers.end())
+                c.Observer->MarkedPass(implementation, ended, c.Data);
         },
                        [&](const SceneInfo& scene)
         {

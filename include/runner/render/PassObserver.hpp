@@ -2,7 +2,9 @@
 
 #include <runner/render/RenderTypes.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace runner::render
 {
@@ -67,6 +69,12 @@ namespace runner::render
 
         /// Receives the completed pass after the backend ends it, so its targets can be read.
         virtual void PassEnd(Backend&, const PassInfo&)
+        {
+        }
+
+        /// Receives the completed attachments and the marker bytes sent specifically to this observer.
+        /// Runs after PassEnd, between passes. The data expires on return.
+        virtual void MarkedPass(Backend&, const PassInfo&, std::span<const std::byte>)
         {
         }
 

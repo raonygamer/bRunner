@@ -4,6 +4,7 @@
 #include "render/vulkan/VulkanPipelines.hpp"
 #include <runner/platform/Window.hpp>
 #include <runner/render/Backend.hpp>
+#include <runner/render/vulkan/Pass.hpp>
 
 #include <array>
 #include <cstddef>
@@ -157,6 +158,8 @@ namespace runner::render
         void Present(const PresentInfo& present) override;
 
     private:
+        friend class vulkan::Pass;
+
         /// A single allocation used for rasterization or as a resolved title image.
         struct Attachment
         {
@@ -634,6 +637,7 @@ namespace runner::render
         VkExtent2D swapchainExtent{};                ///< Current presentation image dimensions in pixels.
         std::vector<SwapchainImage> swapchainImages; ///< Images and completion semaphores indexed by acquisition result.
         bool swapchainStale = false;                 ///< Whether the next presentation must rebuild the swapchain.
+        VkSampleCountFlags sampledDepthCounts = 0;   ///< Raster sample counts with shader-readable depth attachments.
         Capabilities capabilities;                   ///< Device limits and features exposed to the portable renderer.
         bool lost = false;                           ///< Whether a fatal Vulkan error has stopped rendering while the title continues.
         /// Whether to retry presentation once the window regains its surface, as on Android after backgrounding.
