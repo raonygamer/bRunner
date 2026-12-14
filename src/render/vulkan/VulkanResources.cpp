@@ -101,6 +101,7 @@ namespace runner::render
             case Format::BC1:
                 return { 4, 8 };
             case Format::BC2:
+            case Format::BC7:
             case Format::BC3:
                 return { 4, 16 };
             default:
@@ -144,7 +145,7 @@ namespace runner::render
         const std::uint64_t packed = static_cast<std::uint64_t>(description.Minify) | static_cast<std::uint64_t>(description.Magnify) << 2 |
                                      static_cast<std::uint64_t>(description.Mipmap) << 4 | static_cast<std::uint64_t>(description.U) << 6 |
                                      static_cast<std::uint64_t>(description.V) << 9 | static_cast<std::uint64_t>(description.W) << 12 |
-                                     static_cast<std::uint64_t>(description.WhiteBorder) << 15 | std::uint64_t{ bias } << 32;
+                                     static_cast<std::uint64_t>(description.WhiteBorder) << 15 | static_cast<std::uint64_t>(description.Anisotropy) << 16 | std::uint64_t{ bias } << 32;
         return Combine(0, packed);
     }
 
@@ -661,6 +662,8 @@ namespace runner::render
             .addressModeV = VulkanAddress(description.V),
             .addressModeW = VulkanAddress(description.W),
             .mipLodBias = description.LevelBias,
+            .anisotropyEnable = description.Anisotropy > 1 && capabilities.MaxAnisotropy > 1.0f ? VK_TRUE : VK_FALSE,
+            .maxAnisotropy = std::clamp<float>(description.Anisotropy, 1.0f, capabilities.MaxAnisotropy),
             .minLod = 0.0f,
             // Level 0 alone where the texture is not mipmapped.
             .maxLod = description.Mipmap == MipmapMode::None ? 0.25f : VK_LOD_CLAMP_NONE,

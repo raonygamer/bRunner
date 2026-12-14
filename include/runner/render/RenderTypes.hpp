@@ -23,7 +23,7 @@ namespace runner::render
         BackendKind Backend = BackendKind::Null; ///< Active graphics implementation.
         std::string DeviceName;                  ///< Diagnostic name of the selected device, or "none" for the null renderer.
         std::uint32_t MaxTargetSize = 0;         ///< Maximum width or height of a target in pixels.
-        /// Support for BC1, BC2 and BC3 textures, the console's DXT1 through DXT5 formats.
+        /// Support for BC1, BC2, BC3 and BC7 textures.
         bool BlockCompression = false;
         bool DepthClamp = false; ///< Whether depth outside the clip range can be clamped to the nearest limit.
         /// Whether a draw can use DrawCall::Fallback while its specialized pipeline builds.
@@ -31,6 +31,7 @@ namespace runner::render
         bool Buffers = false; ///< Support for persistent vertex buffers. Otherwise each draw supplies its vertex data.
         /// Whether the display path accepts RGB10A2 frames encoded as HDR10 with PQ and BT.2020 primaries.
         bool HDROutput = false;
+        float MaxAnisotropy = 1.0f; ///< Highest supported texture filtering ratio.
     };
 
     /// Pixel storage shared by textures, render targets and pipeline descriptions.
@@ -43,7 +44,8 @@ namespace runner::render
         BC1,             ///< Texture-only 4 by 4 blocks of 8 bytes with optional one-bit alpha.
         BC2,             ///< Texture-only 4 by 4 blocks of 16 bytes with explicit four-bit alpha.
         BC3,             ///< Texture-only 4 by 4 blocks of 16 bytes with interpolated alpha.
-        RGB10A2          ///< Ten bits per colour channel with red lowest and two alpha bits, used for HDR10 output.
+        RGB10A2,         ///< Ten bits per colour channel with red lowest and two alpha bits, used for HDR10 output.
+        BC7              ///< Texture-only 4 by 4 blocks of 16 bytes with partitioned endpoints.
     };
 
     /// Tests whether a format contains depth samples.
@@ -58,10 +60,10 @@ namespace runner::render
     /// Tests whether a texture stores texels in compressed blocks.
     ///
     /// @param format Storage format to classify.
-    /// @return True for BC1, BC2 and BC3.
+    /// @return True for formats stored in 4 by 4 blocks.
     constexpr bool IsBlockCompressed(Format format) noexcept
     {
-        return format == Format::BC1 || format == Format::BC2 || format == Format::BC3;
+        return format == Format::BC1 || format == Format::BC2 || format == Format::BC3 || format == Format::BC7;
     }
 
     /// Dimensions of a two-dimensional image or drawing area.

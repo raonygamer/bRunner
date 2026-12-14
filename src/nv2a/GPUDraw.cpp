@@ -573,6 +573,7 @@ namespace runner::nv2a
             render::Extent size{ state.ImageRect >> 16, state.ImageRect & 0xFFFF };
             std::uint32_t levels = 1;
             bool materialLevels = false;
+            bool titleTexture = false;
             const auto material = binding.Type == render::TextureType::Texture2D ? materials.find(state.Address) : materials.end();
             if (control0 >> 30 & 1 && material != materials.end())
             {
@@ -604,11 +605,19 @@ namespace runner::nv2a
                     {
                         kind = cached.Kind;
                         size = cached.Size;
+                        titleTexture = true;
                     }
                     levels = cached.OverrideLevels ? cached.OverrideLevels : std::max(state.Format >> 16 & 0xF, 1u);
                 }
             }
             binding.Sampler = SamplerOf(kelvin, stage, levels);
+            if (titleTexture)
+            {
+                if (const auto adjust = textureSampling.load(std::memory_order_relaxed))
+                {
+                    adjust(binding.Sampler, levels);
+                }
+            }
             if (materialLevels)
             {
                 binding.Sampler.Minify = render::Filter::Linear;

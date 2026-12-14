@@ -363,6 +363,7 @@ namespace runner::render
         AddressMode V = AddressMode::Repeat;  ///< Addressing along the texture height.
         AddressMode W = AddressMode::Repeat;  ///< Addressing along the volume depth.
         float LevelBias = 0.0f;               ///< Offset added to the computed level of detail.
+        std::uint8_t Anisotropy = 1;          ///< Maximum filter ratio requested, one for isotropic.
         bool WhiteBorder = false;             ///< Selects opaque white when true, transparent black otherwise.
 
         /// Compares reusable sampler settings.

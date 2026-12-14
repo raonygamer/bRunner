@@ -232,6 +232,18 @@ namespace runner::nv2a
             interfaceSize.store(std::uint64_t{ size.Width } << 32 | size.Height, std::memory_order_relaxed);
         }
 
+        /// Adjusts the sampler of a cached title texture on the GPU thread.
+        /// @param sampler Description for the current draw.
+        /// @param levels Number of levels bound for sampling.
+        using TextureSampling = void (*)(render::SamplerDescription& sampler, std::uint32_t levels) noexcept;
+
+        /// Installs a stateless sampling policy before title execution, or clears it after draining the GPU.
+        /// @param policy Optional function that stays valid until rendering stops.
+        void SetTextureSampling(TextureSampling policy) noexcept
+        {
+            textureSampling.store(policy, std::memory_order_relaxed);
+        }
+
         /// Chooses how subsequent draws sample other color targets rendered above the title's resolution.
         ///
         /// @note May be called from any thread. The callback runs on the GPU thread and must remain valid while
@@ -589,6 +601,8 @@ namespace runner::nv2a
 
         /// Desired back buffer height from any thread, sampled at presentation.
         std::atomic<std::uint32_t> renderHeight{ 0 };
+        /// Optional sampler policy for title textures, excluding targets and native materials.
+        std::atomic<TextureSampling> textureSampling{ nullptr };
         /// Optional per-draw policy for filtering reads of scaled color targets.
         std::atomic<TargetResampling> targetResampling{ nullptr };
         /// Protects pending material changes submitted by other threads.

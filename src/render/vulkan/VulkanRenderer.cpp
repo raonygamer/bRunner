@@ -191,6 +191,8 @@ namespace runner::render
             return VK_FORMAT_BC2_UNORM_BLOCK;
         case Format::BC3:
             return VK_FORMAT_BC3_UNORM_BLOCK;
+        case Format::BC7:
+            return VK_FORMAT_BC7_UNORM_BLOCK;
         case Format::RGB10A2:
             return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
         case Format::Unknown:
@@ -487,6 +489,7 @@ namespace runner::render
         vk.vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
         VkPhysicalDeviceProperties properties;
         vk.vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+        capabilities.MaxAnisotropy = properties.limits.maxSamplerAnisotropy;
         uniformAlignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 16);
 
         // Depth with stencil: 24-bit depth as the console's, or else 32-bit, which every
@@ -618,6 +621,8 @@ namespace runner::render
         // Block-compressed textures and depth clamping are used where the device has them.
         VkPhysicalDeviceFeatures2 available{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
         vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &available);
+        if (!available.features.samplerAnisotropy)
+            capabilities.MaxAnisotropy = 1.0f;
         capabilities.BlockCompression = available.features.textureCompressionBC == VK_TRUE;
         capabilities.DepthClamp = available.features.depthClamp == VK_TRUE;
         capabilities.Buffers = true;
@@ -639,6 +644,7 @@ namespace runner::render
             .pNext = required.Chain(capabilities.FallbackShaders ? &libraries : nullptr),
             .features = {
                 .depthClamp = available.features.depthClamp,
+                .samplerAnisotropy = available.features.samplerAnisotropy,
                 .textureCompressionBC = available.features.textureCompressionBC,
             },
         };

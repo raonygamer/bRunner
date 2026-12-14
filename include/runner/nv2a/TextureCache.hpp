@@ -77,9 +77,10 @@ namespace runner::nv2a
     /// A 2D image supplied in place of a normalized title texture.
     struct TextureImage
     {
-        render::Extent Size;               ///< Base level in texels.
-        std::uint32_t Levels = 1;          ///< Consecutive mip levels starting at the base.
-        std::vector<std::uint32_t> Pixels; ///< Tightly packed BGRA8 in decreasing level order.
+        render::Extent Size;                                ///< Base level in texels.
+        std::uint32_t Levels = 1;                           ///< Consecutive mip levels starting at the base.
+        std::vector<std::uint32_t> Pixels;                  ///< Tightly packed words in decreasing level order.
+        render::Format PixelFormat = render::Format::BGRA8; ///< BGRA8 or a supported block format.
     };
 
     /// Result for a sampled texture at one content revision.

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <bit>
 #include <optional>
+#include <utility>
 
 namespace runner::nv2a
 {
@@ -170,21 +171,38 @@ namespace runner::nv2a
         const auto& image = *choice.Image;
         const auto width = image.Size.Width;
         const auto height = image.Size.Height;
-        if (!width || !height || width > 16384 || height > 16384 || !image.Levels || image.Levels > std::bit_width(std::max(width, height)))
+        if (!width || !height || width > 16384 || height > 16384 || !image.Levels || std::cmp_greater(image.Levels, std::bit_width(std::max(width, height))))
             return false;
+        const bool compressed = render::IsBlockCompressed(image.PixelFormat);
+        if (compressed ? !renderer.GetCapabilities().BlockCompression : image.PixelFormat != render::Format::BGRA8)
+            return false;
+        const auto blocks = [compressed](std::uint32_t extent)
+        {
+            return compressed ? (extent + 3) / 4 : std::max(extent, 1u);
+        };
+        const auto pitchOf = [&](std::uint32_t level)
+        {
+            if (!compressed)
+                return std::max(width >> level, 1u);
+            return blocks(std::max(width >> level, 1u)) * (image.PixelFormat == render::Format::BC1 ? 2u : 4u);
+        };
+        const auto lengthOf = [&](std::uint32_t level)
+        {
+            return pitchOf(level) * blocks(std::max(height >> level, 1u));
+        };
         std::size_t count = 0;
         for (std::uint32_t i = 0; i < image.Levels; ++i)
-            count += std::max(width >> i, 1u) * std::max(height >> i, 1u);
+            count += lengthOf(i);
         if (image.Pixels.size() != count)
             return false;
-        const auto texture = renderer.CreateTexture({ .Type = render::TextureType::Texture2D, .Size = image.Size, .Depth = 1, .Levels = image.Levels, .PixelFormat = render::Format::BGRA8 });
+        const auto texture = renderer.CreateTexture({ .Type = render::TextureType::Texture2D, .Size = image.Size, .Depth = 1, .Levels = image.Levels, .PixelFormat = image.PixelFormat });
         if (!texture)
             return false;
         auto pixels = std::span(image.Pixels);
         for (std::uint32_t i = 0; i < image.Levels; ++i)
         {
-            const auto pitch = std::max(width >> i, 1u);
-            const auto size = pitch * std::max(height >> i, 1u);
+            const auto pitch = pitchOf(i);
+            const auto size = lengthOf(i);
             renderer.UpdateTexture(texture, i, 0, std::as_bytes(pixels.first(size)), pitch * 4);
             pixels = pixels.subspan(size);
         }

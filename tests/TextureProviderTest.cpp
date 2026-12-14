@@ -61,8 +61,12 @@ namespace runner::tests
             second.Image->Pixels.push_back(0xFFFFFFFF);
             cache.Invalidate();
             RUNNER_CHECK(cache.Texture(Stage, 7).Size.Width == 1);
-            cache.RemoveProvider(second);
+            second.Image->PixelFormat = render::Format::BC7;
+            second.Image->Pixels.resize(4);
+            bjit::guest::Store<std::uint32_t>(Base, 44);
             RUNNER_CHECK(cache.Texture(Stage, 8).Size.Width == 4);
+            cache.RemoveProvider(second);
+            RUNNER_CHECK(cache.Texture(Stage, 9).Size.Width == 4);
         });
     }
 }
