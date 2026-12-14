@@ -35,6 +35,9 @@ namespace runner::game
         /// @copydoc Disc::ReadFile
         std::vector<std::byte> ReadFile(std::string_view path) const override;
 
+        /// @copydoc Disc::ListFiles
+        std::vector<std::string> ListFiles() const override;
+
         /// Shares the mounted image with the kernel.
         ///
         /// @return A borrowed reference to the image handle, empty for extracted files.

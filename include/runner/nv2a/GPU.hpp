@@ -252,6 +252,11 @@ namespace runner::nv2a
         ///         extent, for a level count outside 1 to 16 or if the texel count does not cover the mip chain
         ///         exactly.
         std::uint32_t AttachMaterial(TextureMaterial material);
+
+        /// @return The texture cache for provider registration and invalidation.
+        /// @note Only its provider operations may be called outside the GPU thread.
+        TextureCache& GetTextureCache() noexcept;
+
         /// Queues removal of a material for the next draw that binds textures.
         ///
         /// @note May be called from any thread.

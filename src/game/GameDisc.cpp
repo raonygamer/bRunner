@@ -123,6 +123,24 @@ namespace runner::game
         return bytes;
     }
 
+    std::vector<std::string> GameDisc::ListFiles() const
+    {
+        if (image)
+        {
+            return image->ListFiles();
+        }
+        std::vector<std::string> paths;
+        std::error_code error;
+        for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, error), end; !error && it != end; it.increment(error))
+        {
+            if (std::filesystem::is_regular_file(it->symlink_status(error)))
+            {
+                paths.push_back(it->path().lexically_relative(folder).generic_string());
+            }
+        }
+        return paths;
+    }
+
     std::filesystem::path GameDisc::Resolve(std::string_view path) const
     {
         // The extracted files keep the disc's names, in whatever case they were written.

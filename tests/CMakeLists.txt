@@ -1,6 +1,7 @@
 add_executable(bRunnerTests
     Main.cpp
     ContentHashTest.cpp
+    TextureProviderTest.cpp
     DrawFrameTest.cpp
     IndexBoundsTest.cpp
     VertexPackingTest.cpp

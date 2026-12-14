@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,11 @@ namespace runner
         /// @param path Disc-relative name.
         /// @return Owned contents, empty on failure or for an empty file.
         virtual std::vector<std::byte> ReadFile(std::string_view path) const = 0;
+
+        /// Lists regular files on the mounted image or extracted disc without reading them.
+        ///
+        /// @return Disc-relative paths with slash separators, in unspecified order.
+        virtual std::vector<std::string> ListFiles() const = 0;
 
     protected:
         /// Leaves the mounted image under the host's ownership.

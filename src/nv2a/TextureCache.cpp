@@ -105,20 +105,94 @@ namespace runner::nv2a
         return shape;
     }
 
+    bool TextureCache::AddProvider(TextureProvider& provider)
+    {
+        std::lock_guard lock(providerMutex);
+        if (providerSource)
+            return false;
+        ++providerID;
+        providerSource = &provider;
+        Invalidate();
+        return true;
+    }
+
+    void TextureCache::RemoveProvider(TextureProvider& provider)
+    {
+        std::lock_guard lock(providerMutex);
+        if (providerSource == &provider)
+        {
+            providerSource = nullptr;
+            Invalidate();
+        }
+    }
+
+    void TextureCache::Invalidate() noexcept
+    {
+        revision.fetch_add(1, std::memory_order_release);
+    }
+
+    std::uint64_t TextureCache::Fingerprint(std::span<const std::byte> bytes, std::span<const std::uint32_t> colors) noexcept
+    {
+        auto hash = nv2a::HashContents(bytes.data(), bytes.size());
+        for (const auto color : colors)
+            hash = Mix(hash, color);
+        return hash;
+    }
+
     std::uint64_t TextureCache::HashContents(const TextureStageState& stage, const Shape& shape) const
     {
-        // The texels, and the palette.
-        std::uint64_t hash = nv2a::HashContents(bjit::guest::ToPointer<const std::byte>(stage.Address), shape.TotalBytes);
+        std::span<const std::uint32_t> colors;
         if (shape.Info.Encoding == TexelEncoding::I8)
         {
-            const auto* paletteColors = bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu));
-            const std::uint32_t paletteEntries = 256u >> (stage.Palette >> 2 & 3);
-            for (std::uint32_t entry = 0; entry < paletteEntries; entry++)
-            {
-                hash = Mix(hash, paletteColors[entry]);
-            }
+            colors = { bjit::guest::ToPointer<const std::uint32_t>(PhysicalWindow + (stage.Palette & ~0x3Fu)), 256u >> (stage.Palette >> 2 & 3) };
         }
-        return hash;
+        return Fingerprint({ bjit::guest::ToPointer<const std::byte>(stage.Address), shape.TotalBytes }, colors);
+    }
+
+    bool TextureCache::Supply(Entry& entry, std::uint32_t format, bool changed)
+    {
+        std::uint64_t current = 0;
+        TextureChoice choice;
+        {
+            std::lock_guard lock(providerMutex);
+            if (!changed && entry.Provider == providerID)
+                current = entry.Override;
+            entry.Provider = providerID;
+            if (providerSource)
+                choice = providerSource->Resolve(format, entry.ContentHash, current);
+        }
+        if (choice.ID == 0)
+            return false;
+        if (choice.ID == current)
+            return true;
+        if (!choice.Image)
+            return false;
+        const auto& image = *choice.Image;
+        const auto width = image.Size.Width;
+        const auto height = image.Size.Height;
+        if (!width || !height || width > 16384 || height > 16384 || !image.Levels || image.Levels > std::bit_width(std::max(width, height)))
+            return false;
+        std::size_t count = 0;
+        for (std::uint32_t i = 0; i < image.Levels; ++i)
+            count += std::max(width >> i, 1u) * std::max(height >> i, 1u);
+        if (image.Pixels.size() != count)
+            return false;
+        const auto texture = renderer.CreateTexture({ .Type = render::TextureType::Texture2D, .Size = image.Size, .Depth = 1, .Levels = image.Levels, .PixelFormat = render::Format::BGRA8 });
+        if (!texture)
+            return false;
+        auto pixels = std::span(image.Pixels);
+        for (std::uint32_t i = 0; i < image.Levels; ++i)
+        {
+            const auto pitch = std::max(width >> i, 1u);
+            const auto size = pitch * std::max(height >> i, 1u);
+            renderer.UpdateTexture(texture, i, 0, std::as_bytes(pixels.first(size)), pitch * 4);
+            pixels = pixels.subspan(size);
+        }
+        if (entry.Result.Texture)
+            renderer.DestroyTexture(entry.Result.Texture);
+        entry.Override = choice.ID;
+        entry.Result = { .Texture = texture, .Type = render::TextureType::Texture2D, .Kind = shader::nv2a::TextureKind::Normalized2D, .Size = image.Size, .OverrideLevels = image.Levels };
+        return true;
     }
 
     bool TextureCache::IsChanged(const TextureStageState& stage, const Shape& shape, Entry& entry)
@@ -186,16 +260,29 @@ namespace runner::nv2a
         }
         // The contents decide, read only where the watch saw the memory change: titles
         // write what was there.
-        if (!IsChanged(stage, *shape, entry) && !inserted)
+        bool changed = inserted;
+        if (IsChanged(stage, *shape, entry) || inserted)
+        {
+            const auto hash = HashContents(stage, *shape);
+            changed |= hash != entry.ContentHash;
+            entry.ContentHash = hash;
+        }
+        const auto observed = revision.load(std::memory_order_acquire);
+        if (!changed && entry.Revision == observed)
+            return entry.Result;
+        entry.Revision = observed;
+        if (observed && shape->Type == render::TextureType::Texture2D && shape->Info.Layout != TextureLayout::Linear && Supply(entry, stage.Format, changed))
+            return entry.Result;
+        if (entry.Override)
+        {
+            renderer.DestroyTexture(entry.Result.Texture);
+            entry.Override = 0;
+            inserted = true;
+        }
+        else if (!changed)
         {
             return entry.Result;
         }
-        const std::uint64_t hash = HashContents(stage, *shape);
-        if (!inserted && hash == entry.ContentHash)
-        {
-            return entry.Result;
-        }
-        entry.ContentHash = hash;
         if (inserted)
         {
             const bool passThrough = shape->Info.Layout == TextureLayout::Compressed && renderer.GetCapabilities().BlockCompression;

@@ -605,7 +605,7 @@ namespace runner::nv2a
                         kind = cached.Kind;
                         size = cached.Size;
                     }
-                    levels = std::max(state.Format >> 16 & 0xF, 1u);
+                    levels = cached.OverrideLevels ? cached.OverrideLevels : std::max(state.Format >> 16 & 0xF, 1u);
                 }
             }
             binding.Sampler = SamplerOf(kelvin, stage, levels);

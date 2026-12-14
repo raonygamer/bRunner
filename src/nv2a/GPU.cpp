@@ -870,6 +870,11 @@ namespace runner::nv2a
         Rescale();
     }
 
+    TextureCache& GPU::GetTextureCache() noexcept
+    {
+        return textures;
+    }
+
     std::uint32_t GPU::AttachMaterial(TextureMaterial material)
     {
         if (!material.Writer || material.Size.Width == 0 || material.Size.Height == 0 || material.Levels == 0 || material.Levels > 16)

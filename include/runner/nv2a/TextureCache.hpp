@@ -9,7 +9,10 @@
 
 #include <bjit/guest/Memory.hpp>
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -67,7 +70,41 @@ namespace runner::nv2a
         render::TextureType Type = render::TextureType::Texture2D; ///< Renderer binding dimension.
         /// Coordinate interpretation used by the fragment shader.
         shader::nv2a::TextureKind Kind = shader::nv2a::TextureKind::None;
-        render::Extent Size; ///< Width and height of the base level in texels.
+        render::Extent Size;              ///< Width and height of the base level in texels.
+        std::uint32_t OverrideLevels = 0; ///< Supplied mip count, zero for a native texture.
+    };
+
+    /// A 2D image supplied in place of a normalized title texture.
+    struct TextureImage
+    {
+        render::Extent Size;               ///< Base level in texels.
+        std::uint32_t Levels = 1;          ///< Consecutive mip levels starting at the base.
+        std::vector<std::uint32_t> Pixels; ///< Tightly packed BGRA8 in decreasing level order.
+    };
+
+    /// Result for a sampled texture at one content revision.
+    struct TextureChoice
+    {
+        std::uint64_t ID = 0;                      ///< Zero selects the original. A new ID requests a new upload.
+        std::shared_ptr<const TextureImage> Image; ///< Required only when changing to a new nonzero ID.
+    };
+
+    /// Supplies content to the NV2A texture cache independently of the renderer backend.
+    class TextureProvider
+    {
+    public:
+        /// Resolves a new or invalidated normalized 2D image on the GPU thread.
+        ///
+        /// @param format Kelvin texture format word.
+        /// @param hash Fingerprint from TextureCache::Fingerprint.
+        /// @param current ID of the active replacement for this content, or zero.
+        /// @return Original, unchanged ID, or a new image. Invalidate after asynchronous work completes.
+        /// @note No file access, waiting for work, or changing providers inside this callback.
+        virtual TextureChoice Resolve(std::uint32_t format, std::uint64_t hash, std::uint64_t current) noexcept = 0;
+
+    protected:
+        /// The registering module owns the provider.
+        ~TextureProvider() = default;
     };
 
     /// Caches renderer copies when draws first sample title textures and releases unused copies.
@@ -90,6 +127,27 @@ namespace runner::nv2a
         TextureCache(const TextureCache&) = delete;
         /// Prevents overwriting active renderer resources.
         TextureCache& operator=(const TextureCache&) = delete;
+
+        /// Adds a provider for normalized 2D textures.
+        ///
+        /// @param provider Source that must live until RemoveProvider returns.
+        /// @return False if another source is installed.
+        bool AddProvider(TextureProvider& provider);
+
+        /// Withdraws a source and waits for any in-flight use.
+        ///
+        /// @param provider Previously registered source.
+        void RemoveProvider(TextureProvider& provider);
+
+        /// Requests another lookup on next use, without invalidating content hashes.
+        void Invalidate() noexcept;
+
+        /// Computes the same fingerprint as the renderer without a guest mapping.
+        ///
+        /// @param bytes Encoded mip chain.
+        /// @param colors Palette in native order, empty for nonindexed images.
+        /// @return Content fingerprint, independent of the title address.
+        static std::uint64_t Fingerprint(std::span<const std::byte> bytes, std::span<const std::uint32_t> colors) noexcept;
 
         /// Retrieves or uploads the stage's texture and marks it in use this frame.
         ///
@@ -118,7 +176,10 @@ namespace runner::nv2a
         /// Renderer resource and observations of its title memory.
         struct Entry
         {
-            CachedTexture Result; ///< Sampling metadata retained even when creation fails.
+            std::uint64_t Revision = 0; ///< Last source revision observed for this content.
+            std::uint64_t Provider = 0; ///< Registration owning the active ID.
+            std::uint64_t Override = 0; ///< Active replacement, zero when sampling the title.
+            CachedTexture Result;       ///< Sampling metadata retained even when creation fails.
             /// Write observations for the texture data across all faces and levels.
             MemoryWatch::RangeState Texels;
             MemoryWatch::RangeState Palette;                  ///< Independent write history for the indexed color table.
@@ -169,8 +230,20 @@ namespace runner::nv2a
         /// @param texture Existing renderer destination matching the layout.
         void Upload(const TextureStageState& stage, const Shape& shape, render::TextureHandle texture);
 
-        render::Renderer& renderer; ///< Borrowed renderer owning the uploaded resources.
-        MemoryWatch& watch;         ///< Shared tracker of writes to title memory.
+        /// Attempts a new provider upload, preserving an unchanged selection.
+        ///
+        /// @param entry Resident cache record.
+        /// @param format Kelvin format word.
+        /// @param changed Whether the title content changed.
+        /// @return True when the provider handled this request.
+        bool Supply(Entry& entry, std::uint32_t format, bool changed);
+
+        std::mutex providerMutex;                  ///< Serializes registration and source callbacks.
+        std::uint64_t providerID = 0;              ///< Monotonic registration number under providerMutex.
+        TextureProvider* providerSource = nullptr; ///< Borrowed until RemoveProvider.
+        std::atomic<std::uint64_t> revision = 0;   ///< Published lookup invalidations.
+        render::Renderer& renderer;                ///< Borrowed renderer owning the uploaded resources.
+        MemoryWatch& watch;                        ///< Shared tracker of writes to title memory.
         /// Texture identity mapped to its resident copy and observation history.
         std::unordered_map<TextureStageState, Entry, StageHash> entries;
         std::vector<std::uint32_t> decoded; ///< Reusable BGRA8 staging words for one decoded level.
