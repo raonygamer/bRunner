@@ -32,6 +32,14 @@ namespace runner::render::vulkan
         /// @return An empty result outside an active frame, for invalid attachments or on unsupported backends.
         static std::optional<Pass> Open(Backend& backend, const PassInfo& ended, bool readColour = false);
 
+        /// Borrows the resolved presentation source directly for compute-only work.
+        /// The colour view remains in shader-read layout. Draw is unavailable on this scope.
+        ///
+        /// @param backend Renderer supplied to the observer.
+        /// @param frame Current presentation source.
+        /// @return A read-only scope, or an empty result when the source is unavailable.
+        static std::optional<Pass> Inspect(Backend& backend, const PresentInfo& frame);
+
         /// Blends a full-screen triangle into the original colour attachment with the observer's pipeline.
         ///
         /// @param pipeline Dynamic rendering pipeline matching ColourFormat and Samples. No depth attachment.

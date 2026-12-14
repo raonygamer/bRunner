@@ -80,6 +80,18 @@ namespace runner::render::vulkan
         return target.StencilView;
     }
 
+    std::optional<Pass> Pass::Inspect(Backend& backend, const PresentInfo& frame)
+    {
+        auto pass = Open(backend, { .Frame = frame.Frame, .Color = frame.Source, .Size = frame.Size });
+        if (!pass)
+            return {};
+        pass->destination.Color = {};
+        pass->Colour = pass->Read(frame.Source);
+        if (!pass->Colour.View)
+            return {};
+        return pass;
+    }
+
     Input Pass::Read(TargetHandle source) const
     {
         auto& renderer = static_cast<VulkanRenderer&>(*owner);
@@ -94,7 +106,7 @@ namespace runner::render::vulkan
     void Pass::Draw(VkPipeline pipeline, VkPipelineLayout layout, VkDescriptorSet descriptors) const
     {
         auto& renderer = static_cast<VulkanRenderer&>(*owner);
-        if (!pipeline || !layout || !descriptors || renderer.lost || !renderer.frame || renderer.pass)
+        if (!destination.Color || !pipeline || !layout || !descriptors || renderer.lost || !renderer.frame || renderer.pass)
             return;
         const auto& vk = *renderer.vulkan;
         const auto size = destination.Size;
