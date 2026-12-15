@@ -173,7 +173,7 @@ namespace runner
         std::uint32_t Version = CurrentVersion; ///< The CurrentVersion bRunner was built with.
         RunnerOptions Options;                  ///< How bRunner was asked to run.
         Revision Release = Revision::USA;       ///< The release of the game being run.
-        /// bRunner's version, as "0.1.0", for as long as the process runs.
+        /// bRunner's release version in major.minor.patch form, valid for the process lifetime.
         std::string_view RunnerVersion;
         /// Whether bRunner is a debug build. Every build installs the runtime into the same
         /// mods folder, so a release bRunner can load the runtime a debug build left there,
