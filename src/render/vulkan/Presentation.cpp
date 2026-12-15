@@ -56,7 +56,7 @@ namespace runner::render
 
     std::vector<VkDeviceQueueCreateInfo> VulkanRenderer::PlanQueues()
     {
-        static constexpr float Priorities[] = { 1.f, 1.f, 1.f };
+        static constexpr float Priorities[] = { 1.f, 1.f, 1.f, 1.f };
         std::vector<VkDeviceQueueCreateInfo> plan;
         const auto reserve = [&](std::uint32_t family) -> std::uint32_t
         {
@@ -69,7 +69,7 @@ namespace runner::render
             return it->queueCount++;
         };
         reserve(queueFamily);
-        if (!surface || !capabilities.Compute)
+        if (!capabilities.Compute)
             return plan;
 
         const auto& vk = *vulkan;
@@ -86,27 +86,47 @@ namespace runner::render
             VkBool32 supported = VK_FALSE;
             return !present || (vk.vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, family, surface, &supported) == VK_SUCCESS && supported);
         };
-        std::uint32_t presentation = queueFamily;
-        if (!available(presentation, true))
+        // Presentation has priority over independent observer work.
+        if (surface)
         {
-            for (presentation = 0; presentation < count && !available(presentation, true); ++presentation)
+            std::uint32_t presentation = queueFamily;
+            if (!available(presentation, true))
             {
+                for (presentation = 0; presentation < count && !available(presentation, true); ++presentation)
+                {
+                }
             }
-            if (presentation == count)
-                return plan;
+            if (presentation < count)
+            {
+                --families[presentation].queueCount;
+                for (std::uint32_t acquisition = 0; acquisition < count; ++acquisition)
+                {
+                    if (!available(acquisition, false))
+                        continue;
+                    queues.Drawing.Family = queueFamily;
+                    queues.Presenting.Family = presentation;
+                    queues.Acquisition.Family = acquisition;
+                    presentQueueIndex = reserve(presentation);
+                    acquireQueueIndex = reserve(acquisition);
+                    --families[acquisition].queueCount;
+                    separatePresentation = true;
+                    break;
+                }
+                if (!separatePresentation)
+                    ++families[presentation].queueCount;
+            }
         }
-        --families[presentation].queueCount;
-        for (std::uint32_t acquisition = 0; acquisition < count; ++acquisition)
+        computeQueue.Family = VK_QUEUE_FAMILY_IGNORED;
+        for (std::uint32_t family = 0; family < count; ++family)
         {
-            if (!available(acquisition, false))
+            if (!families[family].queueCount || !(families[family].queueFlags & VK_QUEUE_COMPUTE_BIT))
                 continue;
-            queues.Drawing.Family = queueFamily;
-            queues.Presenting.Family = presentation;
-            queues.Acquisition.Family = acquisition;
-            presentQueueIndex = reserve(presentation);
-            acquireQueueIndex = reserve(acquisition);
-            break;
+            computeQueue.Family = family;
+            if (!(families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT))
+                break;
         }
+        if (computeQueue.Family != VK_QUEUE_FAMILY_IGNORED)
+            computeQueueIndex = reserve(computeQueue.Family);
         return plan;
     }
 }

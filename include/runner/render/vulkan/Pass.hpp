@@ -5,6 +5,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <array>
 #include <optional>
 
 /// Optional Vulkan interoperation for observer programs requiring native commands.
@@ -54,6 +55,21 @@ namespace runner::render::vulkan
         /// @param source Depth target prepared by Open.
         /// @return Borrowed stencil-only view, empty for targets without a readable stencil plane.
         VkImageView ReadStencil(TargetHandle source) const;
+
+        /// @return Drawing and asynchronous compute families. Equal indices need no sharing mode.
+        std::array<std::uint32_t, 2> GetQueueFamilies() const noexcept;
+
+        /// Borrows a separate compute recording for independent work in this slot.
+        /// Inputs must already be available before either submission. Share buffers across
+        /// distinct families and do not use current attachments or drawing queue uploads.
+        /// The first successful request replaces Commands with the recording for
+        /// dependent work. Continue through this pass and discard earlier command handles.
+        /// The renderer submits the preceding drawing independently and joins the
+        /// recordings before the given consumer stages.
+        /// @param consumers First dependent stages in the drawing submission.
+        /// @return A borrowed command buffer, or null when serial recording is required.
+        VkCommandBuffer BeginAsync(VkPipelineStageFlags2 consumers) noexcept;
+
         /// @return Core API version negotiated with this instance and device.
         std::uint32_t GetAPIVersion() const noexcept;
         /// @return Whether the device enabled KHR linear compute derivatives.

@@ -294,6 +294,10 @@ namespace runner::render
                 {
                     vk.vkDestroyDescriptorPool(device, pool, nullptr);
                 }
+                if (slot.ComputePool)
+                    vk.vkDestroyCommandPool(device, slot.ComputePool, nullptr);
+                if (slot.Computed)
+                    vk.vkDestroySemaphore(device, slot.Computed, nullptr);
                 if (slot.Pool)
                 {
                     vk.vkDestroyCommandPool(device, slot.Pool, nullptr);
@@ -789,6 +793,15 @@ namespace runner::render
         };
         bool independent = plan.size() > 1 || plan.front().queueCount > 1;
         auto result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+        if (result != VK_SUCCESS && independent && separatePresentation && computeQueue.Family != VK_QUEUE_FAMILY_IGNORED)
+        {
+            auto it = std::ranges::find(plan, computeQueue.Family, &VkDeviceQueueCreateInfo::queueFamilyIndex);
+            if (--it->queueCount == 0)
+                plan.erase(it);
+            computeQueue.Family = VK_QUEUE_FAMILY_IGNORED;
+            info.queueCreateInfoCount = static_cast<std::uint32_t>(plan.size());
+            result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+        }
         if (result != VK_SUCCESS && independent)
         {
             independent = false;
@@ -817,7 +830,9 @@ namespace runner::render
             pushDescriptors = false;
         }
         vk.vkGetDeviceQueue(device, queueFamily, 0, &queue);
-        if (independent)
+        if (independent && computeQueue.Family != VK_QUEUE_FAMILY_IGNORED)
+            vk.vkGetDeviceQueue(device, computeQueue.Family, computeQueueIndex, &computeQueue.Handle);
+        if (independent && separatePresentation)
         {
             queues.Drawing.Handle = queue;
             vk.vkGetDeviceQueue(device, queues.Presenting.Family, presentQueueIndex, &queues.Presenting.Handle);
@@ -1193,6 +1208,7 @@ namespace runner::render
         ReleaseFinished();
         vk.vkResetCommandPool(device, slot.Pool, 0);
         slot.UploadsBegun = false;
+        slot.Consumers = 0;
         slot.StreamBlockIndex = 0;
         slot.StreamUsed = 0;
         for (const VkDescriptorPool pool : slot.DescriptorPools)
@@ -1713,23 +1729,64 @@ namespace runner::render
             Fail("vkEndCommandBuffer", result);
             return;
         }
-        std::array<VkCommandBufferSubmitInfo, 2> commands{};
+        std::array<VkCommandBufferSubmitInfo, 3> commands{};
         std::uint32_t commandCount = 0;
-        if (frame->UploadsBegun)
+        for (const auto buffer : { frame->UploadsBegun ? frame->Uploads : VK_NULL_HANDLE, frame->Consumers ? frame->Before : VK_NULL_HANDLE })
         {
-            if (const VkResult result = vk.vkEndCommandBuffer(frame->Uploads); result != VK_SUCCESS)
+            if (!buffer)
+                continue;
+            if (const VkResult result = vk.vkEndCommandBuffer(buffer); result != VK_SUCCESS)
             {
                 Fail("vkEndCommandBuffer", result);
                 return;
             }
-            commands[commandCount++] = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = frame->Uploads };
+            commands[commandCount++] = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .pNext = nullptr, .commandBuffer = buffer, .deviceMask = 0 };
         }
-        commands[commandCount++] = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = frame->Commands };
-        const VkSemaphoreSubmitInfo wait{
-            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-            .semaphore = frame->Acquired,
-            .stageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-        };
+        const auto independent = frame->Consumers ? commandCount : 0u;
+        commands[commandCount++] = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .pNext = nullptr, .commandBuffer = frame->Commands, .deviceMask = 0 };
+        std::array<VkSemaphoreSubmitInfo, 2> waits{};
+        std::uint32_t waitCount = 0;
+        if (imageIndex)
+            waits[waitCount++] = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .semaphore = frame->Acquired, .value = 0, .stageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT, .deviceIndex = 0 };
+        if (frame->Consumers)
+        {
+            if (const auto status = vk.vkEndCommandBuffer(frame->Compute); status != VK_SUCCESS)
+            {
+                Fail("vkEndCommandBuffer", status);
+                return;
+            }
+            // Submit independent drawing before the compute work. Combining
+            // both drawing batches can postpone the first until the join.
+            VkSubmitInfo2 early{};
+            early.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+            early.commandBufferInfoCount = independent;
+            early.pCommandBufferInfos = commands.data();
+            if (const auto status = vk.vkQueueSubmit2(queue, 1, &early, VK_NULL_HANDLE); status != VK_SUCCESS)
+            {
+                Fail("vkQueueSubmit2", status);
+                return;
+            }
+            const VkCommandBufferSubmitInfo background = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .pNext = nullptr, .commandBuffer = frame->Compute, .deviceMask = 0 };
+            const VkSemaphoreSubmitInfo ready = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .semaphore = frame->Computed, .value = 0, .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, .deviceIndex = 0 };
+            const VkSubmitInfo2 work{
+                .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
+                .pNext = nullptr,
+                .flags = 0,
+                .waitSemaphoreInfoCount = 0,
+                .pWaitSemaphoreInfos = nullptr,
+                .commandBufferInfoCount = 1,
+                .pCommandBufferInfos = &background,
+                .signalSemaphoreInfoCount = 1,
+                .pSignalSemaphoreInfos = &ready,
+            };
+            if (const auto status = vk.vkQueueSubmit2(computeQueue.Handle, 1, &work, VK_NULL_HANDLE); status != VK_SUCCESS)
+            {
+                WaitForPresentation();
+                Fail("vkQueueSubmit2", status);
+                return;
+            }
+            waits[waitCount++] = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .semaphore = frame->Computed, .value = 0, .stageMask = frame->Consumers, .deviceIndex = 0 };
+        }
         std::array<VkSemaphoreSubmitInfo, 2> signals{ {
             {
                 .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
@@ -1746,17 +1803,18 @@ namespace runner::render
                 .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
             };
         }
-        const VkSubmitInfo2 submit{
-            .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
-            .waitSemaphoreInfoCount = imageIndex ? 1u : 0u,
-            .pWaitSemaphoreInfos = imageIndex ? &wait : nullptr,
-            .commandBufferInfoCount = commandCount,
-            .pCommandBufferInfos = commands.data(),
-            .signalSemaphoreInfoCount = imageIndex ? 2u : 1u,
-            .pSignalSemaphoreInfos = signals.data(),
-        };
+        VkSubmitInfo2 submit{};
+        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
+        submit.waitSemaphoreInfoCount = waitCount;
+        submit.pWaitSemaphoreInfos = waits.data();
+        submit.commandBufferInfoCount = commandCount - independent;
+        submit.pCommandBufferInfos = commands.data() + independent;
+        submit.signalSemaphoreInfoCount = imageIndex ? 2u : 1u;
+        submit.pSignalSemaphoreInfos = signals.data();
         if (const VkResult result = vk.vkQueueSubmit2(queue, 1, &submit, VK_NULL_HANDLE); result != VK_SUCCESS)
         {
+            if (frame->Consumers)
+                WaitForPresentation();
             Fail("vkQueueSubmit2", result);
             return;
         }

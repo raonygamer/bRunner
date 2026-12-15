@@ -1,7 +1,88 @@
 #include "render/vulkan/VulkanRenderer.hpp"
 
+#include <utility>
+
 namespace runner::render::vulkan
 {
+    std::array<std::uint32_t, 2> Pass::GetQueueFamilies() const noexcept
+    {
+        const auto& renderer = static_cast<const VulkanRenderer&>(*owner);
+        const auto family = renderer.queueFamily;
+        return { family, renderer.computeQueue.Handle ? renderer.computeQueue.Family : family };
+    }
+
+    VkCommandBuffer Pass::BeginAsync(VkPipelineStageFlags2 consumers) noexcept
+    {
+        auto& renderer = static_cast<VulkanRenderer&>(*owner);
+        if (!consumers || !renderer.computeQueue.Handle || renderer.lost || renderer.pass || !renderer.frame || renderer.frame->Commands != Commands)
+            return VK_NULL_HANDLE;
+        auto& slot = *renderer.frame;
+        if (slot.Consumers)
+        {
+            slot.Consumers |= consumers;
+            return slot.Compute;
+        }
+
+        // The drawing timeline has retired both queues before slot reuse.
+        const auto& vk = *renderer.vulkan;
+        if (!slot.ComputePool)
+        {
+            const VkCommandPoolCreateInfo pool{
+                .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+                .pNext = nullptr,
+                .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
+                .queueFamilyIndex = renderer.computeQueue.Family,
+            };
+            VkCommandPool handle = VK_NULL_HANDLE;
+            if (vk.vkCreateCommandPool(Device, &pool, nullptr, &handle) != VK_SUCCESS)
+                return VK_NULL_HANDLE;
+            slot.ComputePool = handle;
+        }
+        if (!slot.Compute || !slot.Before)
+        {
+            VkCommandBufferAllocateInfo allocate{
+                .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+                .pNext = nullptr,
+                .commandPool = slot.ComputePool,
+                .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+                .commandBufferCount = 1,
+            };
+            if (!slot.Compute && vk.vkAllocateCommandBuffers(Device, &allocate, &slot.Compute) != VK_SUCCESS)
+                return VK_NULL_HANDLE;
+            allocate.commandPool = slot.Pool;
+            if (!slot.Before && vk.vkAllocateCommandBuffers(Device, &allocate, &slot.Before) != VK_SUCCESS)
+                return VK_NULL_HANDLE;
+        }
+        if (!slot.Computed)
+        {
+            const VkSemaphoreCreateInfo binary{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = nullptr, .flags = 0 };
+            VkSemaphore ready = VK_NULL_HANDLE;
+            if (vk.vkCreateSemaphore(Device, &binary, nullptr, &ready) != VK_SUCCESS)
+                return VK_NULL_HANDLE;
+            slot.Computed = ready;
+        }
+        const VkCommandBufferBeginInfo begin{
+            .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+            .pNext = nullptr,
+            .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+            .pInheritanceInfo = nullptr,
+        };
+        if (vk.vkResetCommandPool(Device, slot.ComputePool, 0) != VK_SUCCESS || vk.vkBeginCommandBuffer(slot.Compute, &begin) != VK_SUCCESS)
+            return VK_NULL_HANDLE;
+        // A stage wait may stall the entire submission. Keep earlier drawing
+        // in its own batch and use a fresh command buffer for the consumers.
+        if (vk.vkBeginCommandBuffer(slot.Before, &begin) != VK_SUCCESS)
+            return VK_NULL_HANDLE;
+        std::swap(slot.Before, slot.Commands);
+        Commands = slot.Commands;
+        renderer.boundPipeline = VK_NULL_HANDLE;
+        renderer.boundTextureSet = VK_NULL_HANDLE;
+        renderer.boundUniformSet = VK_NULL_HANDLE;
+        renderer.pushed.reset();
+        slot.Consumers = consumers;
+        return slot.Compute;
+    }
+
     std::uint32_t Pass::GetAPIVersion() const noexcept
     {
         return static_cast<const VulkanRenderer&>(*owner).apiVersion;

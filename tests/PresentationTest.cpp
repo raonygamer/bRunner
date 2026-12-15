@@ -5,6 +5,7 @@
 #include <runner/platform/Window.hpp>
 #include <runner/render/PassObserver.hpp>
 #include <runner/render/Renderer.hpp>
+#include <runner/render/vulkan/Pass.hpp>
 
 #include <cstdlib>
 #include <memory>
@@ -57,6 +58,37 @@ namespace runner::tests
             bool Requested = false;
             bool Opened = false;
             bool Distinct = false;
+
+            unsigned Recordings = 0;
+            unsigned Independent = 0;
+            bool Valid = true;
+
+            void PassEnd(render::Backend& backend, const render::PassInfo& ended) override
+            {
+                // Alternate occupied and unused submissions as the slots wrap.
+                if (ended.Frame % 3 == 1)
+                    return;
+                auto pass = render::vulkan::Pass::Open(backend, ended);
+                if (!pass)
+                {
+                    Valid = false;
+                    return;
+                }
+                ++Recordings;
+                const auto families = pass->GetQueueFamilies();
+                const auto original = pass->Commands;
+                Valid &= !pass->BeginAsync(0) && pass->Commands == original;
+                const auto commands = pass->BeginAsync(VK_PIPELINE_STAGE_2_TRANSFER_BIT);
+                if (commands)
+                {
+                    ++Independent;
+                    const auto next = pass->Commands;
+                    Valid &= next && next != original && commands != next && commands != original;
+                    Valid &= commands == pass->BeginAsync(VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT) && next == pass->Commands;
+                }
+                else
+                    Valid &= families[0] == families[1] && original == pass->Commands;
+            }
 
             void FrameBegin(render::Backend& backend, const render::FrameInfo& frame) override
             {
@@ -121,6 +153,8 @@ namespace runner::tests
             renderer->Finish();
             RUNNER_CHECK(renderer->GetBackend().GetFrameIndex() == 8);
             renderer->RemoveObserver(observer);
+            RUNNER_CHECK(observer.Valid && observer.Recordings >= 5);
+            std::println("asynchronous recordings: {} of {}", observer.Independent, observer.Recordings);
             RUNNER_CHECK(observer.Requested == observer.Opened);
             RUNNER_CHECK(!observer.Opened || observer.Distinct);
             std::println("presentation queues: {}", observer.Distinct ? "independent" : "single");

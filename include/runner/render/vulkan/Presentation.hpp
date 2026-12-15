@@ -6,7 +6,7 @@
 
 namespace runner::render::vulkan
 {
-    /// A queue reserved for one part of a presentation pipeline.
+    /// A device queue reserved for a single submission path.
     struct Queue
     {
         VkQueue Handle = VK_NULL_HANDLE; ///< Borrowed from the renderer.

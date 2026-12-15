@@ -326,8 +326,13 @@ namespace runner::render
             VkCommandPool Pool = VK_NULL_HANDLE; ///< Command pool reset when reusing this slot.
             /// Main drawing and presentation commands, including uploads after a read.
             VkCommandBuffer Commands = VK_NULL_HANDLE;
-            VkCommandBuffer Uploads = VK_NULL_HANDLE; ///< Transfer commands submitted before the main command buffer.
-            bool UploadsBegun = false;                ///< Whether the upload buffer needs to be ended and submitted.
+            VkCommandBuffer Uploads = VK_NULL_HANDLE;   ///< Transfer commands submitted before the main command buffer.
+            VkCommandBuffer Before = VK_NULL_HANDLE;    ///< Drawing before the first dependency on independent compute.
+            VkCommandPool ComputePool = VK_NULL_HANDLE; ///< Independent compute commands recycled with the drawing slot.
+            VkCommandBuffer Compute = VK_NULL_HANDLE;   ///< Allocated on the first parallel dispatch.
+            VkSemaphore Computed = VK_NULL_HANDLE;      ///< Signalled once for all asynchronous work in this slot.
+            VkPipelineStageFlags2 Consumers = 0;        ///< First drawing stages that depend on asynchronous work.
+            bool UploadsBegun = false;                  ///< Whether the upload buffer needs to be ended and submitted.
             /// Timeline value signalled by this slot's last submission, zero before first use.
             std::uint64_t Completion = 0;
             /// Semaphore signalled on acquisition of this frame's swapchain image.
@@ -646,6 +651,9 @@ namespace runner::render
         /// Window presentation surface, null during surface loss or offscreen rendering.
         VkSurfaceKHR surface = VK_NULL_HANDLE;
         vulkan::PresentationQueues queues;                  ///< Independent presentation queues when available.
+        vulkan::Queue computeQueue;                         ///< Optional queue reserved exclusively for observer compute.
+        std::uint32_t computeQueueIndex = 0;                ///< Index in its family after presentation reservations.
+        bool separatePresentation = false;                  ///< Both presentation queues were reserved.
         std::uint32_t presentQueueIndex = 0;                ///< Queue number within the presentation family.
         std::uint32_t acquireQueueIndex = 0;                ///< Queue number within the acquisition family.
         PassObserver* presenterOwner = nullptr;             ///< Owner of any borrowed presentation functions.

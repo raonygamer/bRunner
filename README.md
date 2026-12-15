@@ -241,6 +241,12 @@ Besides bRunner's parts, the context hands the runtime and mods:
 - its **`Sound`** ([include/runner/Sound.hpp](include/runner/Sound.hpp)), which plays the title's 5.1 mix in 5.1, folded to stereo or to mono, or as the device's speakers are. The output's stream changes its channels as it plays.
 - the **`Disc`** ([include/runner/Disc.hpp](include/runner/Disc.hpp)), which says which files the game's disc has, an image's or an extracted folder's alike, as the runtime asks for the languages the disc carries.
 
+### Observer compute
+
+A Vulkan [pass observer](include/runner/render/vulkan/Pass.hpp) can call `BeginAsync` to record work whose inputs are ready before this frame's submission. Supply the first drawing stages that consume its results. The renderer joins the queues at those stages and retires both recordings with the frame slot. The first successful call starts a new drawing batch. Continue recording through the updated `Commands` handle. Further requests share the independent recording.
+
+Use `GetQueueFamilies` when allocating buffers shared by the two queues. Different family indices require concurrent sharing or explicit ownership transfers. If no spare compute queue is available after presentation reservations, or recording cannot start, `BeginAsync` returns null. Record that work on `Commands` with its ordinary pipeline barriers. Work that reads this frame's attachments or drawing uploads always belongs on the drawing queue.
+
 ### Presentation
 
 **Pausing.** Whether the game pauses while its window is in the background.
