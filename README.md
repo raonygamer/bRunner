@@ -245,7 +245,7 @@ Besides bRunner's parts, the context hands the runtime and mods:
 
 **Pausing.** Whether the game pauses while its window is in the background.
 
-**Render resolution.** The resolution the game renders at, as a percent of the window's height. Every surface of the title is rendered scaled alike, and made anew when it changes.
+**Render resolution.** The requested height is a percentage of the window height. Width follows the fitted picture aspect, so a 1920×1080 picture at 100% renders at 1920×1080. Colour, depth and intermediate targets share the same scale on each axis. At zero the title keeps its original surface sizes.
 
 **Interface.** Whether the game is drawing its interface now, as it begins and ends its HUD and menus in order with its drawing.
 

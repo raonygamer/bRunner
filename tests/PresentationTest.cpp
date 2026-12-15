@@ -3,6 +3,7 @@
 #include "render/Picture.hpp"
 #include "render/vulkan/VulkanRenderer.hpp"
 #include <runner/platform/Window.hpp>
+#include <runner/render/PassObserver.hpp>
 #include <runner/render/Renderer.hpp>
 
 #include <cstdlib>
@@ -15,6 +16,21 @@ namespace runner::tests
 {
     namespace
     {
+        const TestCase Raster("Scene raster matches the fitted picture at the requested height", []
+        {
+            using render::SceneSample;
+            constexpr render::Extent Native{ 640, 480 };
+            constexpr render::Extent Full{ 1920, 1080 };
+            constexpr render::Extent Quality{ 1280, 720 };
+            constexpr render::Extent Classic{ 1440, 1080 };
+            RUNNER_CHECK(SceneSample::RasterSize(Native, 1080, Full) == Full);
+            RUNNER_CHECK(SceneSample::RasterSize(Native, 720, Full) == Quality);
+            RUNNER_CHECK(SceneSample::RasterSize(Native, 1080, Classic) == Classic);
+            RUNNER_CHECK(SceneSample::RasterSize(Native, 1080, {}) == Classic);
+            RUNNER_CHECK(SceneSample::RasterSize(Native, 0, Full) == Native);
+            RUNNER_CHECK(SceneSample::RasterSize({}, 720, Full) == render::Extent{});
+        });
+
         const TestCase Fit("A fitted picture keeps whole rows and columns at matching display ratios", []
         {
             constexpr float Wide = 16.f / 9.f;

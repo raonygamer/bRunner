@@ -225,7 +225,7 @@ namespace runner::nv2a
         /// @param depthMode Depth policy for this batch.
         void DrawNative(std::uint32_t image, std::span<const NativeVertex> triangles, NativeClip clip, NativeDepth depthMode = NativeDepth::Overlay);
 
-        /// Requests a common scale for the title's surfaces relative to its back buffer.
+        /// Scales the title's surfaces to the requested back buffer height and fitted picture aspect.
         ///
         /// @note May be called from any thread. A scale change takes effect between frames at the next
         ///       presentation and invalidates cached targets.
@@ -675,8 +675,8 @@ namespace runner::nv2a
         std::unordered_map<bjit::guest::Address, ActiveMaterial> materials;
         /// Writers by number retained for shader keys even after detachment.
         std::unordered_map<std::uint32_t, shader::nv2a::MaterialWriter> materialWriters;
-        /// Renderer pixels per title surface pixel on the GPU thread.
-        float scale = 1.0f;
+        float scaleX = 1.0f; ///< Renderer columns per title surface column.
+        float scaleY = 1.0f; ///< Renderer rows per title surface row.
         /// Color target attached to the open pass, empty for depth-only work.
         render::TargetHandle passColor;
         render::TargetHandle passDepth; ///< Depth attachment of the open pass, including any interface depth target.

@@ -24,6 +24,21 @@ namespace runner::render
         float Y = 0.f;            ///< Vertical sample shift in scene pixels.
         float LevelBias = 0.f;    ///< Additional mip bias for material textures.
         bool Resolve = false;     ///< Request a separate foreground even at native resolution.
+
+        /// Computes the raster size before any scene filter runs.
+        ///
+        /// @param native Original back buffer in title pixels.
+        /// @param height Requested height including any sampling override, zero for original dimensions.
+        /// @param output Fitted picture in display pixels, or empty when unknown.
+        /// @return Square-pixel raster at the picture aspect, preserving the title aspect without a display.
+        static constexpr Extent RasterSize(Extent native, std::uint32_t height, Extent output) noexcept
+        {
+            if (!height || !native.Width || !native.Height)
+                return native;
+            const auto picture = output.Width && output.Height ? output : native;
+            const auto width = (std::uint64_t{ height } * picture.Width + picture.Height / 2) / picture.Height;
+            return { static_cast<std::uint32_t>(width ? width : 1), height };
+        }
     };
 
     /// Draws and clears sharing targets until they are rebound, read or presented.

@@ -511,7 +511,7 @@ namespace runner::nv2a
     void GPU::ResampleTarget(std::uint32_t stage, render::Extent sourceSize, FragmentShaderKey& key, shader::nv2a::FragmentConstants& constants) const
     {
         const TargetResampling policy = targetResampling.load(std::memory_order_relaxed);
-        if (!policy || scale == 1.0f || color.Format == ColorFormat::None || color.Memory.Width == 0 || color.Memory.Height == 0 || sourceSize.Width == 0 || sourceSize.Height == 0)
+        if (!policy || (scaleX == 1.0f && scaleY == 1.0f) || color.Format == ColorFormat::None || color.Memory.Width == 0 || color.Memory.Height == 0 || sourceSize.Width == 0 || sourceSize.Height == 0)
         {
             return;
         }

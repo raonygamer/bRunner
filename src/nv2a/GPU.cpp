@@ -59,13 +59,13 @@ namespace runner::nv2a
 
     render::Extent GPU::Scaled(render::Extent size) const noexcept
     {
-        if (scale == 1.0f)
+        if (scaleX == 1.0f && scaleY == 1.0f)
         {
             return size;
         }
         return {
-            std::max(1u, static_cast<std::uint32_t>(std::lround(static_cast<float>(size.Width) * scale))),
-            std::max(1u, static_cast<std::uint32_t>(std::lround(static_cast<float>(size.Height) * scale))),
+            std::max(1u, static_cast<std::uint32_t>(std::lround(static_cast<float>(size.Width) * scaleX))),
+            std::max(1u, static_cast<std::uint32_t>(std::lround(static_cast<float>(size.Height) * scaleY))),
         };
     }
 
@@ -124,16 +124,22 @@ namespace runner::nv2a
         // Against the back buffer's height, which stays as the title presents surfaces of
         // other sizes, as its films do.
         auto height = renderHeight.load(std::memory_order_relaxed);
+        const auto packed = interfaceSize.load(std::memory_order_relaxed);
+        const render::Extent output{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
         sceneSample = {};
         if (const auto sample = sceneSampling.load(std::memory_order_acquire))
         {
-            const auto packed = interfaceSize.load(std::memory_order_relaxed);
-            const render::Extent output{ static_cast<std::uint32_t>(packed >> 32), static_cast<std::uint32_t>(packed) };
             sceneSample = sample(renderer.GetFrameIndex(), backBufferSize, height, output);
             if (sceneSample.Height)
                 height = sceneSample.Height;
         }
-        const float wanted = height != 0 && backBufferSize.Height != 0 ? std::max(static_cast<float>(height) / static_cast<float>(backBufferSize.Height), LeastScale) : 1.0f;
+        const auto raster = render::SceneSample::RasterSize(backBufferSize, height, output);
+        const auto ratio = [](std::uint32_t pixels, std::uint32_t original)
+        {
+            return original ? std::max(static_cast<float>(pixels) / static_cast<float>(original), LeastScale) : 1.0f;
+        };
+        const float wantedX = ratio(raster.Width, backBufferSize.Width);
+        const float wantedY = ratio(raster.Height, backBufferSize.Height);
         auto requested = requestedSamples.load(std::memory_order_relaxed);
         const auto supported = renderer.GetCapabilities().SampleCounts;
         const auto validate = [supported](std::uint8_t count) -> std::uint8_t
@@ -142,15 +148,16 @@ namespace runner::nv2a
         };
         requested.Scene = validate(requested.Scene);
         requested.Interface = validate(requested.Interface);
-        if (std::fabs(wanted - scale) <= ScaleTolerance && requested.Scene == samples.Scene && requested.Interface == samples.Interface)
+        if (std::fabs(wantedX - scaleX) <= ScaleTolerance && std::fabs(wantedY - scaleY) <= ScaleTolerance && requested.Scene == samples.Scene && requested.Interface == samples.Interface)
         {
             return;
         }
         samples = requested;
-        LogLine("nv2a: surface scale {:.3f}, scene {}x, interface {}x", wanted, samples.Scene, samples.Interface);
+        LogLine("nv2a: surface scale {:.3f} x {:.3f}, scene {}x, interface {}x", wantedX, wantedY, samples.Scene, samples.Interface);
         renderer.EndPass();
         DropTargets();
-        scale = wanted;
+        scaleX = wantedX;
+        scaleY = wantedY;
     }
 
     std::size_t GPU::TargetKeyHash::operator()(const TargetKey& key) const noexcept
