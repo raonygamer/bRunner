@@ -280,9 +280,18 @@ namespace runner::apu
         return float(bjit::guest::Load<std::int16_t>(data + frame * format.BlockAlign + channel * 2)) / 32768.0f;
     }
 
+    bool Mixer::SetVoiceSource(VoiceSource* expected, VoiceSource* replacement)
+    {
+        const auto lock = Lock();
+        if (source != expected)
+            return false;
+        source = replacement;
+        return true;
+    }
+
     // The stream's two channels at its position, between this frame and the next. Packets
     // finished on the way are played; false once it has run dry.
-    bool Mixer::StreamFrame(VoiceID id, Voice& voice, float samples[2])
+    bool Mixer::StreamFrame(VoiceID id, Voice& voice, float samples[2], const float* replacement)
     {
         auto frame = static_cast<std::uint32_t>(voice.Position);
         while (!voice.Packets.empty() && frame >= voice.FramesOf(voice.Packets.front().Size))
@@ -307,6 +316,12 @@ namespace runner::apu
         const Packet& packet = voice.Packets.front();
         const float t = float(voice.Position - frame);
         const std::uint32_t channels = std::min<std::uint32_t>(voice.Format.Channels, 2);
+        if (replacement)
+        {
+            samples[0] = replacement[0];
+            samples[1] = replacement[channels == 2 ? 1 : 0];
+            return true;
+        }
         for (std::uint32_t channel = 0; channel < channels; channel++)
         {
             const float now = Sample(voice, packet.Data, frame, channel);
@@ -330,7 +345,7 @@ namespace runner::apu
 
     // The buffer's two channels at its position, looping or stopping at the end of its
     // region; false once stopped.
-    bool Mixer::BufferFrame(Voice& voice, const Region& region, float samples[2])
+    bool Mixer::BufferFrame(Voice& voice, const Region& region, float samples[2], const float* replacement)
     {
         auto frame = static_cast<std::uint32_t>(voice.Position);
         if (frame >= region.End)
@@ -361,6 +376,12 @@ namespace runner::apu
         }
         const float t = float(voice.Position - frame);
         const std::uint32_t channels = std::min<std::uint32_t>(voice.Format.Channels, 2);
+        if (replacement)
+        {
+            samples[0] = replacement[0];
+            samples[1] = replacement[channels == 2 ? 1 : 0];
+            return true;
+        }
         for (std::uint32_t channel = 0; channel < channels; channel++)
         {
             const float now = Sample(voice, base, frame, channel);
@@ -420,10 +441,15 @@ namespace runner::apu
         // behind is decoded again.
         state.SpareBlock = -1;
         state.DecodedThisBlock = false;
+        const auto channels = std::min<std::uint32_t>(voice.Format.Channels, 2);
+        auto provided = source ? source->RenderVoice(id, voice, pitch, frames) : std::span<const float>();
         for (std::uint32_t i = 0; i < frames; i++)
         {
             float samples[GainRows] = {};
-            if (!(voice.Stream ? StreamFrame(id, voice, samples) : BufferFrame(voice, region, samples)))
+            const float* replacement = channels && provided.size() >= channels ? provided.data() : nullptr;
+            if (replacement)
+                provided = provided.subspan(channels);
+            if (!(voice.Stream ? StreamFrame(id, voice, samples, replacement) : BufferFrame(voice, region, samples, replacement)))
             {
                 break;
             }

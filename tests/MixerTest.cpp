@@ -96,6 +96,53 @@ namespace runner::tests
             RUNNER_CHECK(!mixer.FindVoice(1)->Playing);
         });
 
+        /// Supplies a short high-rate prefix for one voice, leaving its neighbour untouched.
+        struct Replacement final : apu::VoiceSource
+        {
+            /// Frames at the mix rate.
+            std::array<float, 3> Samples = { 0.125f, 0.25f, 0.375f };
+
+            /// @param id Voice to inspect.
+            /// @param step Original cursor increment.
+            /// @return Three samples only at the expected playback rate.
+            std::span<const float> RenderVoice(apu::VoiceID id, const apu::Voice&, double step, std::uint32_t) noexcept override
+            {
+                if (id == 1 && std::abs(step - 2.0 / 3) < 1e-8)
+                    return Samples;
+                return {};
+            }
+        };
+
+        /// Provider lifetime, source timing and per-voice fallback are independent.
+        const TestCase VoiceReplacement("High-rate replacement preserves 32 kHz cursor and other voices", []
+        {
+            SampleMemory memory(0x1000);
+            RUNNER_CHECK(memory.Base != 0);
+            if (!memory.Base)
+                return;
+            for (unsigned i = 0; i < 64; ++i)
+                bjit::guest::Store<std::int16_t>(memory.Base + 2 * i, 4096);
+            Replacement source;
+            apu::Mixer mixer;
+            for (unsigned id : { 1u, 2u })
+            {
+                auto& voice = mixer.AddVoice(id);
+                voice.Data = memory.Base;
+                voice.Bytes = voice.PlayLength = voice.LoopLength = 128;
+                voice.Format.Rate = 32000;
+                voice.Playing = true;
+            }
+            RUNNER_CHECK(mixer.SetVoiceSource(nullptr, &source));
+            RUNNER_CHECK(!mixer.SetVoiceSource(nullptr, &source));
+            const auto out = RenderStereo(mixer, 48);
+            RUNNER_CHECK(std::abs(out[2] - 0.375f) < 0.0001f);
+            RUNNER_CHECK(std::abs(out[4] - 0.5f) < 0.0001f);
+            RUNNER_CHECK(std::abs(out[6] - 0.25f) < 0.0001f);
+            RUNNER_CHECK(std::abs(mixer.FindVoice(1)->Position - 32.0) < 0.0001);
+            RUNNER_CHECK(mixer.SetVoiceSource(&source, nullptr));
+            RUNNER_CHECK(std::abs(RenderStereo(mixer, 4)[2] - 0.25f) < 0.0001f);
+        });
+
         const TestCase StreamPackets("A stream plays its packets in order and reports each", []
         {
             SampleMemory memory(0x1000);

@@ -34,6 +34,26 @@ namespace runner::apu
         ~PacketListener() = default;
     };
 
+    /// Optional source of replacement samples before the voice filter and spatial routing.
+    class VoiceSource
+    {
+    public:
+        /// Provides interleaved mono or stereo output at the mixer rate, starting at the current cursor.
+        ///
+        /// @param id Title voice identifier.
+        /// @param voice Read-only state, including guest sample storage and play regions.
+        /// @param step Source frames per output frame including pitch and frequency changes.
+        /// @param frames Maximum output frame count for this block.
+        /// @return Samples valid until the next call, or empty for native playback. A partial block
+        /// falls back to title samples once exhausted. The mixer still advances the original cursor.
+        /// @note Runs under the mixer lock on the audio thread. Never block, allocate or perform I/O.
+        virtual std::span<const float> RenderVoice(VoiceID id, const Voice& voice, double step, std::uint32_t frames) noexcept = 0;
+
+    protected:
+        /// Lifetime belongs to the provider.
+        ~VoiceSource() = default;
+    };
+
     /// The console's audio processor as BLACK uses it: voices mixed into mix bins, the bins to speakers, and the
     /// DSP's I3DL2 reverb on its send. Mixes 5.1 and folds it to stereo for a stereo output, as the console's
     /// downmix does.
@@ -53,6 +73,13 @@ namespace runner::apu
         {
             return std::unique_lock(mutex);
         }
+
+        /// Exchanges the optional provider under the mixer lock, draining any active callback.
+        ///
+        /// @param expected Current provider, or null to claim an unused slot.
+        /// @param replacement Borrowed provider, or null to detach before destruction.
+        /// @return True if the expected provider was installed.
+        bool SetVoiceSource(VoiceSource* expected, VoiceSource* replacement);
 
         /// Changes who receives packet completions.
         ///
@@ -193,15 +220,17 @@ namespace runner::apu
         /// @param id Title object identifying the voice.
         /// @param voice Playback state accessed under the mixer lock.
         /// @param samples Destination for a mono or stereo sample.
+        /// @param replacement Optional provider data for this output frame.
         /// @return False when no packet can supply a frame.
-        bool StreamFrame(VoiceID id, Voice& voice, float samples[2]);
+        bool StreamFrame(VoiceID id, Voice& voice, float samples[2], const float* replacement);
         /// Interpolates a resident sample and handles the end of its region.
         ///
         /// @param voice Playback state accessed under the mixer lock.
         /// @param region Play or loop interval in source frames.
         /// @param samples Destination for a mono or stereo sample.
+        /// @param replacement Optional provider data for this output frame.
         /// @return False after playback stops or without sample data.
-        bool BufferFrame(Voice& voice, const Region& region, float samples[2]);
+        bool BufferFrame(Voice& voice, const Region& region, float samples[2], const float* replacement);
         /// Reads and normalizes one source component, decoding compressed blocks on demand.
         ///
         /// @param voice Playback state accessed under the mixer lock.
@@ -228,5 +257,6 @@ namespace runner::apu
         bool headphones = false;                                    ///< Whether to suppress rear crosstalk panning.
         std::vector<float> mix;                                     ///< Reusable six-channel scratch space for one output block.
         std::vector<float> send;                                    ///< Summed mono effect input for each output frame.
+        VoiceSource* source = nullptr;                              ///< Borrowed only under the mixer lock.
     };
 }
