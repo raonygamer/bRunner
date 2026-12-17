@@ -12,6 +12,7 @@
 #include <bjit/guest/Memory.hpp>
 #include <bkrnl/Kernel.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -55,6 +56,16 @@ namespace runner::d3d
         void SetFrameLimit(std::uint32_t framesPerSecond) noexcept
         {
             frameLimit.store(framesPerSecond, std::memory_order_relaxed);
+        }
+
+        /// Sets, from any thread, the most of its time the GPU spends on the title's frames: swaps wait so that
+        /// each frame takes at least its GPU time divided by this share, as the renderer last measured it. Both
+        /// this and SetFrameLimit apply.
+        ///
+        /// @param percent Share of the GPU's time, 1 to 100, or zero for no budget.
+        void SetFrameBudget(std::uint32_t percent) noexcept
+        {
+            frameBudget.store(std::min(percent, 100u), std::memory_order_relaxed);
         }
 
         /// Initializes the XDK's static CDevice, allocates its surfaces and starts the display clock.
@@ -265,6 +276,8 @@ namespace runner::d3d
         std::uint64_t shownAt = 0;
         std::atomic<bool> held{ false };            ///< Pause request observed by the swapping thread.
         std::atomic<std::uint32_t> frameLimit{ 0 }; ///< Maximum swaps per second, zero for no rate cap.
+        /// Most of the GPU's time, in percent, the title's frames take, zero for no budget.
+        std::atomic<std::uint32_t> frameBudget{ 0 };
         /// When the next swap may go, under the frame limit. On the title's swapping thread.
         std::chrono::steady_clock::time_point nextSwap{};
         std::atomic<std::uint64_t> swaps{ 0 }; ///< Host count of swap calls, readable across threads.

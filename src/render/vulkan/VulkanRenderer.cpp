@@ -311,6 +311,8 @@ namespace runner::render
             {
                 vk.vkDestroySemaphore(device, timeline, nullptr);
             }
+            if (timestamps)
+                vk.vkDestroyQueryPool(device, timestamps, nullptr);
             vk.vkDestroyDevice(device, nullptr);
         }
         if (surface)
@@ -889,7 +891,77 @@ namespace runner::render
                 return false;
             }
         }
+        // Frame timing, where the graphics queue keeps timestamps; frames go untimed otherwise.
+        std::uint32_t familyCount = 0;
+        vk.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, nullptr);
+        std::vector<VkQueueFamilyProperties> families(familyCount);
+        vk.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
+        VkPhysicalDeviceProperties properties;
+        vk.vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+        const std::uint32_t validBits = queueFamily < familyCount ? families[queueFamily].timestampValidBits : 0;
+        if (validBits && properties.limits.timestampPeriod > 0)
+        {
+            const VkQueryPoolCreateInfo pool{
+                .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+                .queryType = VK_QUERY_TYPE_TIMESTAMP,
+                .queryCount = FramesInFlight * TimestampCount,
+            };
+            if (vk.vkCreateQueryPool(device, &pool, nullptr, &timestamps) == VK_SUCCESS)
+            {
+                timestampMask = validBits >= 64 ? ~0ull : (1ull << validBits) - 1;
+                timestampPeriod = properties.limits.timestampPeriod;
+                capabilities.FrameTiming = true;
+            }
+            else
+            {
+                timestamps = VK_NULL_HANDLE;
+                LogLine("vulkan: frame timing off: vkCreateQueryPool failed");
+            }
+        }
         return true;
+    }
+
+    void VulkanRenderer::WriteTimestamp(VkCommandBuffer commands, Timestamp which, VkPipelineStageFlagBits stage)
+    {
+        if (!timestamps)
+            return;
+        FrameSlot& slot = *frame;
+        const auto index = static_cast<std::uint32_t>(&slot - slots.data()) * TimestampCount + which;
+        vulkan->vkCmdWriteTimestamp(commands, stage, timestamps, index);
+        slot.Timestamps |= 1u << which;
+    }
+
+    void VulkanRenderer::MeasureFrame(FrameSlot& slot)
+    {
+        const std::uint32_t written = std::exchange(slot.Timestamps, 0u);
+        if (!timestamps || !(written & (1u << FrameEnd)) || !(written & (1u << FrameStart)))
+            return;
+        const VulkanLoader& vk = *vulkan;
+        const auto first = static_cast<std::uint32_t>(&slot - slots.data()) * TimestampCount;
+        std::array<std::uint64_t, TimestampCount> ticks{};
+        // The slot has completed, so no read waits. The upload entry is read only where written.
+        const bool uploads = (written & (1u << UploadStart)) != 0;
+        const std::uint32_t from = uploads ? UploadStart : FrameStart;
+        if (vk.vkGetQueryPoolResults(device, timestamps, first + from, TimestampCount - from, sizeof(std::uint64_t) * (TimestampCount - from), ticks.data() + from, sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
+            return;
+        // Ticks wrap at the mask: a difference past half of it runs backwards.
+        const auto after = [this](std::uint64_t later, std::uint64_t earlier)
+        {
+            return ((later - earlier) & timestampMask) <= timestampMask / 2;
+        };
+        const std::uint64_t end = ticks[FrameEnd] & timestampMask;
+        std::uint64_t start = ticks[FrameStart] & timestampMask;
+        if (uploads && after(start, ticks[UploadStart] & timestampMask))
+            start = ticks[UploadStart] & timestampMask;
+        if (lastFrameEnd && after(lastFrameEnd, start))
+            start = lastFrameEnd;
+        lastFrameEnd = end;
+        if (!after(end, start))
+            return;
+        const double nanoseconds = static_cast<double>((end - start) & timestampMask) * timestampPeriod;
+        // A frame past a second is a stall, such as a load, not the frame's cost.
+        if (nanoseconds < 1e9)
+            ReportFrameTime(std::chrono::nanoseconds(static_cast<std::int64_t>(nanoseconds)));
     }
 
     std::uint32_t VulkanRenderer::MemoryType(std::uint32_t allowed, VkMemoryPropertyFlags wanted) const
@@ -1204,6 +1276,7 @@ namespace runner::render
                 return false;
             }
         }
+        MeasureFrame(slot);
         frame = &slot;
         ReleaseFinished();
         vk.vkResetCommandPool(device, slot.Pool, 0);
@@ -1235,6 +1308,11 @@ namespace runner::render
             Fail("vkBeginCommandBuffer", result);
             return false;
         }
+        // These commands run first on the queue after any uploads, also once split around compute work;
+        // the end entry is reset here too, as the frame's last commands may be inside rendering.
+        if (timestamps)
+            vk.vkCmdResetQueryPool(slot.Commands, timestamps, static_cast<std::uint32_t>(&slot - slots.data()) * TimestampCount + FrameStart, 2);
+        WriteTimestamp(slot.Commands, FrameStart, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
         return true;
     }
 
@@ -1724,6 +1802,7 @@ namespace runner::render
     void VulkanRenderer::SubmitFrame(std::optional<std::uint32_t> imageIndex)
     {
         const VulkanLoader& vk = *vulkan;
+        WriteTimestamp(frame->Commands, FrameEnd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
         if (const VkResult result = vk.vkEndCommandBuffer(frame->Commands); result != VK_SUCCESS)
         {
             Fail("vkEndCommandBuffer", result);

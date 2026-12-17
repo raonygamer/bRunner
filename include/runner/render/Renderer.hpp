@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -74,6 +75,15 @@ namespace runner::render
         const Capabilities& GetCapabilities() const noexcept
         {
             return backend->GetCapabilities();
+        }
+
+        /// Reports the GPU time recent frames took, where Capabilities::FrameTiming says the backend measures it.
+        ///
+        /// @return Smoothed busy time per frame, zero when unknown.
+        /// @note Callable from any thread while the renderer lives.
+        std::chrono::nanoseconds GetFrameTime() const noexcept
+        {
+            return backend->GetFrameTime();
         }
 
         /// Reserves a target identifier on the recording thread for use by a playback observer.

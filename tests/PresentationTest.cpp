@@ -7,6 +7,7 @@
 #include <runner/render/Renderer.hpp>
 #include <runner/render/vulkan/Pass.hpp>
 
+#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <print>
@@ -115,6 +116,52 @@ namespace runner::tests
             {
             }
         };
+
+        // Renders on the GPU, so it runs only where asked to: RUNNER_TEST_GPU=1.
+        bool IsGPURequested()
+        {
+            const char* value = std::getenv("RUNNER_TEST_GPU");
+            return value && std::string_view(value) == "1";
+        }
+
+        const TestCase Timing("Offscreen frames report the GPU time they take", []
+        {
+            if (!IsGPURequested())
+            {
+                std::println("skip: set RUNNER_TEST_GPU=1 to render");
+                return;
+            }
+            std::string failure;
+            auto backend = render::VulkanRenderer::Create(nullptr, false, failure);
+            if (!backend)
+            {
+                std::println("skip: no Vulkan device: {}", failure);
+                return;
+            }
+            const auto renderer = std::make_unique<render::Renderer>(std::move(backend));
+            const render::Extent size{ 640, 480 };
+            const render::TargetHandle target = renderer->CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
+            RUNNER_CHECK(renderer->GetFrameTime().count() == 0);
+            // Slots are measured as they are reused, so more frames than are in flight.
+            for (int frame = 0; frame < 8; frame++)
+            {
+                renderer->BeginPass(target, {}, size, true);
+                renderer->Clear({ .Color = true, .ColorValue = { 0.0f, 0.5f, 1.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
+                renderer->Present(target, size);
+            }
+            renderer->Finish();
+            if (renderer->GetCapabilities().FrameTiming)
+            {
+                const auto measured = renderer->GetFrameTime();
+                std::println("GPU frame time: {} ns", measured.count());
+                RUNNER_CHECK(measured.count() > 0 && measured < std::chrono::milliseconds(100));
+            }
+            else
+            {
+                std::println("skip: the device keeps no timestamps");
+            }
+            renderer->DestroyTarget(target);
+        });
 
         const TestCase Present("Frames are presented into a window", []
         {

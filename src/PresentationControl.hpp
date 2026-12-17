@@ -93,6 +93,8 @@ namespace runner
         void SetVerticalSync(bool on) noexcept override;
         /// @copydoc Presentation::SetFrameLimit
         void SetFrameLimit(std::uint32_t framesPerSecond) noexcept override;
+        /// @copydoc Presentation::SetFrameBudget
+        void SetFrameBudget(std::uint32_t percent) noexcept override;
         /// @copydoc Presentation::IsHDRAvailable
         bool IsHDRAvailable() const noexcept override;
         /// @copydoc Presentation::SetHDROutput
@@ -139,6 +141,7 @@ namespace runner
         std::atomic<std::uint32_t> renderPercent{ 0 };
         /// Requested frame rate or a sentinel for unlimited or display pacing.
         std::atomic<std::uint32_t> frameLimit{ 0 };
+        std::atomic<std::uint32_t> frameBudget{ 0 };            ///< Requested share of the GPU's time in percent, zero for none.
         std::atomic<bool> hdrOn{ false };                       ///< User request retained across display changes.
         std::atomic<HDRGrading> hdrGrading{ HDRGrading::None }; ///< Requested conversion from SDR to HDR.
         /// What the renderer was last handed.

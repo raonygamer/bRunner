@@ -433,13 +433,19 @@ namespace runner::d3d
     {
         using Clock = std::chrono::steady_clock;
         const std::uint32_t limit = frameLimit.load(std::memory_order_relaxed);
+        const std::uint32_t budget = frameBudget.load(std::memory_order_relaxed);
         const Clock::time_point now = Clock::now();
-        if (limit == 0)
+        std::chrono::nanoseconds period(limit ? 1'000'000'000ull / limit : 0);
+        // The GPU time of recent frames, stretched so that the GPU idles for the rest; none until measured.
+        if (budget)
+        {
+            period = std::max(period, gpu.GetFrameTime() * 100 / budget);
+        }
+        if (period.count() == 0)
         {
             nextSwap = now;
             return;
         }
-        const std::chrono::nanoseconds period(1'000'000'000ull / limit);
         nextSwap += period;
         // After a stall, such as a load, from now rather than catching up.
         if (nextSwap < now - period)

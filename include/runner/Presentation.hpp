@@ -205,6 +205,14 @@ namespace runner
         /// it draws.
         virtual void RepeatFrame() = 0;
 
+        /// The most of its time the GPU spends on the title's frames, from its next frame on, as well as
+        /// SetFrameLimit's cap: each frame takes at least its GPU time divided by this share, so that the rate
+        /// follows what the scene costs. Where the renderer cannot time its frames, frames follow the display's
+        /// rate instead, unless SetFrameLimit sets one.
+        ///
+        /// @param percent Share of the GPU's time, 1 to 100, or zero for no budget.
+        virtual void SetFrameBudget(std::uint32_t percent) noexcept = 0;
+
     protected:
         /// Leaves shutdown of presentation services to the host.
         ~Presentation() = default;

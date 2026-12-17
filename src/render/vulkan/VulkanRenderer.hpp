@@ -36,6 +36,15 @@ namespace runner::render
         /// Maximum number of submitted frames before a slot must be reused.
         static constexpr std::uint32_t FramesInFlight = 2;
 
+        /// A slot's frame timestamps, in the order of its query pool entries.
+        enum Timestamp : std::uint32_t
+        {
+            UploadStart,   ///< Head of the upload commands, submitted before the frame's drawing.
+            FrameStart,    ///< Head of the frame's first drawing commands.
+            FrameEnd,      ///< Tail of the frame's last commands.
+            TimestampCount ///< Entries per slot.
+        };
+
         /// Loads Vulkan and initializes the renderer, using offscreen rendering when presentation is unavailable.
         ///
         /// @param window Destination window, or null for offscreen rendering.
@@ -335,6 +344,8 @@ namespace runner::render
             bool UploadsBegun = false;                  ///< Whether the upload buffer needs to be ended and submitted.
             /// Timeline value signalled by this slot's last submission, zero before first use.
             std::uint64_t Completion = 0;
+            /// Timestamps the slot's last submission wrote, by the Timestamp bit for each.
+            std::uint32_t Timestamps = 0;
             /// Semaphore signalled on acquisition of this frame's swapchain image.
             VkSemaphore Acquired = VK_NULL_HANDLE;
             std::vector<StreamBlock> Stream;               ///< Mapped blocks retained for the next use of this slot.
@@ -408,6 +419,19 @@ namespace runner::render
         ///
         /// @return True if a command buffer is ready, false after device, wait or recording failure.
         bool EnsureFrame();
+        /// Resets and writes one of the current slot's timestamps, where timing is available.
+        ///
+        /// @param commands Command buffer outside any rendering, at the point to time.
+        /// @param which Entry to write.
+        /// @param stage Stage after whose work the time is taken.
+        void WriteTimestamp(VkCommandBuffer commands, Timestamp which, VkPipelineStageFlagBits stage);
+        /// Reports the GPU time of a completed slot's frame to the abstraction.
+        ///
+        /// Frames the GPU began before the last one ended count from that end, so that a timestamp at the head
+        /// of the queue, taken while earlier work still drains, adds nothing twice.
+        ///
+        /// @param slot Slot whose submission has completed.
+        void MeasureFrame(FrameSlot& slot);
         /// Checks mandatory device extensions and the associated feature bits.
         ///
         /// @param candidate Physical device to test.
@@ -598,7 +622,12 @@ namespace runner::render
         VkQueue queue = VK_NULL_HANDLE;   ///< Submission queue shared by transfers, draws and presentation.
         /// Completion semaphore for slot reuse and deferred resource destruction.
         VkSemaphore timeline = VK_NULL_HANDLE;
-        std::uint64_t submitted = 0; ///< Most recent timeline value submitted to the graphics queue.
+        /// Each slot's frame timestamps, at Timestamp offsets from the slot's first; null without timing.
+        VkQueryPool timestamps = VK_NULL_HANDLE;
+        std::uint64_t timestampMask = 0; ///< Bits the graphics queue's timestamps keep.
+        double timestampPeriod = 0;      ///< Nanoseconds per timestamp tick.
+        std::uint64_t lastFrameEnd = 0;  ///< Tick at which the last measured frame's work ended, zero before one.
+        std::uint64_t submitted = 0;     ///< Most recent timeline value submitted to the graphics queue.
         /// Frame resources indexed cyclically by playback frame number.
         std::array<FrameSlot, FramesInFlight> slots;
         FrameSlot* frame = nullptr; ///< Current recording slot, null between submissions until the next use.

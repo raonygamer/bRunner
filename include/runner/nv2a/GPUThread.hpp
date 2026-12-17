@@ -8,6 +8,7 @@
 #include <bjit/guest/Memory.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -43,6 +44,15 @@ namespace runner::nv2a
         /// Preserves the worker's references to its queue and progress state.
         GPUThread& operator=(const GPUThread&) = delete;
 
+        /// Reports the GPU time recent frames took, as the renderer measures it.
+        ///
+        /// @return Smoothed busy time per frame, zero when unknown.
+        /// @note Callable from any thread.
+        std::chrono::nanoseconds GetFrameTime() const noexcept
+        {
+            return gpu.GetRenderer().GetFrameTime();
+        }
+
         /// Submits a sequence of push buffer methods, retaining an incomplete final method for the next call.
         ///
         /// @param words Title method words, safe to reuse on return.
@@ -66,7 +76,7 @@ namespace runner::nv2a
         /// Closes the active render pass and delivers a marker to a registered observer on playback.
         ///
         /// @param observer Recipient registered through the renderer until all submitted work has drained.
-        /// @param data Opaque value bytes copied before returning. No marker is sent outside a pass.
+        /// @param data Opaque value bytes copied before returning. No marker is sent before the frame's first pass.
         void MarkPass(render::PassObserver& observer, std::span<const std::byte> data);
         /// Requests that the next presentation keep the previous frame on display.
         void RepeatFrame();

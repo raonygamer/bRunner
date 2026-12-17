@@ -75,6 +75,11 @@
     X(vkEndCommandBuffer)                 \
     X(vkCreateSemaphore)                  \
     X(vkDestroySemaphore)                 \
+    X(vkCreateQueryPool)                  \
+    X(vkDestroyQueryPool)                 \
+    X(vkCmdResetQueryPool)                \
+    X(vkCmdWriteTimestamp)                \
+    X(vkGetQueryPoolResults)              \
     X(vkCreateImage)                      \
     X(vkDestroyImage)                     \
     X(vkGetImageMemoryRequirements)       \

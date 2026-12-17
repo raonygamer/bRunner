@@ -189,9 +189,23 @@ namespace runner
         ApplyFrameLimit();
     }
 
+    void PresentationControl::SetFrameBudget(std::uint32_t percent) noexcept
+    {
+        frameBudget.store(percent, std::memory_order_relaxed);
+        ApplyFrameLimit();
+    }
+
     void PresentationControl::ApplyFrameLimit() noexcept
     {
         std::uint32_t limit = uncapped ? 0 : frameLimit.load(std::memory_order_relaxed);
+        std::uint32_t budget = uncapped ? 0 : frameBudget.load(std::memory_order_relaxed);
+        // Untimed frames follow the display instead, unless a rate is set.
+        if (budget && !renderer.GetCapabilities().FrameTiming)
+        {
+            budget = 0;
+            limit = limit ? limit : RefreshRateLimit;
+        }
+        direct3D.SetFrameBudget(budget);
         if (limit == RefreshRateLimit)
         {
             // None where the rate is unknown, as without a window.

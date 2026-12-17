@@ -53,6 +53,14 @@ namespace runner::d3d
             device.SetFrameLimit(framesPerSecond);
         }
 
+        /// Sets, from any thread, the most of its time the GPU spends on the title's frames.
+        ///
+        /// @param percent Share of the GPU's time, 1 to 100, or zero for no budget.
+        void SetFrameBudget(std::uint32_t percent) noexcept
+        {
+            device.SetFrameBudget(percent);
+        }
+
         /// Pauses or releases the swapping thread at its next wait.
         ///
         /// @note May be called from any thread. Release the hold before stopping the title.

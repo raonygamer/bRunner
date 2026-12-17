@@ -36,6 +36,8 @@ namespace runner::render
         bool RayQueries = false;        ///< Inline triangle queries and sampled depth are available to observer programs.
         bool SampleShading = false;     ///< Fragment programs can evaluate individual samples.
         std::uint32_t SampleCounts = 1; ///< Bitwise union of counts supported by both colour and depth attachments.
+        /// Whether the backend measures the GPU time of its frames, as Renderer::GetFrameTime reports.
+        bool FrameTiming = false;
     };
 
     /// Pixel storage shared by textures, render targets and pipeline descriptions.

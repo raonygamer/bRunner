@@ -4,6 +4,9 @@
 #include <runner/render/PassObserver.hpp>
 #include <runner/render/RenderTypes.hpp>
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -137,14 +140,37 @@ namespace runner::render
             return frameIndex;
         }
 
+        /// The time the GPU recently spent on a frame, smoothed over a few frames, where the backend reports
+        /// Capabilities::FrameTiming.
+        ///
+        /// @return Busy time per frame, or zero before the first measured frame and without timing.
+        /// @note Callable from any thread while the backend lives.
+        std::chrono::nanoseconds GetFrameTime() const noexcept
+        {
+            return std::chrono::nanoseconds(frameTime.load(std::memory_order_relaxed));
+        }
+
     protected:
         /// Starts the backend at frame zero.
         Backend() = default;
+
+        /// Publishes the GPU time measured for a finished frame, which GetFrameTime smooths.
+        ///
+        /// @param measured Busy time of one frame, on the playback thread.
+        void ReportFrameTime(std::chrono::nanoseconds measured) noexcept
+        {
+            // An eighth of each frame: steady under the usual jitter, settled within a few dozen frames.
+            const std::int64_t previous = frameTime.load(std::memory_order_relaxed);
+            const std::int64_t next = previous ? previous + (measured.count() - previous) / 8 : measured.count();
+            frameTime.store(std::max<std::int64_t>(next, 1), std::memory_order_relaxed);
+        }
 
     private:
         /// Allows playback to advance the frame count after the frame-end callbacks.
         friend class Renderer;
 
         std::uint64_t frameIndex = 0; ///< The frames presented, which Renderer counts.
+        /// Smoothed GPU nanoseconds per frame, zero until measured; written on the playback thread.
+        std::atomic<std::int64_t> frameTime{ 0 };
     };
 }

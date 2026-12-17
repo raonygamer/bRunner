@@ -455,6 +455,9 @@ namespace runner::render
             };
             vulkan->vkBeginCommandBuffer(frame->Uploads, &begin);
             frame->UploadsBegun = true;
+            if (timestamps)
+                vulkan->vkCmdResetQueryPool(frame->Uploads, timestamps, static_cast<std::uint32_t>(frame - slots.data()) * TimestampCount + UploadStart, 1);
+            WriteTimestamp(frame->Uploads, UploadStart, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
         }
         return frame->Uploads;
     }
