@@ -136,9 +136,11 @@ namespace runner::tests
             gpu.DetachScene(borders);
             renderer.MarkPass(borders, { &value, 1 });
             RUNNER_CHECK(!renderer.GetCurrentPass());
-            value = std::byte{};
-            renderer.MarkPass(borders, {});
+            // Nothing has drawn since, so a second marker refers to the same pass.
+            renderer.MarkPass(borders, { &value, 1 });
             gpu.Present(Color(0x80100000));
+            // The next frame has no pass to mark yet.
+            renderer.MarkPass(borders, { &value, 1 });
             // Rebinding the same surfaces does not split the next frame's pass.
             gpu.SetSurfaces(Color(0x80100000), depth);
             gpu.Clear({ .Color = true, .Area = { 0, 0, 640, 480 } });
@@ -159,6 +161,7 @@ namespace runner::tests
                 "scene 0",
                 "pass 2",
                 "end 2",
+                "marker 2",
                 "marker 2",
                 "present",
                 "frame end 0",

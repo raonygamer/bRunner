@@ -172,8 +172,11 @@ namespace runner::render
         SceneInfo BeforeInterface(TargetHandle source, Extent size, SceneSample sample = {});
         /// Closes the active render pass and delivers a marker to a registered observer on playback.
         ///
+        /// Between passes the marker refers to the frame's last ended pass, whose attachments nothing has drawn to
+        /// since. Before the frame's first pass no marker is sent.
+        ///
         /// @param observer Recipient registered through the renderer until all submitted work has drained.
-        /// @param data Opaque value bytes copied before returning. No marker is sent outside a pass.
+        /// @param data Opaque value bytes copied before returning.
         void MarkPass(PassObserver& observer, std::span<const std::byte> data);
 
         /// Ends any open pass and binds targets for the next one, opening the frame if necessary.
@@ -407,6 +410,14 @@ namespace runner::render
             std::span<const std::byte> Data{}; ///< Snapshot in the recording batch's arena.
         };
 
+        /// Delivers a marker for a pass that has already ended, with no draws since.
+        struct MarkCommand
+        {
+            PassInfo Pass;                     ///< The frame's last ended pass.
+            PassObserver* Observer;            ///< Recipient of the marker.
+            std::span<const std::byte> Data{}; ///< Snapshot in the recording batch's arena.
+        };
+
         /// Replaces selected parts of the active attachments.
         struct ClearCommand
         {
@@ -438,7 +449,7 @@ namespace runner::render
         };
 
         /// One operation in the ordered stream from recording to playback.
-        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, SceneInfo, ClearCommand, DrawCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand>;
+        using Command = std::variant<CreateTargetCommand, DestroyTargetCommand, CreateShaderCommand, DestroyShaderCommand, PrepareFallbackCommand, CreateTextureCommand, UpdateTextureCommand, DestroyTextureCommand, CreateBufferCommand, UpdateBufferCommand, DestroyBufferCommand, BeginPassCommand, EndPassCommand, SceneInfo, ClearCommand, DrawCommand, PresentCommand, AddObserverCommand, RemoveObserverCommand, MarkCommand>;
 
         /// Unit of work transferred to the render thread with storage retained for reuse.
         struct Batch
@@ -552,6 +563,7 @@ namespace runner::render
         std::optional<HDROutput> hdrOutput;       ///< Requested HDR mapping, absent for SDR output.
         std::uint32_t passCount = 0;              ///< Next zero-based pass index in the current recording frame.
         std::optional<PassInfo> pass;             ///< Pass currently accepting recorded clears and draws.
+        std::optional<PassInfo> closed;           ///< The current frame's last closed pass, while nothing has drawn since.
         std::uint32_t nextTarget = 1;             ///< Next unused target identifier, including internal presentation targets.
         std::uint32_t nextShader = 1;             ///< Next unused shader identifier, reserving zero for absence.
         std::uint32_t nextTexture = 1;            ///< Next unused texture identifier, reserving zero for absence.

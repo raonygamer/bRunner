@@ -100,7 +100,8 @@ namespace runner::render
         }
 
         /// Receives the completed attachments and the marker bytes sent specifically to this observer.
-        /// Runs after PassEnd, between passes. The data expires on return.
+        /// Runs after PassEnd, between passes. Markers sent with no draws in between share one pass. The data expires
+        /// on return.
         virtual void MarkedPass(Backend&, const PassInfo&, std::span<const std::byte>)
         {
         }
