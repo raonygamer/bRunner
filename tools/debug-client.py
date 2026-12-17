@@ -24,7 +24,7 @@ def value(text):
 
 def request(port, command, arguments, timeout=3.0):
     """Return the HTTP status and decoded result without retrying a mutation."""
-    if not re.fullmatch("[a-z]+", command) or not 1 <= port <= 65535:
+    if not re.fullmatch(r"[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?", command) or not 1 <= port <= 65535:
         raise ValueError("invalid command or port")
     token = os.environ.get("BRUNNER_DEBUG_TOKEN", "")
     if not 32 <= len(token) <= 256 or any(not 33 <= ord(c) <= 126 for c in token):
