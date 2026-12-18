@@ -285,6 +285,11 @@ namespace runner::render
         Format ColorFormat = Format::Unknown; ///< Format of the pass colour target, Unknown if absent.
         Format DepthFormat = Format::Unknown; ///< Format of the pass depth target, Unknown if absent.
         std::uint8_t Samples = 1;             ///< Raster sample count of the active attachments.
+        /// Format of the pass material target. The backend matches it to the pass, as it does Samples.
+        Format MaterialFormat = Format::Unknown;
+        /// Bits zero through three enable writes to the material target's channels. Zero leaves it unchanged, so a
+        /// program without a second output can draw in a pass that has one.
+        std::uint8_t MaterialWriteMask = 0;
 
         /// Compares pipeline cache keys.
         ///

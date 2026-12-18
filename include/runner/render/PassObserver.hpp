@@ -48,6 +48,8 @@ namespace runner::render
         std::uint32_t Index = 0; ///< Zero-based pass number within the frame.
         TargetHandle Color;      ///< Colour attachment, zero if absent.
         TargetHandle Depth;      ///< Depth or depth-stencil attachment, zero if absent.
+        /// Second colour attachment for material channels, zero if absent. See Renderer::SetMaterialTarget().
+        TargetHandle Material;
         Extent Size;             ///< Drawable area of the pass in target pixels.
         bool BackBuffer = false; ///< Whether this pass writes the target the title presents.
         SceneSample Sample = {}; ///< Sampling of depth-tested world draws. Empty for other targets.

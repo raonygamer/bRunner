@@ -133,6 +133,16 @@ namespace runner::render::vulkan
                 result.DepthSamples = { samples.Image, samples.SampleView, result.Depth.Format };
             }
         }
+        if (ended.Material)
+        {
+            const auto found = renderer->targets.find(ended.Material.Value);
+            if (found != renderer->targets.end() && found->second.Description.Size == ended.Size)
+            {
+                auto& material = found->second;
+                renderer->Transition(material, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                result.Material = { material.Image, material.SampleView, renderer->VulkanFormat(material.Description.PixelFormat) };
+            }
+        }
         if (readColour)
         {
             const auto* copy = renderer->CopyOf(target);
@@ -193,13 +203,16 @@ namespace runner::render::vulkan
         const auto size = destination.Size;
         const VkViewport viewport{ 0, 0, static_cast<float>(size.Width), static_cast<float>(size.Height), 0, 1 };
         const VkRect2D scissor{ {}, { size.Width, size.Height } };
-        renderer.BeginPass(destination);
+        // The observer's pipeline has the colour attachment alone.
+        auto colour = destination;
+        colour.Material = {};
+        renderer.BeginPass(colour);
         vk.vkCmdBindPipeline(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
         vk.vkCmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &descriptors, 0, nullptr);
         vk.vkCmdSetViewport(Commands, 0, 1, &viewport);
         vk.vkCmdSetScissor(Commands, 0, 1, &scissor);
         vk.vkCmdDraw(Commands, 3, 1, 0, 0);
-        renderer.EndPass(destination);
+        renderer.EndPass(colour);
         renderer.boundPipeline = VK_NULL_HANDLE;
         renderer.boundTextureSet = VK_NULL_HANDLE;
         renderer.boundUniformSet = VK_NULL_HANDLE;

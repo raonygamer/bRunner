@@ -598,7 +598,7 @@ namespace runner::render
             };
             DepthStencil = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
             const BlendState& blend = description.Blend;
-            Attachment = {
+            Attachments[0] = {
                 .blendEnable = blend.Enable ? VK_TRUE : VK_FALSE,
                 .srcColorBlendFactor = VulkanBlendFactor(blend.SourceColor),
                 .dstColorBlendFactor = VulkanBlendFactor(blend.DestinationColor),
@@ -609,17 +609,19 @@ namespace runner::render
                 .colorWriteMask = blend.WriteMask,
             };
             const bool color = description.ColorFormat != Format::Unknown;
+            const std::uint32_t colors = color ? (description.MaterialFormat != Format::Unknown ? 2u : 1u) : 0u;
+            Attachments[1] = { .colorWriteMask = description.MaterialWriteMask };
             ColorBlend = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-                .attachmentCount = color ? 1u : 0u,
-                .pAttachments = &Attachment,
+                .attachmentCount = colors,
+                .pAttachments = Attachments.data(),
             };
-            ColorFormat = format(description.ColorFormat);
+            ColorFormats = { format(description.ColorFormat), format(description.MaterialFormat) };
             const VkFormat depthFormat = format(description.DepthFormat);
             Rendering = {
                 .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-                .colorAttachmentCount = color ? 1u : 0u,
-                .pColorAttachmentFormats = &ColorFormat,
+                .colorAttachmentCount = colors,
+                .pColorAttachmentFormats = ColorFormats.data(),
                 .depthAttachmentFormat = depthFormat,
                 .stencilAttachmentFormat = description.DepthFormat == Format::Depth24Stencil8 ? depthFormat : VK_FORMAT_UNDEFINED,
             };
@@ -681,11 +683,12 @@ namespace runner::render
         VkPipelineMultisampleStateCreateInfo Multisample{}; ///< Single-sample rasterization settings.
         /// Base record for the dynamically specified depth and stencil tests.
         VkPipelineDepthStencilStateCreateInfo DepthStencil{};
-        /// Colour and alpha blending and write mask for the single colour target.
-        VkPipelineColorBlendAttachmentState Attachment{};
-        /// Blend configuration pointing to Attachment when a colour target is present.
+        /// Colour blending and write mask for the colour target, and the write mask for the material target.
+        std::array<VkPipelineColorBlendAttachmentState, 2> Attachments{};
+        /// Blend configuration pointing to Attachments when a colour target is present.
         VkPipelineColorBlendStateCreateInfo ColorBlend{};
-        VkFormat ColorFormat = VK_FORMAT_UNDEFINED; ///< Native colour format referenced by Rendering.
+        /// Native colour and material formats referenced by Rendering.
+        std::array<VkFormat, 2> ColorFormats{ VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };
         /// Dynamic rendering formats for colour, depth and any stencil aspect.
         VkPipelineRenderingCreateInfo Rendering{};
     };
@@ -794,6 +797,8 @@ namespace runner::render
         key.ColorFormat = description.ColorFormat;
         key.DepthFormat = description.DepthFormat;
         key.Samples = description.Samples;
+        key.MaterialFormat = description.MaterialFormat;
+        key.MaterialWriteMask = description.MaterialWriteMask;
         const auto [it, inserted] = outputLibraries.try_emplace(key);
         if (inserted)
         {

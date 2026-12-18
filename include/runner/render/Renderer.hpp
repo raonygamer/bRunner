@@ -21,6 +21,7 @@
 #include <optional>
 #include <span>
 #include <thread>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -108,6 +109,14 @@ namespace runner::render
         ///
         /// @param target Handle to retire, ignored if zero.
         void DestroyTarget(TargetHandle target);
+        /// Adds a second colour attachment to the passes that begin afterwards with a colour target and this depth
+        /// target. Draws write it only through PipelineDescription::MaterialWriteMask. Up to MaterialDepths depth
+        /// targets carry one each; further associations are ignored.
+        ///
+        /// @param depth Depth target whose passes carry the material.
+        /// @param material Colour target with the depth target's size and samples, or zero to stop attaching one.
+        /// @note Clear the association before destroying either target.
+        void SetMaterialTarget(TargetHandle depth, TargetHandle material) noexcept;
 
         /// Records a shader whose SPIR-V entry point is main.
         ///
@@ -334,6 +343,9 @@ namespace runner::render
         }
 
     private:
+        /// @param depth Depth target of a pass.
+        /// @return Its material target, zero if none.
+        TargetHandle MaterialOf(TargetHandle depth) const noexcept;
         /// Associates a new target handle with its requested storage during playback.
         struct CreateTargetCommand
         {
@@ -586,6 +598,9 @@ namespace runner::render
         std::uint32_t passCount = 0;              ///< Next zero-based pass index in the current recording frame.
         std::optional<PassInfo> pass;             ///< Pass currently accepting recorded clears and draws.
         std::optional<PassInfo> closed;           ///< The current frame's last closed pass, while nothing has drawn since.
+        static constexpr std::size_t MaterialDepths = 4; ///< Depth targets that can carry a material target.
+        /// Material target of each depth target's passes, empty entries with a zero depth.
+        std::array<std::pair<TargetHandle, TargetHandle>, MaterialDepths> materials{};
         std::uint32_t nextTarget = 1;             ///< Next unused target identifier, including internal presentation targets.
         std::uint32_t nextShader = 1;             ///< Next unused shader identifier, reserving zero for absence.
         std::uint32_t nextTexture = 1;            ///< Next unused texture identifier, reserving zero for absence.

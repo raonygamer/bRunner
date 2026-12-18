@@ -305,10 +305,11 @@ namespace runner::render
             {
                 return link ? pipelines->Linked(pipelineKey) : pipelines->Pipeline(pipelineKey, !fallbackGiven);
             };
-            if (description.Samples == rasterSamples)
+            if (description.Samples == rasterSamples && description.MaterialFormat == materialFormat)
                 return pipeline(description);
             auto pipelineKey = description;
             pipelineKey.Samples = rasterSamples;
+            pipelineKey.MaterialFormat = materialFormat;
             return pipeline(pipelineKey);
         };
         VkPipeline drawPipeline = fallbackGiven && fallbackAlways ? VK_NULL_HANDLE : select(call.Pipeline, false);

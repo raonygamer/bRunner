@@ -43,7 +43,7 @@ namespace runner::render::vulkan
 
         /// Blends a full-screen triangle into the original colour attachment with the observer's pipeline.
         ///
-        /// @param pipeline Dynamic rendering pipeline matching ColourFormat and Samples. No depth attachment.
+        /// @param pipeline Dynamic rendering pipeline matching ColourFormat and Samples. No depth or material attachment.
         /// @param layout Layout for the single descriptor set.
         /// @param descriptors Set zero for the triangle's shaders.
         void Draw(VkPipeline pipeline, VkPipelineLayout layout, VkDescriptorSet descriptors) const;
@@ -86,6 +86,7 @@ namespace runner::render::vulkan
         Input Colour;                                          ///< Optional snapshot, empty by default.
         Input Depth;                                           ///< Resolved depth, empty for a colour-only pass.
         Input DepthSamples;                                    ///< Original samples when the device permits reading multisample depth.
+        Input Material;                                        ///< Resolved material target, empty when the pass has none.
 
     private:
         /// Only Open may bind a pass to a renderer.

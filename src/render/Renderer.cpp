@@ -44,7 +44,8 @@ namespace runner::render
         };
         mix(description.VertexShader.Value | std::uint64_t{ description.FragmentShader.Value } << 32);
         mix(static_cast<std::uint64_t>(description.PrimitiveTopology) | std::uint64_t{ description.AttributeCount } << 8 | std::uint64_t{ description.BindingCount } << 16 |
-            static_cast<std::uint64_t>(description.ColorFormat) << 24 | static_cast<std::uint64_t>(description.DepthFormat) << 32 | std::uint64_t{ description.Samples } << 40);
+            static_cast<std::uint64_t>(description.ColorFormat) << 24 | static_cast<std::uint64_t>(description.DepthFormat) << 32 | std::uint64_t{ description.Samples } << 40 |
+            static_cast<std::uint64_t>(description.MaterialFormat) << 48 | std::uint64_t{ description.MaterialWriteMask } << 56);
         for (std::uint32_t i = 0; i < description.AttributeCount; i++)
         {
             const VertexAttribute& attribute = description.Attributes[i];
@@ -252,11 +253,29 @@ namespace runner::render
             .Index = passCount++,
             .Color = color,
             .Depth = depth,
+            .Material = color && depth ? MaterialOf(depth) : TargetHandle{},
             .Size = size,
             .BackBuffer = backBuffer,
             .Sample = sample,
         };
         Record(BeginPassCommand{ *pass, resolve });
+    }
+
+    void Renderer::SetMaterialTarget(TargetHandle depth, TargetHandle target) noexcept
+    {
+        if (!depth)
+            return;
+        auto* entry = std::ranges::find(materials, depth, &std::pair<TargetHandle, TargetHandle>::first);
+        if (entry == materials.end())
+            entry = std::ranges::find(materials, TargetHandle{}, &std::pair<TargetHandle, TargetHandle>::first);
+        if (entry != materials.end())
+            *entry = target ? std::pair{ depth, target } : std::pair<TargetHandle, TargetHandle>{};
+    }
+
+    TargetHandle Renderer::MaterialOf(TargetHandle depth) const noexcept
+    {
+        const auto entry = std::ranges::find(materials, depth, &std::pair<TargetHandle, TargetHandle>::first);
+        return entry == materials.end() ? TargetHandle{} : entry->second;
     }
 
     void Renderer::EndPass()

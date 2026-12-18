@@ -1347,7 +1347,7 @@ namespace runner::render
 
     void VulkanRenderer::BeginRendering()
     {
-        VkRenderingAttachmentInfo color{ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+        std::array<VkRenderingAttachmentInfo, 2> colors{ { { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO }, { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO } } };
         VkRenderingAttachmentInfo depth{ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
         const auto find = [this](TargetHandle handle) -> Target*
         {
@@ -1356,6 +1356,7 @@ namespace runner::render
         };
         auto* output = find(pass->Color);
         auto* zeta = find(pass->Depth);
+        auto* material = output ? find(pass->Material) : nullptr;
         const bool hasColor = output != nullptr;
         const bool hasDepth = zeta != nullptr;
         const bool hasStencil = zeta && zeta->Description.PixelFormat == Format::Depth24Stencil8;
@@ -1364,6 +1365,9 @@ namespace runner::render
             rasterSamples = output->Description.Samples;
         if (zeta)
             rasterSamples = !output || zeta->Description.Samples == rasterSamples ? zeta->Description.Samples : 1;
+        if (material && (material->Description.Samples != rasterSamples || material->Description.Size.Width < pass->Size.Width || material->Description.Size.Height < pass->Size.Height))
+            material = nullptr;
+        materialFormat = material ? material->Description.PixelFormat : Format::Unknown;
         const auto bind = [this](Target& target, VkRenderingAttachmentInfo& info, VkImageLayout layout, VkResolveModeFlagBits mode)
         {
             Transition(target, layout);
@@ -1383,15 +1387,17 @@ namespace runner::render
             }
         };
         if (output)
-            bind(*output, color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_AVERAGE_BIT);
+            bind(*output, colors[0], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_AVERAGE_BIT);
+        if (material)
+            bind(*material, colors[1], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_AVERAGE_BIT);
         if (zeta)
             bind(*zeta, depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_SAMPLE_ZERO_BIT);
         const VkRenderingInfo renderingInfo{
             .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
             .renderArea = { { 0, 0 }, { pass->Size.Width, pass->Size.Height } },
             .layerCount = 1,
-            .colorAttachmentCount = hasColor ? 1u : 0u,
-            .pColorAttachments = hasColor ? &color : nullptr,
+            .colorAttachmentCount = hasColor ? (material ? 2u : 1u) : 0u,
+            .pColorAttachments = hasColor ? colors.data() : nullptr,
             .pDepthAttachment = hasDepth ? &depth : nullptr,
             .pStencilAttachment = hasStencil ? &depth : nullptr,
         };

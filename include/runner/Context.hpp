@@ -168,7 +168,7 @@ namespace runner
     {
         /// Raised whenever a field is added or changes meaning; a module refuses a context
         /// whose version it was not built for.
-        static constexpr std::uint32_t CurrentVersion = 34;
+        static constexpr std::uint32_t CurrentVersion = 35;
 
         std::uint32_t Version = CurrentVersion; ///< The CurrentVersion bRunner was built with.
         RunnerOptions Options;                  ///< How bRunner was asked to run.
