@@ -156,7 +156,7 @@ An image is read where it is, a file at a time as the game asks, as the console 
 
 - It opens a window, titled with the release once the game boots, or renders offscreen where there is no display.
 - The console reports a widescreen TV, so the game draws its picture for 16:9, as BLACK does on a console set to widescreen. bRunner shows it at 16:9, fitted to the window.
-- It plays the title's sound on the default audio device. While the game shows no frames, paused or stalled, its sound pauses too, rather than its streams running dry and repeating.
+- It plays the title's sound on the default audio device, its 3D sounds placed as the console's library places them, by distance, direction and Doppler shift. While the game shows no frames, paused or stalled, its sound pauses too, rather than its streams running dry and repeating.
 - If the game reaches something not implemented yet, it stops and reports where.
 
 ### Options

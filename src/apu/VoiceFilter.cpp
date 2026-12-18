@@ -58,6 +58,36 @@ namespace runner::apu
         }
     }
 
+    // The pole of y = x + a (y' - x) whose power gain at the reference is the level's
+    // (DSOUND 0x220EC2), rounded down to the register's 16-bit fraction.
+    void HFFilter::Set(std::int32_t level, float reference, float rate) noexcept
+    {
+        if (level == solvedLevel && reference == solvedReference && rate == solvedRate)
+        {
+            return;
+        }
+        solvedLevel = level;
+        solvedReference = reference;
+        solvedRate = rate;
+        if (level >= 0 || !(reference > 0) || !(rate > 0))
+        {
+            pole = 0;
+            return;
+        }
+        constexpr double Pi = 3.14159265358979323846;
+        constexpr double Largest = 65535.0 / 65536.0;
+        const double c = std::cos(2 * Pi * reference / rate);
+        const double g = std::pow(10.0, std::max(level, -10000) / 1000.0);
+        const double root = std::sqrt(std::max(2 * g * (1 - c) - g * g * (1 - c * c), 0.0));
+        const double a = (1 - g * c - root) / (1 - g);
+        pole = a >= 1 ? float(Largest) : float(std::floor(std::max(a, 0.0) * 65536) / 65536);
+    }
+
+    void HFFilter::Reset() noexcept
+    {
+        history[0] = history[1] = 0;
+    }
+
     void VoiceFilter::Run(float samples[2], std::uint32_t channelCount) noexcept
     {
         if (!enabled)

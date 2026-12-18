@@ -140,7 +140,7 @@ namespace runner::dsound
                 std::memset(bjit::guest::ToPointer<void>(voice.Data), 0, bytes);
                 bjit::guest::WriteMarks::Note(voice.Data, bytes);
             }
-            voice.Filter.Reset();
+            voice.ResetFilters();
             voice.ForgetDecoded();
             voice.Bytes = voice.PlayLength = voice.LoopLength = bytes;
             voice.PlayStart = voice.LoopStart = 0;
@@ -159,7 +159,7 @@ namespace runner::dsound
             const std::uint32_t flags = frame.GetArgument(3);
             if (!voice.Playing || flags & PlayFromStart)
             {
-                voice.Filter.Reset();
+                voice.ResetFilters();
             }
             if (flags & PlayFromStart)
             {
@@ -267,13 +267,24 @@ namespace runner::dsound
             SetMixBinVolumes(voice, frame.GetArgument(1));
             return OK;
         });
+        // Cones are not reproduced: BLACK keeps them at 360 degrees (0x8EEEF), which attenuate nothing.
         method(symbols::IDirectSoundBuffer_SetAllParameters, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
-            const auto parameters = bjit::guest::Load<layout::Buffer3D>(frame.GetArgument(1));
+            const Address address = frame.GetArgument(1);
+            layout::Buffer3D parameters{};
+            const std::uint32_t size = bjit::guest::Load<std::uint32_t>(address);
+            std::memcpy(&parameters, bjit::guest::ToPointer<const void>(address), std::min<std::uint32_t>(std::max(size, layout::Buffer3DBaseSize), sizeof(parameters)));
             std::copy_n(parameters.Position, 3, voice.Position3D);
+            std::copy_n(parameters.Velocity, 3, voice.Velocity3D);
             voice.MinDistance = parameters.MinDistance;
             voice.MaxDistance = parameters.MaxDistance;
             voice.Mode3D = parameters.Mode;
+            if (size >= sizeof(parameters))
+            {
+                voice.DistanceFactor = parameters.DistanceFactor;
+                voice.RolloffFactor = parameters.RolloffFactor;
+                voice.DopplerFactor = parameters.DopplerFactor;
+            }
             return OK;
         });
         method(symbols::IDirectSoundBuffer_SetRolloffCurve, 4, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
@@ -287,14 +298,25 @@ namespace runner::dsound
             }
             return OK;
         });
-        // The voice keeps its own mix bins; the I3DL2 source's per-voice reverb levels are
-        // not reproduced.
+        // The voice keeps its own mix bins.
         method(symbols::IDirectSoundBuffer_SetOutputBuffer, 2, [](CallFrame&, Buffer&, apu::Voice&) -> std::uint32_t
         {
             return OK;
         });
-        method(symbols::IDirectSoundBuffer_SetI3DL2Source, 3, [](CallFrame&, Buffer&, apu::Voice&) -> std::uint32_t
+        method(symbols::IDirectSoundBuffer_SetI3DL2Source, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
         {
+            const auto source = bjit::guest::Load<layout::I3DL2Source>(frame.GetArgument(1));
+            voice.I3DL2 = {
+                .Direct = source.Direct,
+                .DirectHF = source.DirectHF,
+                .Room = source.Room,
+                .RoomHF = source.RoomHF,
+                .RoomRolloff = source.RoomRolloff,
+                .ObstructionHF = source.ObstructionHF,
+                .ObstructionLFRatio = source.ObstructionLFRatio,
+                .OcclusionHF = source.OcclusionHF,
+                .OcclusionLFRatio = source.OcclusionLFRatio
+            };
             return OK;
         });
     }

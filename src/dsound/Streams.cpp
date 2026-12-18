@@ -70,7 +70,7 @@ namespace runner::dsound
         }
         stream.Packets.clear();
         voice.Packets.clear();
-        voice.Filter.Reset();
+        voice.ResetFilters();
         voice.Position = 0;
         voice.Deactivate();
     }
@@ -193,7 +193,7 @@ namespace runner::dsound
             }
             if (!voice.Active)
             {
-                voice.Filter.Reset();
+                voice.ResetFilters();
             }
             stream.Packets.push_back(packet);
             voice.Packets.push_back({ packet.Buffer, packet.MaxSize });

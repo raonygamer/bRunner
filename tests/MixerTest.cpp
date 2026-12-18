@@ -170,6 +170,110 @@ namespace runner::tests
             RUNNER_CHECK(mixer.FindVoice(7)->Packets.empty());
         });
 
+        const TestCase HFFilterLevel("An HF filter lowers its reference frequency by its level and passes DC", []
+        {
+            apu::HFFilter filter;
+            filter.Set(-600, 5000, 48000);
+            RUNNER_CHECK(filter.IsEnabled());
+            // Steady state of a 5 kHz sine: 10^(-600 / 2000) of its amplitude, within the pole's rounding.
+            constexpr double Pi = 3.14159265358979323846;
+            double in = 0;
+            double out = 0;
+            for (int i = 0; i < 48000; i++)
+            {
+                const float x = float(std::sin(2 * Pi * 5000 * i / 48000));
+                const float y = filter.Run(x, 0);
+                if (i >= 4800)
+                {
+                    in += x * x;
+                    out += y * y;
+                }
+            }
+            RUNNER_CHECK(std::fabs(std::sqrt(out / in) - std::pow(10.0, -0.3)) < 0.01);
+            filter.Reset();
+            float y = 0;
+            for (int i = 0; i < 4800; i++)
+            {
+                y = filter.Run(0.5f, 1);
+            }
+            RUNNER_CHECK(std::fabs(y - 0.5f) < 1e-4f);
+            filter.Set(0, 5000, 48000);
+            RUNNER_CHECK(!filter.IsEnabled() && filter.Run(0.25f, 0) == 0.25f);
+        });
+
+        const TestCase HorizontalDistance("A 3D voice's distance leaves height out, as the library's does", []
+        {
+            apu::Voice voice;
+            voice.Is3D = true;
+            apu::Listener3D listener;
+            voice.Position3D[1] = 100;
+            RUNNER_CHECK(apu::PlaceVoice(voice, listener, false, false).Attenuation == 1);
+            voice.Position3D[0] = 30;
+            voice.Position3D[2] = 40;
+            RUNNER_CHECK(std::fabs(apu::PlaceVoice(voice, listener, false, false).Attenuation - 1.0f / 50) < 1e-6f);
+            // The rolloff factors scale the inverse law: 1 / (1 + 2 (50 - 1)).
+            listener.RolloffFactor = 2;
+            RUNNER_CHECK(std::fabs(apu::PlaceVoice(voice, listener, false, false).Attenuation - 1.0f / 99) < 1e-6f);
+        });
+
+        const TestCase DopplerShift("A 3D voice leaving at half the speed of sound plays an octave down", []
+        {
+            SampleMemory memory(0x1000);
+            if (!memory.Base)
+            {
+                RUNNER_CHECK(memory.Base != 0);
+                return;
+            }
+            apu::Mixer mixer;
+            {
+                const auto lock = mixer.Lock();
+                apu::Voice& voice = mixer.AddVoice(1);
+                voice.Data = memory.Base;
+                voice.Bytes = voice.PlayLength = voice.LoopLength = 0x800;
+                voice.Playing = true;
+                voice.Is3D = true;
+                voice.Position3D[2] = 10;
+                voice.Velocity3D[2] = 171;
+                // The listener's own motion counts against the voice's.
+                mixer.GetListener().Velocity[2] = -171;
+                mixer.GetListener().DopplerFactor = 0.5f;
+            }
+            static_cast<void>(RenderStereo(mixer, 100));
+            const auto lock = mixer.Lock();
+            const apu::Voice& voice = *mixer.FindVoice(1);
+            RUNNER_CHECK(std::fabs(voice.Position - 50.0) < 1e-6);
+            RUNNER_CHECK(apu::PlaceVoice(voice, mixer.GetListener(), false, false).Doppler == -4096);
+        });
+
+        const TestCase PathLossLevel("A path loss lowers a voice's level and keeps its DC", []
+        {
+            SampleMemory memory(0x1000);
+            if (!memory.Base)
+            {
+                RUNNER_CHECK(memory.Base != 0);
+                return;
+            }
+            for (std::uint32_t i = 0; i < 0x400; i++)
+            {
+                bjit::guest::Store<std::int16_t>(memory.Base + i * 2, 16384);
+            }
+            apu::Mixer mixer;
+            {
+                const auto lock = mixer.Lock();
+                apu::Voice& voice = mixer.AddVoice(1);
+                voice.Data = memory.Base;
+                voice.Bytes = voice.PlayLength = voice.LoopLength = 0x800;
+                voice.Playing = true;
+                voice.Looping = true;
+                RUNNER_CHECK(!mixer.SetPathLoss(2, {}));
+                RUNNER_CHECK(mixer.SetPathLoss(1, { .Level = -600, .HFLevel = -2000, .HFReference = 5000 }));
+            }
+            // The first block ramps to the new level; the second holds it.
+            static_cast<void>(RenderStereo(mixer, 256));
+            const std::vector<float> out = RenderStereo(mixer, 256);
+            RUNNER_CHECK(std::fabs(out[2 * 255] - 0.5f * std::pow(10.0f, -0.3f)) < 1e-3f);
+        });
+
         const TestCase SurroundFold("A 5.1 mix folds to stereo as the console's downmix", []
         {
             SampleMemory memory(0x1000);

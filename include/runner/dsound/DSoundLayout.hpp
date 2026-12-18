@@ -122,6 +122,28 @@ namespace runner::dsound::layout
         float MinDistance;              ///< Near distance below which the level stops increasing.
         float MaxDistance;              ///< Far distance at which rolloff stops changing.
         std::uint32_t Mode;             ///< Choice of world-relative, head-relative or disabled positioning.
+        /// Metres per title unit, times the listener's: the first of the Xbox's own fields, present when Size
+        /// covers them. BLACK passes them all (0x8EEAF).
+        float DistanceFactor;
+        float RolloffFactor; ///< Scale of inverse distance attenuation, times the listener's.
+        float DopplerFactor; ///< Scale of the Doppler shift, times the listener's.
+    };
+
+    /// The size of a DS3DBUFFER without the Xbox's factors.
+    constexpr std::uint32_t Buffer3DBaseSize = 0x40;
+
+    /// A source's I3DL2 settings, DSI3DL2BUFFER, levels in hundredths of a decibel.
+    struct I3DL2Source
+    {
+        std::int32_t Direct;        ///< Direct path level.
+        std::int32_t DirectHF;      ///< Direct path level at the listener's HF reference.
+        std::int32_t Room;          ///< Room send level.
+        std::int32_t RoomHF;        ///< Room send level at the HF reference.
+        float RoomRolloff;          ///< How the room send falls with distance.
+        std::int32_t ObstructionHF; ///< What something between source and listener takes from the direct path.
+        float ObstructionLFRatio;   ///< Share of ObstructionHF that low frequencies lose too.
+        std::int32_t OcclusionHF;   ///< What a wall between source and listener takes from both paths.
+        float OcclusionLFRatio;     ///< Share of OcclusionHF that low frequencies lose too.
     };
 
     /// Mixed integer and floating point words describing the room response.
@@ -130,6 +152,8 @@ namespace runner::dsound::layout
         static constexpr std::uint32_t ValueCount = 12; ///< Number of parameters in DSI3DL2LISTENER.
         /// Bits marking room, room HF, reflections and reverb as integer fields.
         static constexpr std::uint32_t IntegerValues = 1u << 0 | 1u << 1 | 1u << 5 | 1u << 7;
+        /// Index of flHFReference, the frequency at which sources' HF levels apply.
+        static constexpr std::uint32_t HFReference = 11;
 
         std::uint32_t Values[ValueCount]; ///< Original words in XDK structure order.
     };
@@ -188,7 +212,9 @@ namespace runner::dsound::layout
     static_assert(sizeof(MediaInfo) == 16);
     static_assert(sizeof(MixBins) == 8 && sizeof(MixBinVolumePair) == 8);
     static_assert(sizeof(FilterDescription) == 24 && offsetof(FilterDescription, Coefficients) == 8);
-    static_assert(sizeof(Buffer3D) == 0x40 && offsetof(Buffer3D, MinDistance) == 0x34 && offsetof(Buffer3D, Mode) == 0x3C);
+    static_assert(sizeof(Buffer3D) == 0x4C && offsetof(Buffer3D, MinDistance) == 0x34 && offsetof(Buffer3D, Mode) == 0x3C);
+    static_assert(offsetof(Buffer3D, DistanceFactor) == Buffer3DBaseSize);
+    static_assert(sizeof(I3DL2Source) == 0x24 && offsetof(I3DL2Source, OcclusionLFRatio) == 0x20);
     static_assert(sizeof(I3DL2Listener) == 48);
     static_assert(sizeof(EffectImageDescription) == 8 && sizeof(EffectMap) == 32);
 }

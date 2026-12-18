@@ -62,4 +62,51 @@ namespace runner::apu
         Channel channels[2];
         bool enabled = false; ///< Whether frames pass through the low-pass sections.
     };
+
+    /// A one-pole low pass set by how far it lowers one frequency: the filter the library sets for an I3DL2
+    /// source's direct path, and a mod's path loss.
+    ///
+    /// @note DSOUND 0x220EC2 solves the pole for a power gain at the reference frequency, as EAX and OpenAL do, and
+    ///       writes it to the voice processor as a 16-bit fraction, which Set keeps.
+    class RUNNER_API HFFilter
+    {
+    public:
+        /// Sets the pole, keeping the filter's history. A level of 0 passes samples unchanged.
+        ///
+        /// @param level Gain at @p reference relative to low frequencies, in hundredths of a decibel, 0 or below.
+        /// @param reference Frequency in hertz at which @p level applies, below half of @p rate.
+        /// @param rate Samples a second the filter runs at.
+        void Set(std::int32_t level, float reference, float rate) noexcept;
+        /// Clears the history without changing the pole.
+        void Reset() noexcept;
+
+        /// @return Whether samples pass through it.
+        bool IsEnabled() const noexcept
+        {
+            return pole != 0;
+        }
+
+        /// Filters one sample.
+        ///
+        /// @param input Unfiltered sample.
+        /// @param channel Channel index, 0 or 1, whose history it uses.
+        /// @return The filtered sample, or @p input while disabled.
+        float Run(float input, std::uint32_t channel) noexcept
+        {
+            if (pole == 0)
+            {
+                return input;
+            }
+            float& last = history[channel];
+            last = input + pole * (last - input);
+            return last;
+        }
+
+    private:
+        float pole = 0;               ///< Share of the last output kept in the next, 0 when disabled.
+        float history[2] = {};        ///< Last output of each channel.
+        std::int32_t solvedLevel = 0; ///< Level the pole was solved for.
+        float solvedReference = 0;    ///< Frequency the pole was solved for.
+        float solvedRate = 0;         ///< Sample rate the pole was solved for.
+    };
 }

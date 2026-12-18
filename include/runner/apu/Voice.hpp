@@ -67,11 +67,42 @@ namespace runner::apu
         std::uint32_t Size = 0;        ///< Encoded bytes remaining available in this submission.
     };
 
-    /// A voice's levels: rows are its channels, or for a mono 3D voice the two ears and the voice itself.
-    constexpr std::uint32_t GainRows = 3;
-    constexpr std::uint32_t LeftEar = 0;  ///< Gain row for the left channel or left-ear response.
-    constexpr std::uint32_t RightEar = 1; ///< Gain row for the right channel or right-ear response.
-    constexpr std::uint32_t DryRow = 2;   ///< Unprocessed mono sample used for non-ear destinations.
+    /// A voice's levels: rows are its channels, or for a mono 3D voice the two ears, the voice itself and its
+    /// direct path.
+    constexpr std::uint32_t GainRows = 4;
+    constexpr std::uint32_t LeftEar = 0;   ///< Gain row for the left channel or left-ear response.
+    constexpr std::uint32_t RightEar = 1;  ///< Gain row for the right channel or right-ear response.
+    constexpr std::uint32_t DryRow = 2;    ///< Mono sample before the direct path's filter, for the other bins.
+    constexpr std::uint32_t DirectRow = 3; ///< Mono sample through the direct path's filter, for the centre.
+
+    /// A 3D voice's DSI3DL2BUFFER: how its environment changes its direct path and its room send, levels in
+    /// hundredths of a decibel.
+    ///
+    /// @note The defaults are the I3DL2 specification's. BLACK sets each 3D voice's at 0x8FDE4 from its voice object,
+    ///       which keeps the defaults its voice set-up gives (0x8F03B to 0x8F072): no object reads or writes them
+    ///       by property, as their property IDs (0x286FC8 to 0x287048) appear nowhere else in the XBE or on the disc.
+    struct I3DL2Source
+    {
+        std::int32_t Direct = 0;        ///< Direct path level.
+        std::int32_t DirectHF = 0;      ///< Direct path level at the listener's HF reference.
+        std::int32_t Room = 0;          ///< Room send level.
+        std::int32_t RoomHF = 0;        ///< Room send level at the HF reference.
+        float RoomRolloff = 0;          ///< How the room send falls with distance.
+        std::int32_t ObstructionHF = 0; ///< What something between voice and listener takes from the direct path.
+        /// Share of ObstructionHF that low frequencies lose too.
+        float ObstructionLFRatio = 0;
+        std::int32_t OcclusionHF = 0;   ///< What a wall between voice and listener takes from both paths.
+        float OcclusionLFRatio = 0.25f; ///< Share of OcclusionHF that low frequencies lose too.
+    };
+
+    /// What a mod takes from a voice on its way to the listener, beyond what the title set: a level, and a level at
+    /// a high frequency through a one-pole low pass, applied to all of the voice's output.
+    struct PathLoss
+    {
+        std::int32_t Level = 0;   ///< Gain in hundredths of a decibel, 0 or below.
+        std::int32_t HFLevel = 0; ///< Further gain at HFReference, in hundredths of a decibel, 0 or below.
+        float HFReference = 5000; ///< Frequency in hertz at which HFLevel applies.
+    };
 
     /// Linear coefficients for mixing one voice into speakers and the room effect.
     struct Gains
@@ -129,6 +160,13 @@ namespace runner::apu
         float MaxDistance = 1e9f; ///< Distance beyond which attenuation stops changing.
         /// Gain samples evenly spaced between the distance bounds, empty for inverse distance.
         std::vector<float> RolloffCurve;
+        float Velocity3D[3] = {}; ///< Source motion in title units a second, for the Doppler shift.
+        float DistanceFactor = 1; ///< Metres per title unit, by which the listener's own is multiplied.
+        float RolloffFactor = 1;  ///< Scale of inverse distance attenuation, by which the listener's is multiplied.
+        float DopplerFactor = 1;  ///< Scale of the Doppler shift, by which the listener's is multiplied.
+        I3DL2Source I3DL2;        ///< The environment's effect on the direct path and the room send.
+        /// What a mod takes from the voice's output, set through Mixer::SetPathLoss.
+        PathLoss Loss;
 
         /// What the mixer keeps between blocks: the last block's levels, which the next ramps from; a mono 3D
         /// voice's interaural delay and recent samples; decoded ADPCM.
@@ -149,7 +187,9 @@ namespace runner::apu
             std::uint8_t Slot = 0;         ///< Index of the current decoded sample array.
             /// Two adjacent blocks of interleaved PCM with space for the predictor.
             std::int16_t Decoded[2][(ADPCMFrames + 1) * 8];
-        } Mix; ///< Persistent state owned by the audio thread between render calls.
+            HFFilter Direct; ///< The I3DL2 direct path's filter of a mono 3D voice.
+            HFFilter Loss;   ///< The path loss's filter, on each channel.
+        } Mix;               ///< Persistent state owned by the audio thread between render calls.
 
         /// Counts playable source frames without reading sample memory.
         ///
@@ -175,6 +215,14 @@ namespace runner::apu
                 return frames / ADPCMFrames * ADPCMBlockBytes * Format.Channels;
             }
             return frames * Format.BlockAlign;
+        }
+
+        /// Playback starts over or the samples changed: no filter keeps a tail of what played before.
+        void ResetFilters() noexcept
+        {
+            Filter.Reset();
+            Mix.Direct.Reset();
+            Mix.Loss.Reset();
         }
 
         /// The format or the data changed under the voice: forget what was decoded.

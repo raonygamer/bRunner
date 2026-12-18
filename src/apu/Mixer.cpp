@@ -12,6 +12,14 @@ namespace runner::apu
     {
         /// Output frames per second before conversion by the host device.
         constexpr std::uint32_t MixRate = platform::AudioOutput::Rate;
+        /// The sample rate the library solves I3DL2 filters for (DSOUND 0x221145).
+        constexpr float FilterRate = 48000;
+        /// The voice processor's pitch range, in 4096ths of an octave from the mixer's rate (DSOUND 0x21EBA1).
+        constexpr double LowestPitch = -32767.0 / 4096;
+        constexpr double HighestPitch = 8191.0 / 4096; ///< Upper end of the voice processor's pitch range.
+
+        /// Centre bin, which the I3DL2 direct path reaches along with the crosstalk bins.
+        constexpr std::uint32_t CentreBin = 2;
 
         /// Front speaker fed by the left ear response.
         constexpr std::uint32_t CrosstalkFrontLeft = 6;
@@ -48,10 +56,10 @@ namespace runner::apu
         constexpr float CentreFold = 0.707f;
         constexpr float BackFold = 0.707f; ///< Gain from each rear channel into its corresponding stereo side.
 
-        /// Computes distance and crosstalk attenuation.
+        /// Computes distance, crosstalk and I3DL2 direct path attenuation.
         ///
-        /// @note DSOUND at 0x21E94D applies pair weights in addition to distance. The HRTF supplies left and
-        ///       right separation.
+        /// @note DSOUND at 0x21E94D applies pair weights in addition to distance, and the I3DL2 direct level to the
+        ///       centre and the crosstalk bins. The HRTF supplies left and right separation.
         /// @param placement Current spatial gains and bearing.
         /// @param bin Destination mix bin.
         /// @return Linear multiplier, unity for nonspatial sources.
@@ -63,17 +71,22 @@ namespace runner::apu
             }
             if (bin == CrosstalkFrontLeft || bin == CrosstalkFrontRight)
             {
-                return placement.Attenuation * placement.Front;
+                return placement.Attenuation * placement.Front * placement.Direct;
             }
             if (bin == CrosstalkBackLeft || bin == CrosstalkBackRight)
             {
-                return placement.Attenuation * placement.Back;
+                return placement.Attenuation * placement.Back * placement.Direct;
+            }
+            if (bin == CentreBin)
+            {
+                return placement.Attenuation * placement.Direct;
             }
             return placement.Attenuation;
         }
 
         /// The row of a voice channel's level. A mono 3D voice leaves the HRTF as two ears: the left ear feeds
-        /// the left crosstalk bins, the right ear the right ones; every other bin hears the voice as it is.
+        /// the left crosstalk bins, the right ear the right ones; the centre hears its direct path, and every
+        /// other bin the voice as it is.
         ///
         /// @param placement Current spatial gains and bearing.
         /// @param voice Voice whose channel arrangement determines the gain row.
@@ -94,7 +107,7 @@ namespace runner::apu
             {
                 return RightEar;
             }
-            return DryRow;
+            return bin == CentreBin ? DirectRow : DryRow;
         }
 
         /// Applies the route's polarity and accumulates its level into the speaker row.
@@ -167,6 +180,17 @@ namespace runner::apu
         }
     }
 
+    bool Mixer::SetPathLoss(VoiceID id, const PathLoss& loss) noexcept
+    {
+        Voice* const voice = FindVoice(id);
+        if (!voice)
+        {
+            return false;
+        }
+        voice->Loss = { std::min(loss.Level, 0), std::min(loss.HFLevel, 0), loss.HFReference };
+        return true;
+    }
+
     void Mixer::SetBinHeadroom(std::uint32_t bin, std::uint32_t steps) noexcept
     {
         if (bin < MixBinCount)
@@ -188,6 +212,7 @@ namespace runner::apu
         const std::uint32_t step = channels == 1 ? 1 : 2;
         // Muted speaker bins do not count: such a voice is heard through its effect send.
         bool speakers = false;
+        const float loss = GainOf(voice.Loss.Level);
         for (std::uint32_t slot = 0; slot < count; slot++)
         {
             const std::uint32_t bin = bins[slot];
@@ -200,7 +225,7 @@ namespace runner::apu
             for (std::uint32_t slot = channel; slot < perVoice && slot < count; slot += step)
             {
                 const std::uint32_t bin = bins[slot];
-                const float gain = GainOf(voice.BinVolumes[bin]) * voice.Volume * voice.Headroom * BinScale(placement, bin);
+                const float gain = GainOf(voice.BinVolumes[bin]) * voice.Volume * voice.Headroom * loss * BinScale(placement, bin);
                 const std::uint32_t row = RowOf(placement, voice, channel, bin);
                 if (ReverbBins >> bin & 1)
                 {
@@ -436,7 +461,15 @@ namespace runner::apu
             region.Start = voice.Looping ? voice.FramesOf(voice.LoopStart) : 0;
             region.End = voice.FramesOf(voice.Looping ? voice.LoopStart + voice.LoopLength : voice.PlayLength);
         }
-        const double pitch = double(voice.Frequency ? voice.Frequency : voice.Format.Rate) / MixRate;
+        double pitch = double(voice.Frequency ? voice.Frequency : voice.Format.Rate) / MixRate;
+        if (placement.Doppler)
+        {
+            pitch = std::exp2(std::clamp(std::log2(pitch) + placement.Doppler / 4096.0, LowestPitch, HighestPitch));
+        }
+        // Path loss on every channel; the I3DL2 direct path's filter on a mono 3D voice's ears
+        // and centre, at the listener's HF reference.
+        state.Loss.Set(voice.Loss.HFLevel, voice.Loss.HFReference, float(MixRate));
+        state.Direct.Set(ears ? placement.DirectHF : 0, listener.HFReference, FilterRate);
         // The title may have rewritten sample memory since the last block: a block left
         // behind is decoded again.
         state.SpareBlock = -1;
@@ -455,11 +488,20 @@ namespace runner::apu
             }
             // Before the ears, the bins and the reverb send, as the voice processor does.
             voice.Filter.Run(samples, voice.Format.Channels);
+            if (state.Loss.IsEnabled())
+            {
+                for (std::uint32_t channel = 0; channel < channels; channel++)
+                {
+                    samples[channel] = state.Loss.Run(samples[channel], channel);
+                }
+            }
             samples[DryRow] = samples[0];
             if (ears)
             {
+                const float direct = state.Direct.Run(samples[0], 0);
+                samples[DirectRow] = direct;
                 state.Delay += delayStep;
-                PushEar(state, samples[0]);
+                PushEar(state, direct);
                 samples[LeftEar] = EarAt(state, state.Delay);
                 samples[RightEar] = EarAt(state, -state.Delay);
             }

@@ -135,6 +135,19 @@ namespace runner::apu
         /// @param id Title object identifying the voice.
         /// @return Borrowed voice or null for an unknown ID.
         Voice* FindVoice(VoiceID id);
+        /// Sets what a voice loses on its way to the listener beyond what the title set, until it is set again or
+        /// the voice is replaced. Levels above 0 are taken as 0.
+        ///
+        /// This is how a mod models propagation the console did not, such as the air's absorption of high
+        /// frequencies over distance, for any voice, whether the title places it in 3D or pans it itself: the mod
+        /// works out the loss from what it knows of the voice and sets it as often as that changes. The level
+        /// ramps across the next mixed block; the high-frequency filter changes at its start.
+        ///
+        /// @param id Title object identifying the voice: a buffer's or stream's interface pointer.
+        /// @param loss Level and high-frequency level to take from all of the voice's output.
+        /// @return False when no voice has that ID.
+        /// @note Needs the mixer's lock, as the voices' other settings do.
+        bool SetPathLoss(VoiceID id, const PathLoss& loss) noexcept;
         /// Starts every voice held for a synchronized start.
         void StartSynchronized();
 

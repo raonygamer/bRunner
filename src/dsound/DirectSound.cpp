@@ -103,7 +103,7 @@ namespace runner::dsound
             }
             to.Coding = wave.BitsPerSample == 8 ? apu::Encoding::PCM8 : apu::Encoding::PCM16;
         }
-        voice.Filter.Reset();
+        voice.ResetFilters();
         voice.ForgetDecoded();
     }
 
@@ -301,6 +301,7 @@ namespace runner::dsound
                 }
                 const auto lock = mixer.Lock();
                 mixer.SetReverb(values);
+                mixer.GetListener().HFReference = values.Values[layout::I3DL2Listener::HFReference];
             }
             frame.SetResult(OK);
         });
@@ -360,16 +361,35 @@ namespace runner::dsound
             }
             frame.SetResult(OK);
         });
-        // Settings the mixer does not reproduce: Doppler, distance and rolloff factors,
-        // velocity and effect parameters. Each applies at once, so committing does nothing.
+        Bind(symbols::IDirectSound_SetVelocity, 5, [this](CallFrame& frame)
+        {
+            const auto lock = mixer.Lock();
+            for (std::uint32_t i = 0; i < 3; i++)
+            {
+                mixer.GetListener().Velocity[i] = std::bit_cast<float>(frame.GetArgument(1 + i));
+            }
+            frame.SetResult(OK);
+        });
+        // The listener's factors, by which each voice's own are multiplied.
+        for (const auto& [address, factor] : {
+                 std::pair{ symbols::IDirectSound_SetDistanceFactor, &apu::Listener3D::DistanceFactor },
+                 std::pair{ symbols::IDirectSound_SetRolloffFactor, &apu::Listener3D::RolloffFactor },
+                 std::pair{ symbols::IDirectSound_SetDopplerFactor, &apu::Listener3D::DopplerFactor },
+             })
+        {
+            Bind(address, 3, [this, factor](CallFrame& frame)
+            {
+                const auto lock = mixer.Lock();
+                mixer.GetListener().*factor = std::bit_cast<float>(frame.GetArgument(1));
+                frame.SetResult(OK);
+            });
+        }
+        // Effect parameters, which the mixer does not reproduce. Each setting applies at once,
+        // so committing does nothing.
         for (const auto& [address, arguments] : {
                  std::pair{ symbols::IDirectSound_SetEffectData, 6u },
                  std::pair{ symbols::IDirectSound_CommitEffectData, 1u },
                  std::pair{ symbols::IDirectSound_CommitDeferredSettings, 1u },
-                 std::pair{ symbols::IDirectSound_SetDopplerFactor, 3u },
-                 std::pair{ symbols::IDirectSound_SetRolloffFactor, 3u },
-                 std::pair{ symbols::IDirectSound_SetDistanceFactor, 3u },
-                 std::pair{ symbols::IDirectSound_SetVelocity, 5u },
              })
         {
             Bind(address, arguments, [](CallFrame& frame)
