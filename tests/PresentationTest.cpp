@@ -147,7 +147,7 @@ namespace runner::tests
             {
                 renderer->BeginPass(target, {}, size, true);
                 renderer->Clear({ .Color = true, .ColorValue = { 0.0f, 0.5f, 1.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
-                renderer->Present(target, size);
+                renderer->Present(target, size, render::Format::BGRA8);
             }
             renderer->Finish();
             if (renderer->GetCapabilities().FrameTiming)
@@ -195,7 +195,7 @@ namespace runner::tests
             {
                 renderer->BeginPass(target, {}, size, true);
                 renderer->Clear({ .Color = true, .ColorValue = { 1.0f, 0.5f, 0.0f, 1.0f }, .Area = { 0, 0, size.Width, size.Height } });
-                renderer->Present(target, size);
+                renderer->Present(target, size, render::Format::BGRA8);
             }
             renderer->Finish();
             RUNNER_CHECK(renderer->GetBackend().GetFrameIndex() == 8);

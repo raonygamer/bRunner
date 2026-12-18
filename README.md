@@ -219,6 +219,7 @@ The Vulkan backend's checks are environment variables:
 | `RUNNER_FALLBACK_SHADERS=always` | Draws everything with the general shaders, to check them against the specialized ones |
 | `RUNNER_FALLBACK_SHADERS=0` | Turns the general shaders off |
 | `RUNNER_PUSH_DESCRIPTORS=0` | Has draws allocate descriptor sets, as on devices without `VK_KHR_push_descriptor` |
+| `RUNNER_TITLE_COLOUR=8` | Keeps the title's colour surfaces at eight bits per channel, as on devices that cannot blend sixteen |
 
 ## Mods
 
@@ -251,7 +252,9 @@ Use `GetQueueFamilies` when allocating buffers shared by the two queues. Differe
 
 **Pausing.** Whether the game pauses while its window is in the background.
 
-**Render resolution.** The requested height is a percentage of the window height. Width follows the fitted picture aspect, so a 1920×1080 picture at 100% renders at 1920×1080. Colour, depth and intermediate targets share the same scale on each axis. At zero the title keeps its original surface sizes.
+**Render resolution.** The requested height is a percentage of the window height. Width follows the fitted picture aspect, so a 1920×1080 picture at 100% renders at 1920×1080. Colour, depth and intermediate targets share the same scale on each axis. 
+
+**Colour precision.** The game's colour surfaces render with sixteen bits per channel where the device blends them as it does eight, so that blends and lighting do not round at each pass. They clamp as the console's do, and every eight-bit value is exact in them. The colour filter reduces the frame to eight bits once, with a fine dither, unless HDR10 encodes it.At zero the title keeps its original surface sizes.
 
 **Interface.** Whether the game is drawing its interface now, as it begins and ends its HUD and menus in order with its drawing.
 

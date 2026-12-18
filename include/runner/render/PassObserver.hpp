@@ -75,6 +75,8 @@ namespace runner::render
         /// Whether Source contains RGB10A2 encoded for HDR10. The encoder sets this after observers run.
         bool HDR10 = false;
         bool Shown = true; ///< Whether to display the image or end the frame with the previous one still visible.
+        /// Storage of Source. The colour filter leaves BGRA8, dithered from deeper surfaces, unless HDR10 encodes them.
+        Format SourceFormat = Format::BGRA8;
     };
 
     /// Receives ordered frame and pass callbacks for work such as scene capture or upscaling.

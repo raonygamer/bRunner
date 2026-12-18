@@ -548,6 +548,8 @@ namespace runner::render
                     return settings.ColorFormat;
                 case Format::RGB10A2:
                     return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+                case Format::RGBA16:
+                    return VK_FORMAT_R16G16B16A16_UNORM;
                 case Format::Depth16:
                     return settings.Depth16Format;
                 case Format::Depth24Stencil8:

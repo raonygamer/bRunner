@@ -543,7 +543,10 @@ namespace runner::nv2a
         /// Refreshes the vertex block when the input registers or surface mapping change.
         void UpdateVertexConstants();
 
-        render::Renderer& renderer;          ///< Borrowed abstraction that owns the underlying graphics resources.
+        render::Renderer& renderer; ///< Borrowed abstraction that owns the underlying graphics resources.
+        /// Storage of every title colour surface, whatever its console format: eight bits per channel at least
+        /// hold R5G6B5, 1555, B8 and G8B8, and deeper storage keeps blends from rounding at each pass.
+        const render::Format colorFormat;
         Kelvin kelvin;                       ///< Current NV2A 3D state, updated in method order.
         ShaderCache shaders;                 ///< Specialized and fallback shaders for the current renderer.
         MemoryWatch watch;                   ///< Tracks changes to the title pages copied into resource caches.

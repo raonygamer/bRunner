@@ -308,14 +308,14 @@ namespace runner::render
         Emplace<DrawCommand>(batch->Draws.size() - 1);
     }
 
-    void Renderer::Present(TargetHandle source, Extent size, bool shown)
+    void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown)
     {
         EndPass();
         if (!frameOpen)
         {
             BeginFrame();
         }
-        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown } });
+        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown, .SourceFormat = format } });
         frameOpen = false;
         closed.reset();
         frame.Index++;
@@ -339,7 +339,7 @@ namespace runner::render
         colourMatrix = matrix;
     }
 
-    TargetHandle Renderer::FilterColours(Backend& implementation, const PresentInfo& present)
+    void Renderer::FilterColours(Backend& implementation, PresentInfo& present, bool encoded)
     {
         std::optional<std::array<float, 9>> matrix;
         {
@@ -347,24 +347,33 @@ namespace runner::render
             matrix = colourMatrix;
         }
         Playback& state = playback;
+        constexpr std::array<float, 9> Identity = { 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
         // The title can reuse its back buffer before the next stop. Keep the completed
         // output in the colour pass's own target while independent drawing is armed.
         if (direct && present.Shown && !matrix)
         {
-            matrix = { 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f };
+            matrix = Identity;
+        }
+        // A deeper frame rounded straight to eight bits steps through smooth gradients.
+        const bool reduced = present.SourceFormat != Format::BGRA8 && !encoded;
+        if (reduced && !matrix)
+        {
+            matrix = Identity;
         }
         if (!matrix || !present.Source || !filterVertex || !filterFragment || present.Size.Width == 0 || present.Size.Height == 0)
         {
-            return present.Source;
+            return;
         }
-        if (state.FilterSize != present.Size)
+        const Format format = encoded ? present.SourceFormat : Format::BGRA8;
+        if (state.FilterSize != present.Size || state.FilterFormat != format)
         {
             if (state.FilterSize.Width != 0)
             {
                 implementation.DestroyTarget(filterTarget);
             }
             state.FilterSize = present.Size;
-            implementation.CreateTarget(filterTarget, { .Size = present.Size, .PixelFormat = Format::BGRA8 });
+            state.FilterFormat = format;
+            implementation.CreateTarget(filterTarget, { .Size = present.Size, .PixelFormat = format });
         }
         for (std::size_t row = 0; row < 3; row++)
         {
@@ -373,10 +382,13 @@ namespace runner::render
                 state.FilterRows[row * 4 + column] = (*matrix)[row * 3 + column];
             }
         }
+        // Noise just under one eight-bit step wide: every BGRA8 value still rounds back to itself.
+        constexpr float Step = 0.998f / 255.f;
+        state.FilterRows[3] = reduced ? Step : 0.f;
         DrawCall call;
         call.Pipeline.VertexShader = filterVertex;
         call.Pipeline.FragmentShader = filterFragment;
-        call.Pipeline.ColorFormat = Format::BGRA8;
+        call.Pipeline.ColorFormat = format;
         call.State.Viewport = { 0, 0, present.Size.Width, present.Size.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
@@ -395,7 +407,8 @@ namespace runner::render
         implementation.BeginPass(filterPass);
         implementation.Draw(filterPass, call);
         implementation.EndPass(filterPass);
-        return filterTarget;
+        present.Source = filterTarget;
+        present.SourceFormat = format;
     }
 
     void Renderer::SetHDREncoder(ShaderHandle vertex, ShaderHandle fragment)
@@ -411,15 +424,20 @@ namespace runner::render
         hdrOutput = output;
     }
 
-    void Renderer::EncodeHDR(Backend& implementation, PresentInfo& present)
+    std::optional<HDROutput> Renderer::Encoding(const Backend& implementation)
     {
-        std::optional<HDROutput> output;
+        if (!implementation.GetCapabilities().HDROutput || !encoderVertex || !encoderFragment)
         {
-            const std::lock_guard lock(outputMutex);
-            output = hdrOutput;
+            return std::nullopt;
         }
+        const std::lock_guard lock(outputMutex);
+        return hdrOutput;
+    }
+
+    void Renderer::EncodeHDR(Backend& implementation, PresentInfo& present, const std::optional<HDROutput>& output)
+    {
         Playback& state = playback;
-        if (!output || !implementation.GetCapabilities().HDROutput || !present.Source || !encoderVertex || !encoderFragment || present.Size.Width == 0 || present.Size.Height == 0)
+        if (!output || !present.Source || present.Size.Width == 0 || present.Size.Height == 0)
         {
             return;
         }
@@ -748,9 +766,10 @@ namespace runner::render
         {
             beginFrame();
             PresentInfo present = c.Info;
+            const std::optional<HDROutput> encoding = Encoding(implementation);
             if (!direct || present.Shown)
             {
-                present.Source = FilterColours(implementation, present);
+                FilterColours(implementation, present, encoding.has_value());
             }
             if (direct && present.Shown && present.Source == filterTarget && present.Source)
             {
@@ -763,10 +782,11 @@ namespace runner::render
             if (direct && direct->Visible)
             {
                 present.Source = direct->Target;
+                present.SourceFormat = Format::BGRA8;
                 present.Size = direct->Size;
                 present.Aspect = 0.f;
             }
-            EncodeHDR(implementation, present);
+            EncodeHDR(implementation, present, encoding);
             implementation.Present(present);
             const FrameInfo frameInfo{ state.TitleFrame };
             for (PassObserver* observer : state.Observers)

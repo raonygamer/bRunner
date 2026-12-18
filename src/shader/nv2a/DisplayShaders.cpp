@@ -98,10 +98,18 @@ namespace runner::shader::nv2a
         const ShaderValue coordinates = w.Load(w.Input(ScalarKind::Float, 2, 0), ScalarKind::Float, 2);
         const ShaderValue color = w.Sample(source, spv::Dim::Dim2D, coordinates);
         const ShaderValue rgb = w.Swizzle(color, { 0, 1, 2 });
+        // Interleaved gradient noise, fixed per pixel, spreads rounding into a pattern too fine to see.
+        const ShaderValue position = w.Swizzle(w.Load(w.BuiltInInput(spv::BuiltIn::FragCoord, ScalarKind::Float, 4), ScalarKind::Float, 4), { 0, 1 });
+        const auto fraction = [&w](ShaderValue value)
+        {
+            return w.Subtract(value, w.Floor(value));
+        };
+        const ShaderValue noise = fraction(w.Multiply(w.Constant(52.9829189f), fraction(w.Dot(position, w.Constant({ 0.06711056f, 0.00583715f })))));
+        const ShaderValue offset = w.Multiply(w.Subtract(noise, w.Constant(0.5f)), w.Component(w.Member(matrix, 0, 0), 3));
         ShaderValue channels[3];
         for (std::uint32_t channel = 0; channel < 3; channel++)
         {
-            channels[channel] = w.Dot(w.Swizzle(w.Member(matrix, 0, channel), { 0, 1, 2 }), rgb);
+            channels[channel] = w.Add(w.Dot(w.Swizzle(w.Member(matrix, 0, channel), { 0, 1, 2 }), rgb), offset);
         }
         w.Store(w.Output(ScalarKind::Float, 4, 0), w.Compose({ channels[0], channels[1], channels[2], w.Component(color, 3) }));
         return w.Finish();

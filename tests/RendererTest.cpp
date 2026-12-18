@@ -218,7 +218,7 @@ namespace runner::tests
             RUNNER_CHECK(renderer.SubmitDirect(std::move(frame)));
             renderer.ReleaseDirect();
             RUNNER_CHECK(atlas.expired());
-            renderer.Present(target, { 64, 64 });
+            renderer.Present(target, { 64, 64 }, render::Format::BGRA8);
             renderer.Finish();
             events.insert(events.end(), { "end 0", "present", "frame end 0" });
             RUNNER_CHECK(borders.Events == events);
@@ -248,7 +248,7 @@ namespace runner::tests
                     renderer.Clear({});
                     renderer.EndPass();
                     renderer.BeginPass(target, {}, output, true);
-                    renderer.Present(target, output);
+                    renderer.Present(target, output, render::Format::BGRA8);
                     renderer.Finish();
                     std::vector<std::string> events = { "frame 0", "pass 0", "end 0", "scene 0", "resolve" };
                     if (!replace)

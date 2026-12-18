@@ -35,6 +35,7 @@ namespace runner::shader::nv2a
     /// Builds the renderer's color filter, preserving the alpha at DisplaySourceBinding.
     ///
     /// Three vec4 rows at FragmentConstantsBinding map source RGB to the red, green and blue output channels.
+    /// The first row's fourth component scales per-pixel noise centred on zero, added before the target rounds.
     ///
     /// @return Fragment module in SPIR-V words.
     RUNNER_API std::vector<std::uint32_t> WriteColourMatrixFragmentShader();

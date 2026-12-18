@@ -231,8 +231,9 @@ namespace runner::render
         ///
         /// @param source Target containing the completed image.
         /// @param size Extent in target pixels.
+        /// @param format Storage of source, BGRA8 or Capabilities::TitleColor.
         /// @param shown True to display this image, false to keep the previous one.
-        void Present(TargetHandle source, Extent size, bool shown = true);
+        void Present(TargetHandle source, Extent size, Format format, bool shown = true);
 
         /// Sets the console display proportions for the next and following presentations.
         ///
@@ -261,10 +262,14 @@ namespace runner::render
 
         /// Installs the shaders for applying a colour matrix to the frame in a separate target.
         ///
+        /// The same pass reduces frames deeper than BGRA8 to it when no HDR10 encoder reads them, with the identity
+        /// matrix if none is set.
+        ///
         /// @param vertex Vertex shader for the full-screen triangle.
         /// @param fragment Fragment shader applying the matrix to the source.
         /// @note Set before the title runs and keep the shaders alive during playback. The fragment stage reads
-        ///       the image at FilterSourceBinding and three vec4 rows of RGB coefficients.
+        ///       the image at FilterSourceBinding and three vec4 rows of RGB coefficients. The first row's fourth
+        ///       component is the amplitude of the noise to add before the target rounds, zero for none.
         void SetColourFilter(ShaderHandle vertex, ShaderHandle fragment);
         /// Image binding read by both presentation filters.
         static constexpr std::uint32_t FilterSourceBinding = binding::FirstTexture;
@@ -473,12 +478,13 @@ namespace runner::render
         /// State of the frame being executed, independent of recording progress.
         struct Playback
         {
-            std::vector<PassObserver*> Observers; ///< Borrowed recipients currently registered in the playback stream.
-            std::uint64_t TitleFrame = 0;         ///< Logical index seen by observers across independent presents.
-            bool FrameOpen = false;               ///< Whether the backend has begun a frame without presenting it.
-            std::optional<PassInfo> Pass;         ///< Active attachments and pass identity during playback.
-            Extent FilterSize;                    ///< Current dimensions of the reusable colour-filter target.
-            /// Three RGB matrix rows padded to vec4 alignment.
+            std::vector<PassObserver*> Observers;  ///< Borrowed recipients currently registered in the playback stream.
+            std::uint64_t TitleFrame = 0;          ///< Logical index seen by observers across independent presents.
+            bool FrameOpen = false;                ///< Whether the backend has begun a frame without presenting it.
+            std::optional<PassInfo> Pass;          ///< Active attachments and pass identity during playback.
+            Extent FilterSize;                     ///< Current dimensions of the reusable colour-filter target.
+            Format FilterFormat = Format::Unknown; ///< Current storage of the reusable colour-filter target.
+            /// Three RGB matrix rows padded to vec4 alignment, the first one's padding holding the noise amplitude.
             std::array<float, 12> FilterRows = {};
             Extent EncoderSize; ///< Current dimensions of the reusable HDR10 target.
             /// Luminance settings and highlight flag packed for the fragment stage.
@@ -540,17 +546,23 @@ namespace runner::render
         ///
         /// @param call Inputs kept alive through the draw.
         void Play(const DrawCall& call);
-        /// Draws the source through the current colour matrix when the filter is configured.
+        /// Draws the source through the current colour matrix, or reduces a deeper source to dithered BGRA8.
         ///
         /// @param implementation Backend currently processing the frame.
-        /// @param present Recorded source image and dimensions.
-        /// @return Filtered target or original source when the filter is disabled or lacks a usable source.
-        TargetHandle FilterColours(Backend& implementation, const PresentInfo& present);
+        /// @param present Recorded source, updated with the filtered target and its format when the filter runs.
+        /// @param encoded Whether the HDR10 encoder reads the result, which then keeps the source's depth.
+        void FilterColours(Backend& implementation, PresentInfo& present, bool encoded);
         /// Draws into the encoder target when HDR10 is enabled and supported, marking the resulting presentation.
         ///
         /// @param implementation Backend currently processing the frame.
         /// @param present Presentation updated with the encoded source and HDR flag when conversion runs.
-        void EncodeHDR(Backend& implementation, PresentInfo& present);
+        /// @param output Luminance mapping, or no value when this frame is not encoded.
+        void EncodeHDR(Backend& implementation, PresentInfo& present, const std::optional<HDROutput>& output);
+        /// Reads the HDR10 settings that apply to the frame being presented.
+        ///
+        /// @param implementation Backend currently processing the frame.
+        /// @return Settings when HDR10 is requested, supported and its encoder is installed.
+        std::optional<HDROutput> Encoding(const Backend& implementation);
 
         std::unique_ptr<Backend> backend; ///< Implementation owned for the lifetime of playback.
         bool threaded;                    ///< Whether a dedicated thread executes the recorded batches.

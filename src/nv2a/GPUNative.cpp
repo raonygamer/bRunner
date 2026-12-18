@@ -89,7 +89,7 @@ namespace runner::nv2a
         static_assert(shader::nv2a::NativeImageBinding == render::binding::FirstTexture);
         render::DrawCall call;
         std::array<float, 4> mapping;
-        render::PrepareNativeDraw(call, mapping, nativeVertexShader, nativeFragmentShader, GetPassDepthFormat(), passTargetSize, passSize, { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) }, triangles, found->second.Texture);
+        render::PrepareNativeDraw(call, mapping, nativeVertexShader, nativeFragmentShader, colorFormat, GetPassDepthFormat(), passTargetSize, passSize, { left, top, static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) }, triangles, found->second.Texture);
         call.State.DepthTest = depthMode != NativeDepth::Overlay && passDepth;
         call.State.DepthWrite = depthMode == NativeDepth::Write && passDepth;
         renderer.Draw(call);

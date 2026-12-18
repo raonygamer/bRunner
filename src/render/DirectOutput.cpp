@@ -135,7 +135,7 @@ namespace runner::render
             const std::array<NativeVertex, 6> quad = { { { left, top, 0, 0 }, { right, top, 1, 0 }, { left, bottom, 0, 1 }, { left, bottom, 0, 1 }, { right, top, 1, 0 }, { right, bottom, 1, 1 } } };
             DrawCall background;
             std::array<float, 4> mapping;
-            PrepareNativeDraw(background, mapping, output.Vertex, output.Fragment, Format::Unknown, output.Size, output.Size, { 0, 0, output.Size.Width, output.Size.Height }, quad, {});
+            PrepareNativeDraw(background, mapping, output.Vertex, output.Fragment, Format::BGRA8, Format::Unknown, output.Size, output.Size, { 0, 0, output.Size.Width, output.Size.Height }, quad, {});
             background.Pipeline.Blend.Enable = false;
             background.Textures[0].Target = filterTarget;
             device.Draw(surface, background);
@@ -144,12 +144,12 @@ namespace runner::render
         {
             DrawCall call;
             std::array<float, 4> mapping;
-            PrepareNativeDraw(call, mapping, output.Vertex, output.Fragment, Format::Unknown, output.Size, output.Size, run.Clip, std::span(picture->Vertices).subspan(run.First, run.Count), output.Texture);
+            PrepareNativeDraw(call, mapping, output.Vertex, output.Fragment, Format::BGRA8, Format::Unknown, output.Size, output.Size, run.Clip, std::span(picture->Vertices).subspan(run.First, run.Count), output.Texture);
             device.Draw(surface, call);
         }
         device.EndPass(surface);
         PresentInfo present{ .Frame = device.frameIndex, .Source = output.Target, .Size = output.Size, .VerticalSync = verticalSync.load(std::memory_order_relaxed) };
-        EncodeHDR(device, present);
+        EncodeHDR(device, present, Encoding(device));
         device.Present(present);
         device.frameIndex++;
         if (playback.FrameOpen)

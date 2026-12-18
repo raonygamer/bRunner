@@ -72,7 +72,7 @@ namespace runner::tests
                 renderer->Draw(call);
                 renderer->EndPass();
             }
-            renderer->Present({}, size);
+            renderer->Present({}, size, render::Format::BGRA8);
             renderer->Finish();
             RUNNER_CHECK(renderer->GetBackend().GetFrameIndex() == 1);
         });

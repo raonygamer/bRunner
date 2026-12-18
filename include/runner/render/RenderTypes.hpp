@@ -15,6 +15,22 @@ namespace runner::render
         Null    ///< Keeps the title running without drawing.
     };
 
+    /// Pixel storage shared by textures, render targets and pipeline descriptions.
+    enum class Format : std::uint8_t
+    {
+        Unknown,         ///< Unspecified format or absent pass attachment.
+        BGRA8,           ///< Eight bits per channel with blue in the low byte, matching console A8R8G8B8.
+        Depth24Stencil8, ///< Combined 24-bit depth and 8-bit stencil.
+        Depth16,         ///< Sixteen-bit depth without stencil.
+        BC1,             ///< Texture-only 4 by 4 blocks of 8 bytes with optional one-bit alpha.
+        BC2,             ///< Texture-only 4 by 4 blocks of 16 bytes with explicit four-bit alpha.
+        BC3,             ///< Texture-only 4 by 4 blocks of 16 bytes with interpolated alpha.
+        RGB10A2,         ///< Ten bits per colour channel with red lowest and two alpha bits, used for HDR10 output.
+        BC7,             ///< Texture-only 4 by 4 blocks of 16 bytes with partitioned endpoints.
+        /// Sixteen normalized bits per channel with red lowest. Clamps and blends as BGRA8 does, with finer steps.
+        RGBA16
+    };
+
     /// Device limits and optional features used to select supported drawing paths.
     ///
     /// @note Query the feature flags before using optional functionality, even on a known backend.
@@ -38,20 +54,9 @@ namespace runner::render
         std::uint32_t SampleCounts = 1; ///< Bitwise union of counts supported by both colour and depth attachments.
         /// Whether the backend measures the GPU time of its frames, as Renderer::GetFrameTime reports.
         bool FrameTiming = false;
-    };
-
-    /// Pixel storage shared by textures, render targets and pipeline descriptions.
-    enum class Format : std::uint8_t
-    {
-        Unknown,         ///< Unspecified format or absent pass attachment.
-        BGRA8,           ///< Eight bits per channel with blue in the low byte, matching console A8R8G8B8.
-        Depth24Stencil8, ///< Combined 24-bit depth and 8-bit stencil.
-        Depth16,         ///< Sixteen-bit depth without stencil.
-        BC1,             ///< Texture-only 4 by 4 blocks of 8 bytes with optional one-bit alpha.
-        BC2,             ///< Texture-only 4 by 4 blocks of 16 bytes with explicit four-bit alpha.
-        BC3,             ///< Texture-only 4 by 4 blocks of 16 bytes with interpolated alpha.
-        RGB10A2,         ///< Ten bits per colour channel with red lowest and two alpha bits, used for HDR10 output.
-        BC7              ///< Texture-only 4 by 4 blocks of 16 bytes with partitioned endpoints.
+        /// Format the title's colour surfaces render to: RGBA16 where the device renders, blends, filters and
+        /// copies it at every sample count BGRA8 has, otherwise BGRA8. Every BGRA8 value is exact in RGBA16.
+        Format TitleColor = Format::BGRA8;
     };
 
     /// Tests whether a format contains depth samples.

@@ -11,13 +11,14 @@ namespace runner::render
     /// @param mapping Storage borrowed through submission for the clip transform.
     /// @param vertex Native vertex shader.
     /// @param fragment Native fragment shader sampling the first image slot.
+    /// @param color Format of the pass's colour attachment.
     /// @param depth Format of the pass's depth attachment.
     /// @param target Output extent in pixels.
     /// @param surface Logical coordinate extent in pixels.
     /// @param clip Scissor in output pixels.
     /// @param triangles Vertices borrowed through submission.
     /// @param texture Image sampled by each triangle.
-    inline void PrepareNativeDraw(DrawCall& call, std::array<float, 4>& mapping, ShaderHandle vertex, ShaderHandle fragment, Format depth, Extent target, Extent surface, Rect clip, std::span<const NativeVertex> triangles, TextureHandle texture)
+    inline void PrepareNativeDraw(DrawCall& call, std::array<float, 4>& mapping, ShaderHandle vertex, ShaderHandle fragment, Format color, Format depth, Extent target, Extent surface, Rect clip, std::span<const NativeVertex> triangles, TextureHandle texture)
     {
 
         PipelineDescription& pipeline = call.Pipeline;
@@ -38,7 +39,7 @@ namespace runner::render
             .SourceAlpha = BlendFactor::One,
             .DestinationAlpha = BlendFactor::InverseSourceAlpha,
         };
-        pipeline.ColorFormat = Format::BGRA8;
+        pipeline.ColorFormat = color;
         pipeline.DepthFormat = depth;
         call.State.Viewport = { 0, 0, target.Width, target.Height };
         call.State.Scissor = clip;

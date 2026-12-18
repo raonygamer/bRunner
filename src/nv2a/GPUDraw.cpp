@@ -664,7 +664,7 @@ namespace runner::nv2a
         blend.ColorOperation = blend.AlphaOperation = BlendOperation(kelvin.Value(SetBlendEquation));
         const std::uint32_t mask = kelvin.Value(SetColorMask);
         blend.WriteMask = static_cast<std::uint8_t>((mask >> 16 & 1) | (mask >> 8 & 1) << 1 | (mask & 1) << 2 | (mask >> 24 & 1) << 3);
-        call.Pipeline.ColorFormat = passColor ? render::Format::BGRA8 : render::Format::Unknown;
+        call.Pipeline.ColorFormat = passColor ? colorFormat : render::Format::Unknown;
         call.Pipeline.DepthFormat = GetPassDepthFormat();
 
         render::DrawState& state = call.State;

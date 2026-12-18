@@ -209,6 +209,8 @@ namespace runner::render
             return VK_FORMAT_BC7_UNORM_BLOCK;
         case Format::RGB10A2:
             return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+        case Format::RGBA16:
+            return VK_FORMAT_R16G16B16A16_UNORM;
         case Format::Unknown:
             break;
         }
@@ -558,6 +560,23 @@ namespace runner::render
             capabilities.SampleCounts |= counts & (VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT | VK_SAMPLE_COUNT_8_BIT);
         }
         LogLine("vulkan: supported raster sample mask {:#x}", capabilities.SampleCounts);
+        // Title colour surfaces take sixteen bits per channel where the device renders, blends,
+        // filters, copies and multisamples them as it does BGRA8. RUNNER_TITLE_COLOUR=8 keeps
+        // eight.
+        if (const char* depth = std::getenv("RUNNER_TITLE_COLOUR"); !(depth && std::string_view(depth) == "8"))
+        {
+            VkFormatProperties support;
+            vk.vkGetPhysicalDeviceFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16), &support);
+            constexpr VkFormatFeatureFlags Needed = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT;
+            constexpr VkImageUsageFlags Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+            VkImageFormatProperties deep{};
+            VkImageFormatProperties shallow{};
+            if ((support.optimalTilingFeatures & Needed) == Needed && vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &deep) == VK_SUCCESS && vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::BGRA8), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &shallow) == VK_SUCCESS && (deep.sampleCounts & shallow.sampleCounts) == shallow.sampleCounts && deep.maxExtent.width >= shallow.maxExtent.width && deep.maxExtent.height >= shallow.maxExtent.height)
+            {
+                capabilities.TitleColor = Format::RGBA16;
+            }
+        }
+        LogLine("vulkan: title colour {}", capabilities.TitleColor == Format::RGBA16 ? "rgba16" : "bgra8");
         if (surface && !bestPresents)
         {
             LogLine("vulkan: {} cannot present, rendering offscreen", capabilities.DeviceName);

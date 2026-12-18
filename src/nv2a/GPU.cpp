@@ -18,17 +18,6 @@ namespace runner::nv2a
         /// @note The XDK binds the 3D class to subchannel zero.
         constexpr std::uint32_t KelvinSubchannel = 0;
 
-        /// Selects the renderer format for any color surface.
-        ///
-        /// Rendering to eight-bit channels gives R5G6B5 and 1555 surfaces extra precision and uses extra space
-        /// for B8 and G8B8.
-        ///
-        /// @return BGRA8 for every title color format.
-        render::Format RenderFormat(ColorFormat)
-        {
-            return render::Format::BGRA8;
-        }
-
         /// Selects the host depth attachment format.
         ///
         /// @param format Zeta format selected by the title.
@@ -169,6 +158,7 @@ namespace runner::nv2a
 
     GPU::GPU(render::Renderer& hostRenderer, const std::filesystem::path& cacheDirectory) :
         renderer(hostRenderer),
+        colorFormat(hostRenderer.GetCapabilities().TitleColor),
         shaders(hostRenderer, cacheDirectory.empty() ? std::filesystem::path() : cacheDirectory / "nv2a-shader-keys.bin"),
         textures(hostRenderer, watch),
         vertices(hostRenderer, watch)
@@ -359,7 +349,7 @@ namespace runner::nv2a
         // The title reads depth it drew as colors: A8R8G8B8 is the color format whose texels
         // are Z24S8's size.
         const TargetKey key{ address, zetaKey->Width, zetaKey->Height, 0 };
-        const render::TargetHandle handle = Target(key, RenderFormat(ColorFormat::A8R8G8B8));
+        const render::TargetHandle handle = Target(key, colorFormat);
         if (!handle || !ConvertSurface(zetaEntry.Handle, handle, { key.Width, key.Height }, false))
         {
             return colorKey;
@@ -405,7 +395,7 @@ namespace runner::nv2a
         }
         else
         {
-            call.Pipeline.ColorFormat = RenderFormat(ColorFormat::A8R8G8B8);
+            call.Pipeline.ColorFormat = colorFormat;
         }
         const render::Extent target = Scaled(size);
         call.State.Viewport = { 0, 0, target.Width, target.Height };
@@ -437,7 +427,7 @@ namespace runner::nv2a
         // tell its targets apart: the title's color surface and the methods' view of it are
         // one target.
         const TargetKey key{ surface.Memory.Address, surface.Memory.Width, surface.Memory.Height, 0 };
-        return Target(key, RenderFormat(surface.Format));
+        return Target(key, colorFormat);
     }
 
     render::Format GPU::GetPassDepthFormat() const noexcept
@@ -658,7 +648,7 @@ namespace runner::nv2a
             {
                 renderer.DestroyTarget(entry.Other);
             }
-            entry.Other = renderer.CreateTarget({ .Size = wanted, .PixelFormat = RenderFormat(color.Format), .TitleAddress = color.Memory.Address, .Samples = samples.Interface });
+            entry.Other = renderer.CreateTarget({ .Size = wanted, .PixelFormat = colorFormat, .TitleAddress = color.Memory.Address, .Samples = samples.Interface });
             entry.OtherSize = wanted;
             if (!entry.Other)
             {
@@ -704,7 +694,7 @@ namespace runner::nv2a
         render::DrawCall call;
         call.Pipeline.VertexShader = displayVertexShader;
         call.Pipeline.FragmentShader = copyShader;
-        call.Pipeline.ColorFormat = render::Format::BGRA8;
+        call.Pipeline.ColorFormat = colorFormat;
         call.State.Viewport = { 0, 0, destinationSize.Width, destinationSize.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
@@ -842,7 +832,7 @@ namespace runner::nv2a
                 renderer.DestroyTarget(displayTarget);
             }
             displaySize = size;
-            displayTarget = renderer.CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
+            displayTarget = renderer.CreateTarget({ .Size = size, .PixelFormat = colorFormat });
             if (!displayTarget)
             {
                 LogLine("nv2a: gamma ramp display target {}x{} creation failed", size.Width, size.Height);
@@ -854,11 +844,12 @@ namespace runner::nv2a
         render::DrawCall call;
         call.Pipeline.VertexShader = displayVertexShader;
         call.Pipeline.FragmentShader = gammaFragmentShader;
-        call.Pipeline.ColorFormat = render::Format::BGRA8;
+        call.Pipeline.ColorFormat = colorFormat;
         call.State.Viewport = { 0, 0, size.Width, size.Height };
         call.State.Scissor = call.State.Viewport;
         call.Count = 3;
-        // The source is shown pixel for pixel, and the ramp looked up entry by entry.
+        // The source is shown pixel for pixel. Each eight-bit value reads its own ramp entry,
+        // and a deeper surface's values between two entries blend them.
         const render::SamplerDescription exact{
             .Minify = render::Filter::Nearest,
             .Magnify = render::Filter::Nearest,
@@ -866,12 +857,14 @@ namespace runner::nv2a
             .V = render::AddressMode::ClampToEdge,
             .W = render::AddressMode::ClampToEdge,
         };
+        render::SamplerDescription between = exact;
+        between.Minify = between.Magnify = render::Filter::Linear;
         render::TextureBinding& shownSlot = call.Textures[shader::nv2a::DisplaySourceBinding - render::binding::FirstTexture];
         shownSlot.Target = original;
         shownSlot.Sampler = exact;
         render::TextureBinding& rampSlot = call.Textures[shader::nv2a::DisplayRampBinding - render::binding::FirstTexture];
         rampSlot.Texture = gammaTexture;
-        rampSlot.Sampler = exact;
+        rampSlot.Sampler = between;
         renderer.BeginPass(displayTarget, {}, size, false);
         renderer.Draw(call);
         renderer.EndPass();
@@ -895,7 +888,7 @@ namespace runner::nv2a
                 shown = corrected;
             }
         }
-        renderer.Present(shown, size, !std::exchange(repeatFrame, false));
+        renderer.Present(shown, size, colorFormat, !std::exchange(repeatFrame, false));
         textures.Sweep(renderer.GetFrameIndex());
         vertices.Sweep(renderer.GetFrameIndex());
         // Between frames, so that each is drawn at one scale.
