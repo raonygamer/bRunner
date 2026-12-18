@@ -112,6 +112,10 @@ namespace runner::dsound::layout
     /// Position, direction and falloff for a spatialized buffer.
     struct Buffer3D
     {
+        static constexpr std::uint32_t Normal = 0;       ///< DS3DMODE_NORMAL: Position is in the world.
+        static constexpr std::uint32_t HeadRelative = 1; ///< DS3DMODE_HEADRELATIVE: Position is from the listener.
+        static constexpr std::uint32_t Disabled = 2;     ///< DS3DMODE_DISABLE: the voice is not placed.
+
         std::uint32_t Size;             ///< Bytes in the guest DS3DBUFFER.
         float Position[3];              ///< Source coordinates in the title's distance units.
         float Velocity[3];              ///< Source motion used to compute Doppler shift.
