@@ -659,7 +659,9 @@ namespace runner::nv2a
             std::uint8_t Interface = 1; ///< Foreground canvas.
         };
 
-        std::atomic<SurfaceSamples> requestedSamples{};      ///< Request from the presentation owner.
+        /// Request from the presentation owner. The values are explicit, since the defaults of a nested type
+        /// are not available before the enclosing class is complete.
+        std::atomic<SurfaceSamples> requestedSamples{ SurfaceSamples{ 1, 1 } };
         SurfaceSamples samples;                              ///< Validated pair in use this frame.
         std::atomic<SceneSampling> sceneSampling{ nullptr }; ///< Optional per-frame policy.
         render::SceneSample sceneSample;                     ///< Sampling chosen for the current frame.
