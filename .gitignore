@@ -15,6 +15,8 @@
 !/run/mods/.gitkeep
 !/run/mods/data/
 /run/mods/data/*/fonts/
+# the upscaled copies of the game's textures
+/run/mods/data/bgraphics/textures/
 
 # code derived from the game, left over from the static recompiler
 /generated/
