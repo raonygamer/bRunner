@@ -4,7 +4,9 @@
         "kick_across_fire_point": true
     },
     "audio": {
-        "audio_output": 1
+        "audio_output": 1,
+        "music_volume": 60,
+        "sfx_volume": 50
     },
     "cinematics": {
         "fmv_scale": 0,
@@ -30,7 +32,7 @@
         "height": 0,
         "monitor": "LG Electronics LG ULTRAGEAR 509AZVNJA951 (DP-1)",
         "render_percent": 100,
-        "ui_percent": 100,
+        "ui_percent": 80,
         "vsync": false,
         "width": 0
     },
@@ -63,7 +65,8 @@
         "menu_animations": true,
         "menu_apply_key": "F",
         "menu_defaults_key": "R",
-        "pause_unfocused": false
+        "pause_unfocused": false,
+        "reticle_size": 100
     },
     "keyboard": {
         "aim_horizontal_sensitivity": 1.0,
@@ -103,7 +106,7 @@
         "weapon_up": "E,Wheel Up"
     },
     "text": {
-        "font_aa_strength": 150,
+        "font_aa_strength": 100,
         "font_glyph_spacing": true,
         "font_sharpness_strength": 100,
         "scalable_fonts": true

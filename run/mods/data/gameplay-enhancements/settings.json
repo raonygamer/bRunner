@@ -1,0 +1,7 @@
+{
+    "gameplay-enhancements": {
+        "crack_volume": 100,
+        "own_bullet_whiz": false,
+        "supersonic_crack": true
+    }
+}
