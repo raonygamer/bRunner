@@ -346,6 +346,7 @@ namespace runner::render
         /// @param depth Depth target of a pass.
         /// @return Its material target, zero if none.
         TargetHandle MaterialOf(TargetHandle depth) const noexcept;
+
         /// Associates a new target handle with its requested storage during playback.
         struct CreateTargetCommand
         {
@@ -591,13 +592,13 @@ namespace runner::render
         std::mutex outputMutex;                 ///< Protects both the colour matrix and HDR settings across threads.
         /// Optional row-major RGB transform read at presentation.
         std::optional<std::array<float, 9>> colourMatrix;
-        ShaderHandle encoderVertex,               ///< Vertex stage of the HDR encoder.
-            encoderFragment;                      ///< Fragment stage producing HDR10 output.
-        TargetHandle encoderTarget;               ///< Handle reserved at encoder setup for the reusable RGB10A2 output.
-        std::optional<HDROutput> hdrOutput;       ///< Requested HDR mapping, absent for SDR output.
-        std::uint32_t passCount = 0;              ///< Next zero-based pass index in the current recording frame.
-        std::optional<PassInfo> pass;             ///< Pass currently accepting recorded clears and draws.
-        std::optional<PassInfo> closed;           ///< The current frame's last closed pass, while nothing has drawn since.
+        ShaderHandle encoderVertex,                      ///< Vertex stage of the HDR encoder.
+            encoderFragment;                             ///< Fragment stage producing HDR10 output.
+        TargetHandle encoderTarget;                      ///< Handle reserved at encoder setup for the reusable RGB10A2 output.
+        std::optional<HDROutput> hdrOutput;              ///< Requested HDR mapping, absent for SDR output.
+        std::uint32_t passCount = 0;                     ///< Next zero-based pass index in the current recording frame.
+        std::optional<PassInfo> pass;                    ///< Pass currently accepting recorded clears and draws.
+        std::optional<PassInfo> closed;                  ///< The current frame's last closed pass, while nothing has drawn since.
         static constexpr std::size_t MaterialDepths = 4; ///< Depth targets that can carry a material target.
         /// Material target of each depth target's passes, empty entries with a zero depth.
         std::array<std::pair<TargetHandle, TargetHandle>, MaterialDepths> materials{};
