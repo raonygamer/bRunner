@@ -130,7 +130,7 @@ bJIT and bKRNL are built as shared libraries, which bRunner loads from its own f
 | bRunner | `brunner`, `libbRunnerCore.so` | `bRunner.exe`, `bRunnerCore.dll` |
 | bJIT and bKRNL | `libbJIT.so`, `libbKRNL.so` | `bJIT.dll`, `bKRNL.dll` |
 
-The runtime is built into `mods/bundled/bfoundry` beside the executable: copy the `mods` folder too.
+The runtime is built into `mods/bundled/bfoundry@<version>` beside the executable: copy the `mods` folder too. Builds of earlier versions stay beside it, and bRunner loads the newest.
 
 ## Running
 

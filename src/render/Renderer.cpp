@@ -265,7 +265,7 @@ namespace runner::render
     {
         if (!depth)
             return;
-        auto* entry = std::ranges::find(materials, depth, &std::pair<TargetHandle, TargetHandle>::first);
+        auto entry = std::ranges::find(materials, depth, &std::pair<TargetHandle, TargetHandle>::first);
         if (entry == materials.end())
             entry = std::ranges::find(materials, TargetHandle{}, &std::pair<TargetHandle, TargetHandle>::first);
         if (entry != materials.end())
