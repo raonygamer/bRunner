@@ -1,2 +1,5 @@
 * text=auto
 *.bat text eol=crlf
+
+# Local profiles and settings must stay out of release source archives.
+/run export-ignore

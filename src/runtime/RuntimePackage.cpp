@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include "platform/SharedLibrary.hpp"
+#include <runner/ModLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -77,13 +78,18 @@ namespace runner::runtime
             {
                 return std::nullopt;
             }
-            const auto file = executables->find(std::string(platform::SharedLibrary::GetSystemName()));
+            const auto system = platform::SharedLibrary::GetSystemName();
+            auto file = executables->find(std::string(system));
+            if (system == "android" && file == executables->end())
+            {
+                file = executables->find("linux"); // Legacy Android builds used a flat Linux entry.
+            }
             if (file == executables->end() || !file->is_string())
             {
                 return std::nullopt;
             }
             const std::string name = file->get<std::string>();
-            if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+            if (!runner::IsModLibrary(system, name))
             {
                 return std::nullopt;
             }
