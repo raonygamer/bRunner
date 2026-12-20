@@ -3,6 +3,7 @@
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
 #ifdef __ANDROID__
+#include "platform/android/BluetoothTriggers.hpp"
 #include "platform/android/Waydroid.hpp"
 #endif
 
@@ -328,7 +329,7 @@ namespace runner::platform
         if (SDL_SendGamepadEffect(port->Gamepad, report.data(), static_cast<int>(report.size())))
             return true;
 #ifdef __ANDROID__
-        return waydroid::SendEffect(port->Gamepad, report);
+        return waydroid::IsActive() ? waydroid::SendEffect(port->Gamepad, report) : android::SendBluetoothEffect(port->Gamepad, report);
 #else
         return false;
 #endif

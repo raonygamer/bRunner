@@ -13,6 +13,7 @@
     <uses-feature android:name="android.hardware.type.pc" android:required="false" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_HID" />
 
     <application android:label="bRunner" android:icon="@drawable/brunner"
         android:allowBackup="false"

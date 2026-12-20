@@ -23,6 +23,31 @@ import org.libsdl.app.SDLActivity;
 // bRunner's activity: SDL's, which runs main from libmain.so on a thread of its own, with
 // SDL linked into libbRunnerCore.so rather than a libSDL3.so of its own.
 public class RunnerActivity extends SDLActivity {
+    private final BluetoothTriggers triggers = new BluetoothTriggers();
+
+    // Called by Gamepads after SDL declines a DualSense effect.
+    public boolean sendBluetoothEffect(int product, byte[] effect) {
+        return triggers.send(this, product, effect);
+    }
+
+    @Override
+    protected void onPause() {
+        triggers.setPaused(true);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        triggers.setPaused(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        triggers.close();
+        super.onDestroy();
+    }
+
     private volatile int documentRequest = -1;
 
     @Override

@@ -136,7 +136,7 @@ On the phone:
 - Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`.
 - Its log goes to logcat, under the tag `bRunner`.
 
-For DualSense adaptive triggers on Android, connect via USB and accept the USB access prompt. Android Bluetooth input alone does not supply the HID output path.
+For DualSense adaptive triggers, connect via USB and accept the USB prompt. Bluetooth output is experimental on Android 17 QPR1 (API 37.1) and newer. It requires a build made with SDK platform 37.1 or newer and Android permission to open the controller through [HidManager](https://developer.android.com/reference/android/hardware/hid/HidManager). If prompted, allow access. Connect only one controller of the same model. If Android denies HID access, buttons and axes still work.
 
 On Waydroid, bRunner leaves the desktop cursor free. A USB DualSense passed through as an Android input device supplies buttons and axes. For adaptive triggers, the host can also expose that controller's USB HID output as `/dev/brunner-dualsense` inside the container, owned by the bRunner app UID with mode `0200`. This optional fallback supports one USB DualSense (054c:0ce6) when SDL cannot send effects. Remove the node when the device disconnects.
 
