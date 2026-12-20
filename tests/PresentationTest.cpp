@@ -1,11 +1,12 @@
 #include "Check.hpp"
 
-#include "render/Picture.hpp"
 #include "render/vulkan/VulkanRenderer.hpp"
 #include <runner/platform/Window.hpp>
 #include <runner/render/PassObserver.hpp>
+#include <runner/render/Picture.hpp>
 #include <runner/render/Renderer.hpp>
 #include <runner/render/vulkan/Pass.hpp>
+#include <runner/render/vulkan/Picture.hpp>
 
 #include <chrono>
 #include <cstdlib>
@@ -54,6 +55,21 @@ namespace runner::tests
             RUNNER_CHECK(render::FitPicture({ 1280, 960 }, Wide) == hd);
             RUNNER_CHECK(render::FitPicture({ 2560, 1080 }, Wide) == full);
             RUNNER_CHECK(render::FitPicture({}, Wide).Height == 0);
+        });
+
+        const TestCase PictureBlit("Presentation keeps native and generated pictures in the same rectangle", []
+        {
+            using render::vulkan::PictureBlit;
+            constexpr render::Extent Source{ 1280, 720 };
+            const auto wide = PictureBlit(Source, { 1560, 720 }, 16.f / 9.f);
+            RUNNER_CHECK(wide.srcOffsets[1].x == 1280 && wide.srcOffsets[1].y == 720);
+            RUNNER_CHECK(wide.dstOffsets[0].x == 140 && wide.dstOffsets[1].x == 1420);
+            RUNNER_CHECK(wide.dstOffsets[0].y == 0 && wide.dstOffsets[1].y == 720);
+            const auto tall = PictureBlit(Source, { 1280, 961 }, 0);
+            RUNNER_CHECK(tall.dstOffsets[0].y == 120 && tall.dstOffsets[1].y == 840);
+            const auto anamorphic = PictureBlit({ 640, 480 }, { 1920, 1080 }, 16.f / 9.f);
+            RUNNER_CHECK(anamorphic.dstOffsets[0].x == 0 && anamorphic.dstOffsets[1].x == 1920);
+            RUNNER_CHECK(anamorphic.dstOffsets[0].y == 0 && anamorphic.dstOffsets[1].y == 1080);
         });
 
         // Opens a window, so it runs only where asked to, on a display of its own:

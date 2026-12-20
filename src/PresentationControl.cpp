@@ -1,6 +1,6 @@
 #include "PresentationControl.hpp"
 #include "platform/Restart.hpp"
-#include "render/Picture.hpp"
+#include <runner/render/Picture.hpp>
 
 #include "Log.hpp"
 #include <runner/d3d/Direct3D.hpp>

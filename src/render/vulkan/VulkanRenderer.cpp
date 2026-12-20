@@ -1,7 +1,7 @@
 #include "render/vulkan/VulkanRenderer.hpp"
 
 #include "Log.hpp"
-#include "render/Picture.hpp"
+#include <runner/render/vulkan/Picture.hpp>
 #ifdef __ANDROID__
 #include "platform/android/Waydroid.hpp"
 #endif
@@ -1763,20 +1763,7 @@ namespace runner::render
         {
             Transition(*source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
             barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-            // Fit the image inside the window at the aspect it is shown at, centered.
-            const Extent size = source->Description.Size;
-            const double shown = aspect > 0.f ? double(aspect) : double(size.Width) / size.Height;
-            const auto fitted = FitPicture({ swapchainSurface.Extent.width, swapchainSurface.Extent.height }, shown);
-            const auto width = static_cast<std::int32_t>(fitted.Width);
-            const auto height = static_cast<std::int32_t>(fitted.Height);
-            const auto left = static_cast<std::int32_t>((swapchainSurface.Extent.width - width) / 2);
-            const auto top = static_cast<std::int32_t>((swapchainSurface.Extent.height - height) / 2);
-            const VkImageBlit region{
-                .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-                .srcOffsets = { { 0, 0, 0 }, { static_cast<std::int32_t>(size.Width), static_cast<std::int32_t>(size.Height), 1 } },
-                .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-                .dstOffsets = { { left, top, 0 }, { left + width, top + height, 1 } },
-            };
+            const auto region = vulkan::PictureBlit(source->Description.Size, swapchainSurface.Extent, aspect);
             vk.vkCmdBlitImage(commands, source->Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
         }
         barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, functions.FinalLayout, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
