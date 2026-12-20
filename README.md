@@ -128,6 +128,8 @@ On the phone:
 - Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`.
 - Its log goes to logcat, under the tag `bRunner`.
 
+On Waydroid, bRunner leaves the desktop cursor free. A USB DualSense passed through as an Android input device supplies buttons and axes. For adaptive triggers, the host can also expose that controller's USB HID output as `/dev/brunner-dualsense` inside the container, owned by the bRunner app UID with mode `0200`. This optional fallback supports one USB DualSense (054c:0ce6) when SDL cannot send effects. Remove the node when the device disconnects.
+
 ### What to copy
 
 bJIT and bKRNL are built as shared libraries, which bRunner loads from its own folder: copy them with it.

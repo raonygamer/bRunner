@@ -2,6 +2,9 @@
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
+#ifdef __ANDROID__
+#include "platform/android/Waydroid.hpp"
+#endif
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -668,13 +671,19 @@ namespace runner::platform
     void Window::ApplyPointer() noexcept
     {
         const bool hasFocus = (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_INPUT_FOCUS)) == SDL_WINDOW_INPUT_FOCUS;
-        const bool captured = !panelActive && hasFocus && mouseCaptured.load(std::memory_order_relaxed);
+        // Waydroid does not forward captured pointer deltas. Keep the
+        // compositor cursor and consume motion from ordinary Android events.
+        bool freePointer = false;
+#ifdef __ANDROID__
+        freePointer = waydroid::IsActive();
+#endif
+        const bool captured = !freePointer && !panelActive && hasFocus && mouseCaptured.load(std::memory_order_relaxed);
         if (SDL_GetWindowRelativeMouseMode(window) != captured && !SDL_SetWindowRelativeMouseMode(window, captured))
         {
             LogLine("platform: mouse {} failed: {}", captured ? "capture" : "release", SDL_GetError());
         }
         ApplyCursor();
-        const bool shown = panelActive || (!captured && cursorShown.load(std::memory_order_relaxed));
+        const bool shown = freePointer || panelActive || (!captured && cursorShown.load(std::memory_order_relaxed));
         if (SDL_CursorVisible() != shown)
         {
             static_cast<void>(shown ? SDL_ShowCursor() : SDL_HideCursor());

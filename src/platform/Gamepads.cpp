@@ -2,6 +2,9 @@
 
 #include "Log.hpp"
 #include "platform/SDLSession.hpp"
+#ifdef __ANDROID__
+#include "platform/android/Waydroid.hpp"
+#endif
 
 #include <SDL3/SDL.h>
 
@@ -311,7 +314,15 @@ namespace runner::platform
     {
         std::scoped_lock lock(mutex);
         const Port* port = device ? Find(device) : nullptr;
-        return port && !report.empty() && report.size() <= 0x7FFFFFFF && SDL_SendGamepadEffect(port->Gamepad, report.data(), static_cast<int>(report.size()));
+        if (!port || report.empty() || report.size() > 0x7FFFFFFF)
+            return false;
+        if (SDL_SendGamepadEffect(port->Gamepad, report.data(), static_cast<int>(report.size())))
+            return true;
+#ifdef __ANDROID__
+        return waydroid::SendEffect(port->Gamepad, report);
+#else
+        return false;
+#endif
     }
 
     std::size_t Gamepads::TakeEvents(std::span<ControllerEvent> buffer)
