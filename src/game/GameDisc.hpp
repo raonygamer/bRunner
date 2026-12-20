@@ -17,6 +17,10 @@ namespace runner::game
     class GameDisc final : public Disc
     {
     public:
+        /// @param path User-selected disc image.
+        /// @return Whether default.xbe belongs to a known BLACK revision.
+        static bool IsSupportedImage(const std::filesystem::path& path);
+
         /// Selects extracted files or mounts an image without starting the title.
         ///
         /// @param game Directory, executable or image selected at startup.

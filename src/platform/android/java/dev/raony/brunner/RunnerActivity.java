@@ -46,7 +46,7 @@ public class RunnerActivity extends SDLActivity {
         String folder = "bundled/" + id;
         String name = getAssets().list(folder)[0];
         Path target = bundled.resolve(id + "-apk");
-        Path link = target.resolve(name);
+        Path link = target.resolve("lib/android/aarch64").resolve(name);
         Path library = new File(getApplicationInfo().nativeLibraryDir, name).toPath();
         // Android changes the native install path on every update. Publish the
         // link last so an interrupted copy can be retried on the next launch.
@@ -58,6 +58,7 @@ public class RunnerActivity extends SDLActivity {
         }
         if (Files.isRegularFile(library)) {
             copyAssets(folder + "/" + name, target);
+            Files.createDirectories(link.getParent());
             Files.createSymbolicLink(link, library);
         }
     }
@@ -94,13 +95,14 @@ public class RunnerActivity extends SDLActivity {
         try {
             File[] media = getExternalMediaDirs();
             if (media.length != 0 && media[0] != null) {
+                android.system.Os.setenv("BRUNNER_MEDIA_DIR", media[0].getAbsolutePath(), true);
                 MediaMods.sync(media[0], mods.toPath());
             }
-        } catch (IOException error) {
+        } catch (IOException | android.system.ErrnoException error) {
             Log.w("bRunner", "mods: could not read shared media", error);
         }
         List<String> arguments = new ArrayList<>(Arrays.asList(
-            "--game=" + new File(shared, "game.iso").getPath(),
+            "--game=" + LauncherActivity.game(this).getPath(),
             "--hdd=" + new File(shared, "storage").getPath(),
             "--mods=" + mods.getPath()));
         // Then the launch's own, as in: am start -n dev.raony.brunner/.RunnerActivity

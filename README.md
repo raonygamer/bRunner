@@ -121,16 +121,20 @@ cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraph
 cmake --build --preset android-a64-release --target bRunnerApk bGraphics GameplayEnhancements -j2
 ```
 
-Extract each trusted ARM64 package into its own folder under `Android/media/dev.raony.brunner/mods`, with `mod.json`, its shared library and assets directly inside that folder. For example, use `mods/bgraphics@0.27.11/mod.json`. On a cold start, bRunner mirrors these packages to private storage because Android prevents loading native code directly from shared media. Remove the media folder for a package and restart to uninstall it. Settings and saves stay separate.
+Place a trusted `.bpack`, individual `.bmod` files, or extracted mod folders under `Android/media/dev.raony.brunner/mods/` and restart. Use one copy of each mod. The app mirrors packages in private storage because Android prevents loading native code from shared media. It extracts Android libraries and shared assets from archives. Delete a package from media and restart to remove it. Settings and saves stay separate.
+
+For bAudio, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
 A newer bFoundry in that folder takes precedence over the bundled copy unless a version is pinned. The bundled runtime remains available as a fallback.
 
 On the phone:
 
-- The app, `dev.raony.brunner`, runs `game.iso` from its shared files folder, `Android/data/dev.raony.brunner/files`.
-- The hard disk is in `storage` next to the disc image. Android installs the native libraries. On first launch after an update, bRunner copies the bundled manifests and assets to its private `mods/bundled` folder and links the installed libraries there. The app keeps user settings and saves separate.
+- On first launch choose a BLACK Xbox ISO (USA or Europe) in the system picker. Allow space for a copy in `Android/media/dev.raony.brunner/game.iso`. Existing copies in `Android/data/dev.raony.brunner/files/` still work.
+- The hard disk stays in `Android/data/dev.raony.brunner/files/storage/`. Android installs the native libraries. On first launch after an update, bRunner copies the bundled manifests and assets to its private `mods/bundled` folder and links the installed libraries there. The app keeps user settings and saves separate.
 - Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`.
 - Its log goes to logcat, under the tag `bRunner`.
+
+For DualSense adaptive triggers on Android, connect via USB and accept the USB access prompt. Android Bluetooth input alone does not supply the HID output path.
 
 On Waydroid, bRunner leaves the desktop cursor free. A USB DualSense passed through as an Android input device supplies buttons and axes. For adaptive triggers, the host can also expose that controller's USB HID output as `/dev/brunner-dualsense` inside the container, owned by the bRunner app UID with mode `0200`. This optional fallback supports one USB DualSense (054c:0ce6) when SDL cannot send effects. Remove the node when the device disconnects.
 
@@ -161,7 +165,7 @@ Use your own copy of the game: an image of its disc, as an `.iso` made by extrac
 
 By default, all beside the executable, bRunner:
 
-- runs `game.iso`, or where there is none, the files in `game`;
+- opens `game.iso` or the extracted files in `game`. If both are missing, it remembers a validated USA or European Xbox image chosen with the desktop file picker. An explicit `--game` always takes priority.
 - keeps the console's hard disk, with the game's saves, in `storage`;
 - loads mods from `mods`.
 
@@ -317,6 +321,19 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 
 - on Linux, by replacing the process's image;
 - on Windows, through the first process restarted, which waits for each next run.
+
+## Release packaging
+
+Use a clean `RUNNER_MODS_DIR` for each build. Set `BRUNNER_MOD_SOURCES` to the semicolon-separated source directories for bGraphics, bAudio and Gameplay+. Build `bRunner` (or `bRunnerApk` on Android) and the three targets `bGraphics bAudio GameplayEnhancements`. bFoundry builds automatically. Use separate build directories and the same source revisions.
+
+```sh
+python3 tools/package-release.py --version 1.0.442 --output out/publish \
+  --linux out/linux/mods --linux-bin out/build/linux-release/bin \
+  --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
+  --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
+```
+
+The script checks the manifests, target binaries and shared assets before assembling the desktop archives, APK, checksums and four universal mod packages. It accepts repeated platform arguments for separate mod build roots. Each package has an `executables` map pointing into `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`. The shared pack contains the three optional mods. bFoundry stays in `mods/bundled/` or the APK. Keep local saves, settings and disc files out of the staging directories.
 
 ## License
 

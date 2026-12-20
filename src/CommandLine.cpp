@@ -179,18 +179,18 @@ namespace runner
         line.Options.Magnum = "translation";
         line.Options.TitleAddressing = "automatic";
         line.Options.GPUThreads = std::thread::hardware_concurrency() >= 6 ? 2 : 1;
-        bool gameGiven = false;
+
         for (const char* text : arguments)
         {
             const std::string_view argument = text;
             if (!argument.starts_with("--"))
             {
-                if (gameGiven)
+                if (line.GameGiven)
                 {
                     return std::unexpected(std::format("one game only: {} is a second", argument));
                 }
                 line.Options.Game = std::filesystem::absolute(std::filesystem::path(argument));
-                gameGiven = true;
+                line.GameGiven = true;
                 continue;
             }
             const std::string_view body = argument.substr(2);
@@ -210,7 +210,7 @@ namespace runner
             {
                 return std::unexpected(std::format("--{} {}", name, *error));
             }
-            gameGiven |= name == "game";
+            line.GameGiven |= name == "game";
         }
         if (line.Options.DebugWrite && !line.Options.DebugHTTP)
         {

@@ -61,6 +61,16 @@ namespace runner::platform
             QuitSubsystem(SDL_INIT_VIDEO);
             return nullptr;
         }
+#ifndef __ANDROID__
+        if (const char* base = SDL_GetBasePath())
+        {
+            if (auto* icon = SDL_LoadPNG((std::string(base) + "brunner.png").c_str()))
+            {
+                SDL_SetWindowIcon(window, icon);
+                SDL_DestroySurface(icon);
+            }
+        }
+#endif
         std::unique_ptr<Window> result(new Window(window, events));
         result->UpdatePixelSize();
         result->UpdateKeyCharacters();

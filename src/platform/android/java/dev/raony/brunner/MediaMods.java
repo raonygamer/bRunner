@@ -76,6 +76,7 @@ final class MediaMods {
         Path root = Files.createDirectories(media.toPath().resolve("mods"));
         Path cache = Files.createDirectories(mods.resolveSibling("media-packages"));
         Files.createDirectories(mods);
+        MediaArchives.sync(root, mods);
         // Discovery follows only links published after a complete sync. A missing
         // package, including a removed runtime override, stops participating.
         try (DirectoryStream<Path> links = Files.newDirectoryStream(mods, PREFIX + "*")) {

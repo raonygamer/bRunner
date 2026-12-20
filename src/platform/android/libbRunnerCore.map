@@ -5,6 +5,7 @@
     global:
         _Z*;
         JNI_OnLoad;
+        Java_dev_raony_brunner_LauncherActivity_isSupportedImage;
     local:
         *;
 };

@@ -14,6 +14,7 @@ namespace runner
     {
         RunnerOptions Options;    ///< Configuration passed to the host after parsing.
         bool ShowVersion = false; ///< Print build information and exit before launching the title.
+        bool GameGiven = false;   ///< Use an explicit path without prompting.
         bool ShowHelp = false;    ///< Print usage and exit before opening the disc.
 
         /// Reads arguments, without the program's name. Paths given are taken from the current folder; those left

@@ -54,6 +54,7 @@ if(tools STREQUAL "" OR jar STREQUAL "" OR NOT Java_JAVAC_EXECUTABLE OR NOT BRUN
 endif()
 message(STATUS "bRunner: APK with ${tools} and ${jar}")
 
+math(EXPR android_version "${PROJECT_VERSION_MAJOR} * 1000000 + ${PROJECT_VERSION_MINOR} * 10000 + ${PROJECT_VERSION_PATCH}")
 configure_file(src/platform/android/AndroidManifest.xml.in "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" @ONLY)
 # Debuggable lets run-as reach the app's own files, where mods are copied, and profilers
 # attach; the native code is the same either way.
@@ -71,19 +72,6 @@ if(DEFINED ENV{HOME})
 else()
     set(keystore "${CMAKE_BINARY_DIR}/android/debug.keystore")
 endif()
-# These are standalone packages for shared storage. No mod target is an APK input.
-set(BRUNNER_ANDROID_MOD_SOURCES "" CACHE STRING "Additional mod projects to build separately for Android")
-if(BRUNNER_ANDROID_MOD_SOURCES)
-    if(NOT TARGET bFoundry)
-        message(FATAL_ERROR "Building Android mods requires BRUNNER_BUILD_RUNTIME")
-    endif()
-    include("${PROJECT_SOURCE_DIR}/packages/bFoundry/cmake/FoundryMod.cmake")
-    foreach(source IN LISTS BRUNNER_ANDROID_MOD_SOURCES)
-        get_filename_component(name "${source}" NAME)
-        add_subdirectory("${source}" "android/mods/${name}" EXCLUDE_FROM_ALL)
-    endforeach()
-endif()
-
 set(libraries)
 foreach(target IN ITEMS main bRunnerCore bJIT::Shared bKRNL::Shared Zydis Zycore asmjit)
     if(TARGET ${target})
@@ -111,10 +99,12 @@ add_custom_command(OUTPUT "${apk}"
     COMMAND "${CMAKE_COMMAND}"
         "-DSDK_TOOLS=${tools}"
         "-DANDROID_JAR=${jar}"
+        "-DICON=${PROJECT_SOURCE_DIR}/src/platform/brunner.png"
         "-DJAVAC=${Java_JAVAC_EXECUTABLE}"
         "-DMANIFEST=${CMAKE_BINARY_DIR}/android/AndroidManifest.xml"
         "-DJAVA_SOURCES=${java_sources}"
         "-DRUNTIME=${runtime}"
+        "-DRUNTIME_PACKAGE=${package}"
         "-DLIBRARIES=${libraries}"
         "-DCXX_SHARED=${CMAKE_SYSROOT}/usr/lib/aarch64-linux-android/libc++_shared.so"
         "-DMIN_SDK=${BRUNNER_ANDROID_MIN_SDK}"
@@ -123,7 +113,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DWORK=${CMAKE_BINARY_DIR}/android/package"
         "-DOUTPUT=${apk}"
         -P "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
-    DEPENDS ${libraries} ${runtime} ${runtime_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    DEPENDS src/platform/brunner.png ${libraries} ${runtime} ${runtime_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
     COMMENT "Packaging bRunner.apk"
     VERBATIM)
 add_custom_target(bRunnerApk ALL DEPENDS "${apk}")

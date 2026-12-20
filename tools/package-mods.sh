@@ -31,4 +31,4 @@ build() {
 
 build "$linux"
 build "$windows"
-ls -l "$RUNNER_MODS_DIR"/bundled/bfoundry@*/*.so "$RUNNER_MODS_DIR"/bundled/bfoundry@*/*.dll
+find "$RUNNER_MODS_DIR"/bundled/bfoundry@*/lib -type f \( -name "*.so" -o -name "*.dll" \) -print

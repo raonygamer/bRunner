@@ -112,6 +112,15 @@ namespace runner::platform
 
     std::unique_ptr<Gamepads> Gamepads::Open()
     {
+#ifdef __ANDROID__
+        // Android's input events have no output reports. Enable SDL's USB
+        // permission and HID path only for PS5 pads. Waydroid uses evdev.
+        if (!waydroid::IsActive())
+        {
+            SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5, "1");
+            SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "1");
+        }
+#endif
         if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         {
             LogLine("platform: game controllers unavailable: {}", SDL_GetError());

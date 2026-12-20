@@ -8,6 +8,7 @@
 #include "Runner.hpp"
 #include "SoundControl.hpp"
 #include "game/GameDisc.hpp"
+#include "platform/GamePicker.hpp"
 #include "platform/Restart.hpp"
 #include "runtime/Runtime.hpp"
 #include <runner/apu/Mixer.hpp>
@@ -122,6 +123,10 @@ namespace
         }
         runner::Context& runner = runner::GetRunner();
         runner.Options = line->Options;
+#ifndef __ANDROID__
+        if (!line->GameGiven && !runner::platform::PickGame(runner.Options.Game))
+            return EXIT_SUCCESS;
+#endif
         if (runner.Options.Debugger)
         {
             runner.Options.Magnum = "off";
