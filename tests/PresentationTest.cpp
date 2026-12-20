@@ -18,6 +18,17 @@ namespace runner::tests
 {
     namespace
     {
+        const TestCase SurfaceReview("Repeated surface advisories preserve a matching swapchain", []
+        {
+            constexpr auto Identity = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+            const render::vulkan::SwapchainSurface surface{ { 1560, 720 }, { 1280, 720 }, Identity, true };
+            RUNNER_CHECK(surface.Matches({ 1280, 720 }, Identity, false));
+            RUNNER_CHECK(!surface.Matches({ 1560, 720 }, Identity, false));
+            RUNNER_CHECK(!surface.Matches({ 1280, 800 }, Identity, false));
+            RUNNER_CHECK(!surface.Matches({ 1280, 720 }, VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR, false));
+            RUNNER_CHECK(!surface.Matches({ 1280, 720 }, Identity, true));
+        });
+
         const TestCase Raster("Scene raster matches the fitted picture at the requested height", []
         {
             using render::SceneSample;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/vulkan/SwapchainSurface.hpp"
 #include "render/vulkan/VulkanLoader.hpp"
 #include "render/vulkan/VulkanPipelines.hpp"
 #include <runner/platform/Window.hpp>
@@ -699,7 +700,7 @@ namespace runner::render
         bool hdr10 = false;                                 ///< Whether to use the HDR10 format and colour space for the swapchain.
         /// Selected pacing mode, falling back to FIFO when immediate and mailbox are unavailable.
         VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-        VkExtent2D swapchainExtent{};                ///< Current presentation image dimensions in pixels.
+        vulkan::SwapchainSurface swapchainSurface;   ///< Window and effective presentation dimensions.
         std::vector<SwapchainImage> swapchainImages; ///< Images and completion semaphores indexed by acquisition result.
         bool swapchainStale = false;                 ///< Whether the next presentation must rebuild the swapchain.
         VkSampleCountFlags sampledDepthCounts = 0;   ///< Raster sample counts with shader-readable depth attachments.

@@ -1562,7 +1562,7 @@ namespace runner::render
         {
             return false;
         }
-        if (swapchain && !swapchainStale && windowSize.Width == swapchainExtent.width && windowSize.Height == swapchainExtent.height)
+        if (swapchain && !swapchainStale && !swapchainSurface.Review && windowSize == swapchainSurface.Window)
         {
             return true;
         }
@@ -1589,6 +1589,14 @@ namespace runner::render
         if (extent.width == 0 || extent.height == 0)
         {
             return false;
+        }
+        // A landscape surface can stay suboptimal while the compositor rotates
+        // the images. Recreating the same chain would discard interpolation history.
+        if (swapchain && swapchainSurface.Matches(extent, transform, swapchainStale))
+        {
+            swapchainSurface.Window = windowSize;
+            swapchainSurface.Review = false;
+            return true;
         }
         if (swapchainFormat == VK_FORMAT_UNDEFINED)
         {
@@ -1687,7 +1695,7 @@ namespace runner::render
             swapchain = created;
             functions = { vk.vkGetSwapchainImagesKHR, vk.vkAcquireNextImageKHR, vk.vkQueuePresentKHR };
         }
-        swapchainExtent = extent;
+        swapchainSurface = { windowSize, extent, transform };
         swapchainStale = false;
         std::uint32_t count = 0;
         functions.Images(device, swapchain, &count, nullptr);
@@ -1758,11 +1766,11 @@ namespace runner::render
             // Fit the image inside the window at the aspect it is shown at, centered.
             const Extent size = source->Description.Size;
             const double shown = aspect > 0.f ? double(aspect) : double(size.Width) / size.Height;
-            const auto fitted = FitPicture({ swapchainExtent.width, swapchainExtent.height }, shown);
+            const auto fitted = FitPicture({ swapchainSurface.Extent.width, swapchainSurface.Extent.height }, shown);
             const auto width = static_cast<std::int32_t>(fitted.Width);
             const auto height = static_cast<std::int32_t>(fitted.Height);
-            const auto left = static_cast<std::int32_t>((swapchainExtent.width - width) / 2);
-            const auto top = static_cast<std::int32_t>((swapchainExtent.height - height) / 2);
+            const auto left = static_cast<std::int32_t>((swapchainSurface.Extent.width - width) / 2);
+            const auto top = static_cast<std::int32_t>((swapchainSurface.Extent.height - height) / 2);
             const VkImageBlit region{
                 .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
                 .srcOffsets = { { 0, 0, 0 }, { static_cast<std::int32_t>(size.Width), static_cast<std::int32_t>(size.Height), 1 } },
@@ -1814,7 +1822,7 @@ namespace runner::render
             if (acquired == VK_SUCCESS || acquired == VK_SUBOPTIMAL_KHR)
             {
                 imageIndex = index;
-                swapchainStale = acquired == VK_SUBOPTIMAL_KHR;
+                swapchainSurface.Review = acquired == VK_SUBOPTIMAL_KHR;
             }
             else if (acquired == VK_ERROR_OUT_OF_DATE_KHR)
             {
@@ -1956,8 +1964,13 @@ namespace runner::render
                 .pImageIndices = &*imageIndex,
             };
             const VkResult presented = functions.Present(queue, &info);
-            if (presented == VK_SUBOPTIMAL_KHR || presented == VK_ERROR_OUT_OF_DATE_KHR)
+            if (presented == VK_SUBOPTIMAL_KHR && !presenter)
             {
+                swapchainSurface.Review = true;
+            }
+            else if (presented == VK_SUBOPTIMAL_KHR || presented == VK_ERROR_OUT_OF_DATE_KHR)
+            {
+                // Older providers latch presentation errors until reopened.
                 swapchainStale = true;
             }
             else if (presented == VK_ERROR_SURFACE_LOST_KHR)
