@@ -212,10 +212,6 @@ else()
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
-if(ANDROID)
-    include(cmake/android/Android.cmake)
-endif()
-
 # The mods folder, RUNNER_MODS_DIR, which bRunner reads to load mods, and the runtime and
 # the mods built here are built into: RUNNER_MODS_DIR from the environment where it is set,
 # which the build then keeps; otherwise the repository's run/mods, which every build
@@ -268,6 +264,10 @@ if(BRUNNER_BUILD_RUNTIME)
     endif()
     add_subdirectory(packages/bFoundry)
     add_dependencies(bRunner bFoundry)
+endif()
+
+if(ANDROID)
+    include(cmake/android/Android.cmake)
 endif()
 
 if(BRUNNER_BUILD_TESTS)

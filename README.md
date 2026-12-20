@@ -23,19 +23,19 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 | --- | --- | --- | --- |
 | Linux | AMD Ryzen 5 9600X, 16 GB, Radeon RX 7600 | Release | Up to 3,200 FPS at the Spetriniv Gulag spawn (CPU-bound test, uncapped, 320 × 240 output at 20% render scale) |
 | Windows | Intel Core i7-3770, 16 GB DDR3-1333, Radeon RX 580 | Release | About 270 frames a second on average at 1080p, without stutters |
-| Android | Snapdragon 8 Elite phone | Release | About 120 frames a second at 720p and 110 at 1440p; held 120 for 15 minutes at 720p once the phone's heat had throttled its GPU |
+| Android | Snapdragon 8 Elite phone | Release | Previous backend measured about 120 frames a second at 720p and 110 at 1440p |
 
 ### Platforms
 
 - **Linux** is where bRunner is developed and tested.
 - **Windows** builds are cross-compiled from Linux. Their tests run under Wine, which serves only as a test harness; the game itself has run on Windows.
-- **Android** builds run on AArch64, through bJIT's AArch64 backend. That translation is a first one, direct and unoptimized, and is to be replaced. Other phones are untested.
+- **Android** builds run on AArch64, through bJIT's AArch64 backend. The current backend emits NEON and supports Magnum and native translation rules. The earlier phone measurements predate this backend.
 
 ### Known gaps
 
 - **Depth read as color.** Z24S8 depth the title reads as A8R8G8B8 colors, or colors it reuses as depth, are converted on the GPU without the stencil, which reads as zero. 16-bit depth is not shared with color.
 - **No OpenGL backend yet.** A system without Vulkan 1.1 and the extensions under **Building** runs the game without rendering.
-- **Android storage.** Saves copied over USB into the app's shared files folder belong to the shell, which the app may not write, so a hard disk in the app's own folder is used for now.
+- **Android storage.** The app uses the shared files folder for its hard disk. When importing an existing profile, make sure the app can write the copied files and their parent directories.
 - **Android rotation.** The picture is rotated by the system's compositor rather than by bRunner.
 
 ### How it works
@@ -114,10 +114,17 @@ adb install -r out/build/android-a64-debug/bRunner.apk
 
 Only debug builds' APKs are debuggable by default. `-DBRUNNER_ANDROID_DEBUGGABLE=ON` makes a release one debuggable too, so that `run-as` reaches the app's files and profilers attach; the native code is the same.
 
+The APK includes bFoundry by default. Set `BRUNNER_BUILD_RUNTIME=OFF` for a standalone runner. To include additional bFoundry mods, set `BRUNNER_ANDROID_MOD_SOURCES` to their source directories separated by semicolons. Each must define a shared library target named after its CMake project and use the standard mod package layout.
+
+```sh
+cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraphics"
+cmake --build --preset android-a64-release --target bRunnerApk -j2
+```
+
 On the phone:
 
 - The app, `dev.raony.brunner`, runs `game.iso` from its shared files folder, `Android/data/dev.raony.brunner/files`.
-- It loads mods from its own files folder, as Android loads code only from there. The build puts its runtime in `out/build/android-a64-debug/mods`, to copy there with `adb` and `run-as`.
+- The hard disk is in `storage` next to the disc image. Android installs the native libraries. On first launch after an update, bRunner copies the bundled manifests and assets to its private `mods/bundled` folder and links the installed libraries there. The app keeps user settings and saves separate.
 - Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`.
 - Its log goes to logcat, under the tag `bRunner`.
 

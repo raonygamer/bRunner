@@ -71,10 +71,43 @@ if(DEFINED ENV{HOME})
 else()
     set(keystore "${CMAKE_BINARY_DIR}/android/debug.keystore")
 endif()
+# Package only targets built for this ABI. Other folders under RUNNER_MODS_DIR
+# may contain desktop builds, private settings or locally installed mods.
+set(BRUNNER_ANDROID_MOD_SOURCES "" CACHE STRING "Additional bFoundry mod source directories to build into the APK")
+set(mod_targets)
+if(BRUNNER_ANDROID_MOD_SOURCES)
+    if(NOT TARGET bFoundry)
+        message(FATAL_ERROR "Bundled mods require BRUNNER_BUILD_RUNTIME")
+    endif()
+    include("${PROJECT_SOURCE_DIR}/packages/bFoundry/cmake/FoundryMod.cmake")
+    foreach(source IN LISTS BRUNNER_ANDROID_MOD_SOURCES)
+        get_filename_component(source "${source}" ABSOLUTE)
+        get_filename_component(name "${source}" NAME)
+        add_subdirectory("${source}" "android/mods/${name}" EXCLUDE_FROM_ALL)
+        get_directory_property(mod DIRECTORY "${source}" DEFINITION PROJECT_NAME)
+        if(NOT TARGET "${mod}")
+            message(FATAL_ERROR "Expected a mod target named ${mod} in ${source}")
+        endif()
+        list(APPEND mod_targets "${mod}")
+    endforeach()
+endif()
+set(mod_libraries)
+set(mod_files)
+if(TARGET bFoundry)
+    list(PREPEND mod_targets bFoundry)
+    get_target_property(runtime_binary bFoundry BINARY_DIR)
+    get_directory_property(package DIRECTORY "${runtime_binary}" DEFINITION FOUNDRY_PACKAGE_DIR)
+    file(GLOB_RECURSE mod_files "${package}/assets/*" "${package}/licences/*")
+    list(APPEND mod_files "${package}/mod.json")
+endif()
+foreach(mod IN LISTS mod_targets)
+    list(APPEND mod_libraries "$<TARGET_FILE:${mod}>")
+endforeach()
+
 set(apk "${CMAKE_BINARY_DIR}/bRunner.apk")
 # Rewritten only when they change, so that the APK is packaged again when they do.
 set(settings "${CMAKE_BINARY_DIR}/android/package.settings")
-file(CONFIGURE OUTPUT "${settings}" CONTENT "debuggable=${debuggable}\nmin_sdk=${BRUNNER_ANDROID_MIN_SDK}\nkeystore=${keystore}\ntools=${tools}\njar=${jar}\n")
+file(CONFIGURE OUTPUT "${settings}" CONTENT "mods=${mod_targets}\ndebuggable=${debuggable}\nmin_sdk=${BRUNNER_ANDROID_MIN_SDK}\nkeystore=${keystore}\ntools=${tools}\njar=${jar}\n")
 add_custom_command(OUTPUT "${apk}"
     COMMAND "${CMAKE_COMMAND}"
         "-DSDK_TOOLS=${tools}"
@@ -82,6 +115,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DJAVAC=${Java_JAVAC_EXECUTABLE}"
         "-DMANIFEST=${CMAKE_BINARY_DIR}/android/AndroidManifest.xml"
         "-DJAVA_SOURCES=${java_sources}"
+        "-DMOD_LIBRARIES=${mod_libraries}"
         "-DLIBRARIES_DIR=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}"
         "-DCXX_SHARED=${CMAKE_SYSROOT}/usr/lib/aarch64-linux-android/libc++_shared.so"
         "-DMIN_SDK=${BRUNNER_ANDROID_MIN_SDK}"
@@ -90,7 +124,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DWORK=${CMAKE_BINARY_DIR}/android/package"
         "-DOUTPUT=${apk}"
         -P "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
-    DEPENDS main bRunnerCore bJIT::Shared bKRNL::Shared ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    DEPENDS main bRunnerCore bJIT::Shared bKRNL::Shared ${mod_targets} ${mod_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
     COMMENT "Packaging bRunner.apk"
     VERBATIM)
 add_custom_target(bRunnerApk ALL DEPENDS "${apk}")
