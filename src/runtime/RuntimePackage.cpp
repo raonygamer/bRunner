@@ -80,7 +80,7 @@ namespace runner::runtime
             }
             const auto system = platform::SharedLibrary::GetSystemName();
             auto file = executables->find(std::string(system));
-            if (system == "android" && file == executables->end())
+            if ((system == "android" || system == "linux-aarch64") && file == executables->end())
             {
                 file = executables->find("linux"); // Legacy Android builds used a flat Linux entry.
             }

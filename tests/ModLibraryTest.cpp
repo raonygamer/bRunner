@@ -13,6 +13,7 @@ namespace runner::tests
             RUNNER_CHECK(IsModLibrary("windows", "lib/windows/amd64/bFoundry.dll"));
             RUNNER_CHECK(IsModLibrary("linux", "lib/linux/amd64/libbFoundry.so"));
             RUNNER_CHECK(IsModLibrary("android", "lib/android/aarch64/libbFoundry.so"));
+            RUNNER_CHECK(IsModLibrary("linux-aarch64", "lib/linux/aarch64/libbFoundry.so"));
             RUNNER_CHECK(!IsModLibrary("android", "lib/linux/amd64/libbFoundry.so"));
             RUNNER_CHECK(!IsModLibrary("linux", "lib/linux/amd64/../outside.so"));
             RUNNER_CHECK(!IsModLibrary("linux", "lib/linux/amd64/"));

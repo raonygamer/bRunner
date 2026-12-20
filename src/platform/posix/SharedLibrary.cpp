@@ -6,6 +6,8 @@ namespace runner::platform
     {
 #ifdef __ANDROID__
         return "android";
+#elif defined(__aarch64__)
+        return "linux-aarch64";
 #else
         return "linux";
 #endif

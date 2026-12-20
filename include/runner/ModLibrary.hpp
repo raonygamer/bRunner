@@ -12,9 +12,15 @@ namespace runner
     {
         if (name.contains('/'))
         {
-            const std::string_view prefix = system == "windows" ? "lib/windows/amd64/" : system == "linux" ? "lib/linux/amd64/"
-                                                                                     : system == "android" ? "lib/android/aarch64/"
-                                                                                                           : "";
+            std::string_view prefix;
+            if (system == "windows")
+                prefix = "lib/windows/amd64/";
+            else if (system == "android")
+                prefix = "lib/android/aarch64/";
+            else if (system == "linux")
+                prefix = "lib/linux/amd64/";
+            else if (system == "linux-aarch64")
+                prefix = "lib/linux/aarch64/";
             if (prefix.empty() || !name.starts_with(prefix))
                 return false;
             name.remove_prefix(prefix.size());
