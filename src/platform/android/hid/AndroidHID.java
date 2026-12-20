@@ -14,23 +14,35 @@ import java.util.concurrent.Executor;
 
 // The outer class can load on older Android versions. Only resolve HID classes
 // after the full SDK check, when SDL could not deliver a PS5 effect.
-final class BluetoothTriggers {
+final class AndroidHID {
     private Channel channel;
     private boolean closed;
+    private boolean missing;
+
+    static boolean supported() {
+        return Build.VERSION.SDK_INT >= 37 && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
+    }
+
+    // Some builds include the SDK classes without the HID service or the
+    // app-level capability to enumerate controllers. No pad was opened yet.
+    synchronized boolean unavailable() {
+        return missing || (channel != null && channel.unavailable);
+    }
 
     synchronized boolean send(Context context, int product, byte[] effect) {
-        if (closed || Build.VERSION.SDK_INT < 37 || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_1) {
+        if (closed) {
             return false;
         }
         if (channel == null) {
             // Avoid a permission dialog just to tell an idle pad to release.
-            if (effect[10] == 5 && effect[21] == 5) {
+            if (DualSenseReport.isNeutral(effect)) {
                 return false;
             }
             try {
                 channel = new Channel(context.getApplicationContext());
             } catch (LinkageError | RuntimeException error) {
                 closed = true;
+                missing = true;
                 Log.w("bRunner", "Android HID service unavailable", error);
                 return false;
             }
@@ -63,6 +75,7 @@ final class BluetoothTriggers {
         private boolean paused;
         private int sequence;
         private volatile boolean closed;
+        private volatile boolean unavailable;
 
         Channel(Context context) {
             executor = context.getMainExecutor();
@@ -73,10 +86,11 @@ final class BluetoothTriggers {
                         manager.registerListener(this, executor);
                     } else {
                         closed = true;
-                        Log.i("bRunner", "Bluetooth triggers unavailable: Android HID access denied");
+                        unavailable = true;
                     }
                 } catch (RuntimeException error) {
                     closed = true;
+                    unavailable = true;
                     Log.w("bRunner", "Cannot watch Bluetooth controllers", error);
                 }
             });
@@ -89,7 +103,7 @@ final class BluetoothTriggers {
                 return false;
             }
             if (device == null || device.getProductId() != product) {
-                if (effect[10] != 5 || effect[21] != 5) {
+                if (!DualSenseReport.isNeutral(effect)) {
                     executor.execute(() -> {
                         if (!closed && !paused && selected == null) {
                             open(product);
@@ -112,7 +126,7 @@ final class BluetoothTriggers {
         void setPaused(boolean value) {
             paused = value;
             if (ready != null && current != null) {
-                write(ready, paused ? neutral() : current, false);
+                write(ready, paused ? DualSenseReport.neutral() : current, false);
             }
         }
 
@@ -211,19 +225,12 @@ final class BluetoothTriggers {
             }
         }
 
-        private static byte[] neutral() {
-            byte[] effect = new byte[47];
-            effect[0] = 12;
-            effect[10] = effect[21] = 5;
-            return effect;
-        }
-
         private void release() {
             HidDevice device = selected;
             selected = null;
             ready = null;
             if (device != null && device.isOpen()) {
-                write(device, neutral(), true);
+                write(device, DualSenseReport.neutral(), true);
             } else if (device != null) {
                 disconnect(device);
             }

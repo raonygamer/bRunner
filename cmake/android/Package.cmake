@@ -17,20 +17,35 @@ endfunction()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/classes" "${WORK}/dex" "${WORK}/stage/lib/arm64-v8a")
 
+# Keep the Android-only Bluetooth dependency out of native and desktop builds.
+# CMake reuses a cached AAR when its hash matches.
+set(host "${WORK}/../hiddenapibypass-6.2.aar")
+file(DOWNLOAD "https://repo.maven.apache.org/maven2/org/lsposed/hiddenapibypass/hiddenapibypass/6.2/hiddenapibypass-6.2.aar"
+    "${host}" TLS_VERIFY ON EXPECTED_HASH SHA256=dcdbd6fc8f70d722b06700cbe30888ded5d329bc3088d3ad92deddbdc8895db3)
+file(ARCHIVE_EXTRACT INPUT "${host}" DESTINATION "${WORK}" PATTERNS classes.jar)
+set(host_jar "${WORK}/classes.jar")
+if(CMAKE_HOST_WIN32)
+    set(separator ";")
+else()
+    set(separator ":")
+endif()
+configure_file("${CMAKE_CURRENT_LIST_DIR}/../../vendor/Vulkan-Headers/LICENSES/Apache-2.0.txt"
+    "${WORK}/stage/assets/licenses/HiddenApiBypass-6.2.txt" COPYONLY)
+
 # Java: SDL's activity, unchanged, and bRunner's, which extends it.
 set(sources)
 foreach(folder IN LISTS JAVA_SOURCES)
     file(GLOB_RECURSE found "${folder}/*.java")
     list(APPEND sources ${found})
 endforeach()
-run("${JAVAC}" --release 17 -nowarn -Xlint:none -encoding UTF-8 -classpath "${ANDROID_JAR}" -d "${WORK}/classes" ${sources})
+run("${JAVAC}" --release 17 -nowarn -Xlint:none -encoding UTF-8 -classpath "${ANDROID_JAR}${separator}${host_jar}" -d "${WORK}/classes" ${sources})
 file(GLOB_RECURSE classes "${WORK}/classes/*.class")
 if(DEBUGGABLE)
     set(mode --debug)
 else()
     set(mode --release)
 endif()
-run("${SDK_TOOLS}/d8" ${mode} --min-api ${MIN_SDK} --lib "${ANDROID_JAR}" --output "${WORK}/dex" ${classes})
+run("${SDK_TOOLS}/d8" ${mode} --min-api ${MIN_SDK} --lib "${ANDROID_JAR}" --output "${WORK}/dex" "${host_jar}" ${classes})
 
 configure_file("${ICON}" "${WORK}/res/drawable-nodpi/brunner.png" COPYONLY)
 run("${SDK_TOOLS}/aapt2" compile --dir "${WORK}/res" -o "${WORK}/res.zip")

@@ -11,7 +11,7 @@ namespace runner::platform::android
         constexpr Uint16 DualSense = 0x0CE6;
         constexpr Uint16 Edge = 0x0DF2;
         const auto product = SDL_GetGamepadProduct(gamepad);
-        if (report.size() != 47 || SDL_GetGamepadVendor(gamepad) != Sony || (product != DualSense && product != Edge) || SDL_GetAndroidSDKVersion() < 37)
+        if (report.size() != 47 || SDL_GetGamepadVendor(gamepad) != Sony || (product != DualSense && product != Edge) || SDL_GetAndroidSDKVersion() < 31)
             return false;
 
         auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());

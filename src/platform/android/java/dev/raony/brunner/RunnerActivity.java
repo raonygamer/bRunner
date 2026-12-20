@@ -25,6 +25,15 @@ import org.libsdl.app.SDLActivity;
 public class RunnerActivity extends SDLActivity {
     private final BluetoothTriggers triggers = new BluetoothTriggers();
 
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == BluetoothTriggers.REQUEST_CONNECT) {
+            triggers.permissionResult(results);
+            return;
+        }
+        super.onRequestPermissionsResult(code, permissions, results);
+    }
+
     // Called by Gamepads after SDL declines a DualSense effect.
     public boolean sendBluetoothEffect(int product, byte[] effect) {
         return triggers.send(this, product, effect);

@@ -9,6 +9,29 @@ import java.util.zip.CRC32;
 final class DualSenseReport {
     static final int ID = 0x31;
 
+    static boolean isNeutral(byte[] effect) {
+        return effect[10] == 5 && effect[21] == 5;
+    }
+
+    static byte[] neutral() {
+        byte[] effect = new byte[47];
+        effect[0] = 12;
+        effect[10] = effect[21] = 5;
+        return effect;
+    }
+
+    // BluetoothHidHost.sendData takes the entire report as hexadecimal.
+    static String encodeHost(byte[] effect, int sequence) {
+        byte[] payload = encode(effect, sequence).array();
+        char[] text = new char[2 + 2 * payload.length];
+        for (int i = 0; i <= payload.length; ++i) {
+            int value = i == 0 ? ID : payload[i - 1] & 255;
+            text[2 * i] = Character.forDigit(value >> 4, 16);
+            text[2 * i + 1] = Character.forDigit(value & 15, 16);
+        }
+        return new String(text);
+    }
+
     static ByteBuffer encode(byte[] effect, int sequence) {
         if (effect.length != 47) {
             throw new IllegalArgumentException("Invalid DualSense effect size");

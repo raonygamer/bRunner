@@ -121,7 +121,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DWORK=${CMAKE_BINARY_DIR}/android/package"
         "-DOUTPUT=${apk}"
         -P "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
-    DEPENDS src/platform/brunner.png ${libraries} ${runtime} ${runtime_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    DEPENDS src/platform/brunner.png vendor/Vulkan-Headers/LICENSES/Apache-2.0.txt ${libraries} ${runtime} ${runtime_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
     COMMENT "Packaging bRunner.apk"
     VERBATIM)
 add_custom_target(bRunnerApk ALL DEPENDS "${apk}")

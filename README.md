@@ -136,7 +136,9 @@ On the phone:
 - Options are passed as a launch's `args`, separated by commas: `adb shell am start -n dev.raony.brunner/.RunnerActivity --esa args --hdd=<folder>,--perf-map`.
 - Its log goes to logcat, under the tag `bRunner`.
 
-For DualSense adaptive triggers, connect via USB and accept the USB prompt. Bluetooth output is experimental on Android 17 QPR1 (API 37.1) and newer. It requires a build made with SDK platform 37.1 or newer and Android permission to open the controller through [HidManager](https://developer.android.com/reference/android/hardware/hid/HidManager). If prompted, allow access. Connect only one controller of the same model. If Android denies HID access, buttons and axes still work.
+For DualSense adaptive triggers, pair the controller over Bluetooth and allow **Nearby devices** when bRunner first sends an effect. Connect one pad of each model at a time. Android 17 QPR1 and newer can show a controller prompt through [HidManager](https://developer.android.com/reference/android/hardware/hid/HidManager) instead. Bluetooth output is experimental. The fallback uses Android's non-SDK Bluetooth HID host, which can change with system updates. It needs no root or companion app. USB uses SDL's USB permission prompt. Buttons and sticks still work if you decline access.
+
+The Android packaging step downloads [HiddenApiBypass 6.2](https://github.com/LSPosed/AndroidHiddenApiBypass) from Maven Central once, checks its SHA-256 and includes it in the APK. bRunner only uses it to look up the Bluetooth host's output method. Build with SDK platform 37.1 or newer to include the public HID path as well.
 
 On Waydroid, bRunner leaves the desktop cursor free. A USB DualSense passed through as an Android input device supplies buttons and axes. For adaptive triggers, the host can also expose that controller's USB HID output as `/dev/brunner-dualsense` inside the container, owned by the bRunner app UID with mode `0200`. This optional fallback supports one USB DualSense (054c:0ce6) when SDL cannot send effects. Remove the node when the device disconnects.
 
@@ -346,5 +348,6 @@ GPLv3, see [LICENSE](LICENSE).
 | bJIT, bKRNL, nlohmann/json | MIT |
 | SDL3 | zlib |
 | Khronos headers | Apache-2.0 or MIT |
+| HiddenApiBypass (Android) | Apache-2.0 |
 
 Read [AGENTS.md](AGENTS.md) and [CONVENTIONS.md](CONVENTIONS.md) before contributing.
