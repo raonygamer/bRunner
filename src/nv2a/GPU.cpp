@@ -890,15 +890,17 @@ namespace runner::nv2a
         {
             size = targets.at({ surface.Memory.Address, surface.Memory.Width, surface.Memory.Height, 0 }).Size;
         }
+        render::TextureHandle ramp;
         if (shown && !gammaIdentity)
         {
             renderer.EndPass();
             if (const render::TargetHandle corrected = ApplyGamma(shown, size))
             {
                 shown = corrected;
+                ramp = gammaTexture;
             }
         }
-        renderer.Present(shown, size, colorFormat, !std::exchange(repeatFrame, false));
+        renderer.Present(shown, size, colorFormat, !std::exchange(repeatFrame, false), ramp);
         textures.Sweep(renderer.GetFrameIndex());
         vertices.Sweep(renderer.GetFrameIndex());
         // Between frames, so that each is drawn at one scale.

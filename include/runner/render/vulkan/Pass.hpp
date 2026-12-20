@@ -52,6 +52,12 @@ namespace runner::render::vulkan
         /// @return A resolved view in shader-read layout or an empty input for invalid or aliased targets.
         Input Read(TargetHandle source) const;
 
+        /// Borrows the presented frame's gamma lookup for matching a second image to the same output.
+        ///
+        /// @param frame Presentation being observed.
+        /// @return Shader-readable 256 by 1 RGB ramp, or a null view for identity or an unavailable image.
+        VkImageView ReadGammaRamp(const PresentInfo& frame) const noexcept;
+
         /// @param source Depth target prepared by Open.
         /// @return Borrowed stencil-only view, empty for targets without a readable stencil plane.
         VkImageView ReadStencil(TargetHandle source) const;

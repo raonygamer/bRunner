@@ -183,6 +183,18 @@ namespace runner::render::vulkan
         return pass;
     }
 
+    VkImageView Pass::ReadGammaRamp(const PresentInfo& frame) const noexcept
+    {
+        auto& renderer = static_cast<VulkanRenderer&>(*owner);
+        if (!frame.GammaRamp || renderer.lost || renderer.pass)
+            return VK_NULL_HANDLE;
+        const auto ramp = renderer.textures.find(frame.GammaRamp.Value);
+        if (ramp == renderer.textures.end())
+            return VK_NULL_HANDLE;
+        ramp->second.SampledFrame = renderer.GetFrameIndex();
+        return ramp->second.View;
+    }
+
     Input Pass::Read(TargetHandle source) const
     {
         auto& renderer = static_cast<VulkanRenderer&>(*owner);

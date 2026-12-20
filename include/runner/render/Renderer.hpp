@@ -244,6 +244,15 @@ namespace runner::render
         /// @param shown True to display this image, false to keep the previous one.
         void Present(TargetHandle source, Extent size, Format format, bool shown = true);
 
+        /// Presents a gamma-corrected frame and identifies the lookup for observers.
+        ///
+        /// @param source Corrected target.
+        /// @param size Extent in target pixels.
+        /// @param format Storage of source.
+        /// @param shown Whether to display this image.
+        /// @param ramp Applied RGB ramp, or an empty handle for identity.
+        void Present(TargetHandle source, Extent size, Format format, bool shown, TextureHandle ramp);
+
         /// Sets the console display proportions for the next and following presentations.
         ///
         /// @param aspect Display width divided by height, zero to preserve native pixel proportions.

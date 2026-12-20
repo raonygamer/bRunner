@@ -110,6 +110,42 @@ namespace runner::tests
             return { { address, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8_Z8R8G8B8 };
         }
 
+        /// An observer matching an independent image needs the same display transform as the source.
+        const TestCase DisplayTransform("Observers receive only the colour operations applied to each frame", []
+        {
+            struct Output final : render::PassObserver
+            {
+                std::uint32_t Count = 0;
+
+                void Present(render::Backend&, const render::PresentInfo& picture) override
+                {
+                    if (Count == 0)
+                    {
+                        RUNNER_CHECK(picture.ColourRows && picture.GammaRamp);
+                        const auto& rows = *picture.ColourRows;
+                        RUNNER_CHECK(rows[2] == 1 && rows[5] == 1 && rows[8] == 1 && rows[3] > 0);
+                    }
+                    else
+                    {
+                        RUNNER_CHECK(!picture.ColourRows && !picture.GammaRamp);
+                    }
+                    ++Count;
+                }
+            } output;
+            render::Renderer renderer(std::make_unique<render::NullRenderer>(render::Format::RGBA16), false);
+            renderer.AddObserver(output);
+            renderer.SetColourFilter(renderer.ReserveShader(), renderer.ReserveShader());
+            renderer.SetColourMatrix(std::array<float, 9>{ 0, 0, 1, 0, 1, 0, 1, 0, 0 });
+            constexpr render::Extent Size{ 64, 64 };
+            const auto source = renderer.CreateTarget({ .Size = Size, .PixelFormat = render::Format::RGBA16 });
+            renderer.Present(source, Size, render::Format::RGBA16, true, renderer.ReserveTexture());
+            renderer.SetColourMatrix(std::nullopt);
+            renderer.Present(renderer.CreateTarget({ .Size = Size }), Size, render::Format::BGRA8);
+            renderer.Finish();
+            RUNNER_CHECK(output.Count == 2);
+            renderer.RemoveObserver(output);
+        });
+
         /// A live precision switch also replaces the gamma output at unchanged resolution.
         const TestCase ColorDepth("Title colour depth changes between frames within device limits", []
         {
@@ -131,6 +167,7 @@ namespace runner::tests
                 const auto& pictures = observer.Pictures;
                 RUNNER_CHECK(pictures.size() == 3);
                 RUNNER_CHECK(pictures[0].SourceFormat == limit && pictures[1].SourceFormat == render::Format::BGRA8 && pictures[2].SourceFormat == limit);
+                RUNNER_CHECK(pictures[0].GammaRamp && pictures[0].GammaRamp == pictures[1].GammaRamp && pictures[1].GammaRamp == pictures[2].GammaRamp);
                 RUNNER_CHECK(pictures[0].Source && pictures[1].Source && pictures[2].Source);
                 RUNNER_CHECK((pictures[0].Source != pictures[1].Source) == (limit == render::Format::RGBA16));
                 RUNNER_CHECK((pictures[1].Source != pictures[2].Source) == (limit == render::Format::RGBA16));

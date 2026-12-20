@@ -329,12 +329,17 @@ namespace runner::render
 
     void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown)
     {
+        Present(source, size, format, shown, {});
+    }
+
+    void Renderer::Present(TargetHandle source, Extent size, Format format, bool shown, TextureHandle ramp)
+    {
         EndPass();
         if (!frameOpen)
         {
             BeginFrame();
         }
-        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown, .SourceFormat = format } });
+        Record(PresentCommand{ { .Frame = frame.Index, .Source = source, .Size = size, .Aspect = displayAspect, .VerticalSync = verticalSync.load(std::memory_order_relaxed), .Shown = shown, .SourceFormat = format, .GammaRamp = ramp } });
         frameOpen = false;
         closed.reset();
         frame.Index++;
@@ -426,6 +431,7 @@ namespace runner::render
         implementation.BeginPass(filterPass);
         implementation.Draw(filterPass, call);
         implementation.EndPass(filterPass);
+        present.ColourRows = &state.FilterRows;
         present.Source = filterTarget;
         present.SourceFormat = format;
     }

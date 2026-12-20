@@ -1,7 +1,8 @@
 #pragma once
 
-#include <runner/render/RenderTypes.hpp>
+#include <runner/render/DrawTypes.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -79,6 +80,11 @@ namespace runner::render
         bool Shown = true; ///< Whether to display the image or end the frame with the previous one still visible.
         /// Storage of Source. The colour filter leaves BGRA8, dithered from deeper surfaces, unless HDR10 encodes them.
         Format SourceFormat = Format::BGRA8;
+        /// Per-channel lookup already applied to Source before the output matrix, empty for identity.
+        TextureHandle GammaRamp{};
+        /// Applied RGB rows with dither amplitude in the first row's fourth component. Borrowed for this
+        /// callback only. Null when the output filter did not run.
+        const std::array<float, 12>* ColourRows = nullptr;
     };
 
     /// Receives ordered frame and pass callbacks for work such as scene capture or upscaling.

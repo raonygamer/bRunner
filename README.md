@@ -242,7 +242,7 @@ The Vulkan backend's checks are environment variables:
 | `RUNNER_FALLBACK_SHADERS=always` | Draws everything with the general shaders, to check them against the specialized ones |
 | `RUNNER_FALLBACK_SHADERS=0` | Turns the general shaders off |
 | `RUNNER_PUSH_DESCRIPTORS` | `0` uses pooled texture sets. `separate` uses pooled sets with one write per binding, the default on Adreno 830 to prevent incorrect textures after ray tracing. `1` requests push descriptors where supported, including on Adreno 830. |
-| `RUNNER_TITLE_COLOUR=8` | Keeps the title's colour surfaces at eight bits per channel, as on devices that cannot blend sixteen |
+| `RUNNER_TITLE_COLOUR=8` | Forces eight bits per channel and locks **Monitor → Color Depth** to 8 BIT. Otherwise the default is 16 BIT on supported devices |
 
 ## Mods
 
