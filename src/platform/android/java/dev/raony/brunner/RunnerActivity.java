@@ -1,6 +1,11 @@
 package dev.raony.brunner;
 
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,6 +23,68 @@ import org.libsdl.app.SDLActivity;
 // bRunner's activity: SDL's, which runs main from libmain.so on a thread of its own, with
 // SDL linked into libbRunnerCore.so rather than a libSDL3.so of its own.
 public class RunnerActivity extends SDLActivity {
+    private volatile int documentRequest = -1;
+
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode) {
+        if (Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())) {
+            documentRequest = requestCode;
+        }
+        super.startActivityForResult(intent, requestCode);
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                return cursor.getString(0);
+            }
+        }
+        return uri.getLastPathSegment() == null ? "" : uri.getLastPathSegment();
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != documentRequest) {
+            super.onActivityResult(request, result, data);
+            return;
+        }
+        documentRequest = -1;
+        Uri uri = data == null ? null : data.getData();
+        if (uri == null && data != null && data.getClipData() != null && data.getClipData().getItemCount() == 1) {
+            uri = data.getClipData().getItemAt(0).getUri();
+        }
+        if (result != RESULT_OK || uri == null || !"content".equals(uri.getScheme())) {
+            super.onActivityResult(request, RESULT_CANCELED, null);
+            return;
+        }
+        final Uri document = uri;
+        Toast.makeText(this, "Reading archive…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            Intent selected;
+            try (InputStream stream = getContentResolver().openInputStream(document)) {
+                Path archive = PickedArchive.copy(getCacheDir().toPath().resolve("picked-archives"), displayName(document), stream);
+                // SDL passes Uri.toString() to the game. Supply the private
+                // absolute path directly, without a file:// scheme.
+                selected = new Intent().setData(Uri.parse(archive.toString()));
+            } catch (IOException | RuntimeException error) {
+                Log.w("bRunner", "Could not read selected archive", error);
+                selected = null;
+            }
+            Intent selection = selected;
+            runOnUiThread(() -> finishSelection(request, selection));
+        }, "Archive import").start();
+    }
+
+    private void finishSelection(int request, Intent selected) {
+        if (isDestroyed() || isFinishing()) {
+            return;
+        }
+        if (selected == null) {
+            Toast.makeText(this, "Could not read archive. Check the file and free space.", Toast.LENGTH_LONG).show();
+        }
+        super.onActivityResult(request, selected == null ? RESULT_CANCELED : RESULT_OK, selected);
+    }
+
     @Override
     protected String[] getLibraries() {
         // libbRunnerCore.so registers SDL's Java natives as it loads; the libraries it links
@@ -65,6 +132,13 @@ public class RunnerActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
+        try {
+            Path directory = getCacheDir().toPath().resolve("picked-archives");
+            MediaMods.remove(directory);
+            android.system.Os.setenv("BRUNNER_PICKED_ARCHIVES", directory.toString(), true);
+        } catch (IOException | android.system.ErrnoException error) {
+            Log.w("bRunner", "Could not clear the archive cache", error);
+        }
         File shared = getExternalFilesDir(null);
         File mods = new File(getFilesDir(), "mods");
         try {
