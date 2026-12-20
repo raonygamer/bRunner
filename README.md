@@ -114,12 +114,16 @@ adb install -r out/build/android-a64-debug/bRunner.apk
 
 Only debug builds' APKs are debuggable by default. `-DBRUNNER_ANDROID_DEBUGGABLE=ON` makes a release one debuggable too, so that `run-as` reaches the app's files and profilers attach; the native code is the same.
 
-The APK includes bFoundry by default. Set `BRUNNER_BUILD_RUNTIME=OFF` for a standalone runner. To include additional bFoundry mods, set `BRUNNER_ANDROID_MOD_SOURCES` to their source directories separated by semicolons. Each must define a shared library target named after its CMake project and use the standard mod package layout.
+bFoundry is the only mod bundled in the APK. Set `BRUNNER_BUILD_RUNTIME=OFF` for a standalone runner. To build other mods as separate packages, list their source directories in `BRUNNER_ANDROID_MOD_SOURCES` and request their targets explicitly.
 
 ```sh
-cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraphics"
-cmake --build --preset android-a64-release --target bRunnerApk -j2
+cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraphics;$PWD/../gameplay-enhancements"
+cmake --build --preset android-a64-release --target bRunnerApk bGraphics GameplayEnhancements -j2
 ```
+
+Extract each trusted ARM64 package into its own folder under `Android/media/dev.raony.brunner/mods`, with `mod.json`, its shared library and assets directly inside that folder. For example, use `mods/bgraphics@0.27.11/mod.json`. On a cold start, bRunner mirrors these packages to private storage because Android prevents loading native code directly from shared media. Remove the media folder for a package and restart to uninstall it. Settings and saves stay separate.
+
+A newer bFoundry in that folder takes precedence over the bundled copy unless a version is pinned. The bundled runtime remains available as a fallback.
 
 On the phone:
 

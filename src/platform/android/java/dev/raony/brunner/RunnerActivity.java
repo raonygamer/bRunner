@@ -5,6 +5,7 @@ import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -63,21 +64,40 @@ public class RunnerActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        // The game and the hard disk are in the app's shared files folder, where they can be
-        // copied to over USB. Mods are in its own files folder, since code loads only from
-        // there.
         File shared = getExternalFilesDir(null);
         File mods = new File(getFilesDir(), "mods");
         try {
-            for (String id : getAssets().list("bundled")) {
-                try {
-                    installPackage(mods.toPath().resolve("bundled"), id);
-                } catch (IOException error) {
-                    Log.w("bRunner", "mods: could not install " + id, error);
+            Path bundled = Files.createDirectories(mods.toPath().resolve("bundled"));
+            List<String> included = Arrays.asList(getAssets().list("bundled"));
+            // Retire packages shipped by a previous APK, never user installs.
+            try (DirectoryStream<Path> old = Files.newDirectoryStream(bundled, "*-apk")) {
+                for (Path dir : old) {
+                    String name = dir.getFileName().toString();
+                    if (!included.contains(name.substring(0, name.length() - 4)) && !Files.isSymbolicLink(dir)) {
+                        try (DirectoryStream<Path> libs = Files.newDirectoryStream(dir, "lib*.so")) {
+                            for (Path lib : libs) {
+                                if (Files.isSymbolicLink(lib) && Files.notExists(lib)) {
+                                    MediaMods.remove(dir);
+                                    break;
+                                }
+                            }
+                        }
+                    }
                 }
             }
+            if (included.contains("bfoundry")) {
+                installPackage(bundled, "bfoundry");
+            }
         } catch (IOException error) {
-            Log.w("bRunner", "mods: could not list bundled packages", error);
+            Log.w("bRunner", "mods: could not prepare bundled runtime", error);
+        }
+        try {
+            File[] media = getExternalMediaDirs();
+            if (media.length != 0 && media[0] != null) {
+                MediaMods.sync(media[0], mods.toPath());
+            }
+        } catch (IOException error) {
+            Log.w("bRunner", "mods: could not read shared media", error);
         }
         List<String> arguments = new ArrayList<>(Arrays.asList(
             "--game=" + new File(shared, "game.iso").getPath(),
