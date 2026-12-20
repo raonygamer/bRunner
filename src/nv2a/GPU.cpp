@@ -91,6 +91,12 @@ namespace runner::nv2a
             }
         }
         targets.clear();
+        if (displayTarget)
+        {
+            renderer.DestroyTarget(displayTarget);
+        }
+        displayTarget = {};
+        displaySize = {};
         lowestTargetAddress = std::numeric_limits<bjit::guest::Address>::max();
         highestTargetAddress = 0;
         if (interfaceZeta)
@@ -106,6 +112,11 @@ namespace runner::nv2a
         passDepthEntry = nullptr;
         passColor = {};
         passDepth = {};
+    }
+
+    void GPU::SetDeepColor(bool enabled) noexcept
+    {
+        deepColor.store(enabled, std::memory_order_relaxed);
     }
 
     void GPU::Rescale()
@@ -130,21 +141,24 @@ namespace runner::nv2a
         const float wantedX = ratio(raster.Width, backBufferSize.Width);
         const float wantedY = ratio(raster.Height, backBufferSize.Height);
         auto requested = requestedSamples.load(std::memory_order_relaxed);
-        const auto supported = renderer.GetCapabilities().SampleCounts;
+        const auto& capabilities = renderer.GetCapabilities();
+        const auto wantedFormat = deepColor.load(std::memory_order_relaxed) ? capabilities.TitleColor : render::Format::BGRA8;
+        const auto supported = capabilities.SampleCounts;
         const auto validate = [supported](std::uint8_t count) -> std::uint8_t
         {
             return count && (count & (count - 1)) == 0 && (supported & count) ? count : 1;
         };
         requested.Scene = validate(requested.Scene);
         requested.Interface = validate(requested.Interface);
-        if (std::fabs(wantedX - scaleX) <= ScaleTolerance && std::fabs(wantedY - scaleY) <= ScaleTolerance && requested.Scene == samples.Scene && requested.Interface == samples.Interface)
+        if (std::fabs(wantedX - scaleX) <= ScaleTolerance && std::fabs(wantedY - scaleY) <= ScaleTolerance && requested.Scene == samples.Scene && requested.Interface == samples.Interface && wantedFormat == colorFormat)
         {
             return;
         }
         samples = requested;
-        LogLine("nv2a: surface scale {:.3f} x {:.3f}, scene {}x, interface {}x", wantedX, wantedY, samples.Scene, samples.Interface);
+        LogLine("nv2a: surface scale {:.3f} x {:.3f}, scene {}x, interface {}x, colour {}", wantedX, wantedY, samples.Scene, samples.Interface, wantedFormat == render::Format::RGBA16 ? "rgba16" : "bgra8");
         renderer.EndPass();
         DropTargets();
+        colorFormat = wantedFormat;
         scaleX = wantedX;
         scaleY = wantedY;
     }
@@ -173,10 +187,6 @@ namespace runner::nv2a
     GPU::~GPU()
     {
         renderer.EndPass();
-        if (displayTarget)
-        {
-            renderer.DestroyTarget(displayTarget);
-        }
         if (gammaTexture)
         {
             renderer.DestroyTexture(gammaTexture);

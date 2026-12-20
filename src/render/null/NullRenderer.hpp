@@ -9,7 +9,9 @@ namespace runner::render
     {
     public:
         /// Advertises a target size limit for the title while leaving optional device features disabled.
-        NullRenderer();
+        ///
+        /// @param titleColor Highest title colour precision reported to the recorder.
+        explicit NullRenderer(Format titleColor = Format::BGRA8);
 
         /// Reports the null backend so callers can skip device-dependent work.
         ///

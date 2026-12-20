@@ -579,7 +579,7 @@ namespace runner::render
                 capabilities.TitleColor = Format::RGBA16;
             }
         }
-        LogLine("vulkan: title colour {}", capabilities.TitleColor == Format::RGBA16 ? "rgba16" : "bgra8");
+        LogLine("vulkan: maximum title colour {}", capabilities.TitleColor == Format::RGBA16 ? "rgba16" : "bgra8");
         if (surface && !bestPresents)
         {
             LogLine("vulkan: {} cannot present, rendering offscreen", capabilities.DeviceName);
@@ -1387,6 +1387,7 @@ namespace runner::render
             rasterSamples = !output || zeta->Description.Samples == rasterSamples ? zeta->Description.Samples : 1;
         if (material && (material->Description.Samples != rasterSamples || material->Description.Size.Width < pass->Size.Width || material->Description.Size.Height < pass->Size.Height))
             material = nullptr;
+        attachmentFormat = output ? output->Description.PixelFormat : Format::Unknown;
         materialFormat = material ? material->Description.PixelFormat : Format::Unknown;
         const auto bind = [this](Target& target, VkRenderingAttachmentInfo& info, VkImageLayout layout, VkResolveModeFlagBits mode)
         {

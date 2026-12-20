@@ -320,10 +320,12 @@ namespace runner::render
             {
                 return link ? pipelines->Linked(pipelineKey) : pipelines->Pipeline(pipelineKey, !fallbackGiven);
             };
-            if (description.Samples == rasterSamples && description.MaterialFormat == materialFormat)
+            // An observer may request the preferred format even when the user selected eight bits.
+            if (description.Samples == rasterSamples && description.ColorFormat == attachmentFormat && description.MaterialFormat == materialFormat)
                 return pipeline(description);
             auto pipelineKey = description;
             pipelineKey.Samples = rasterSamples;
+            pipelineKey.ColorFormat = attachmentFormat;
             pipelineKey.MaterialFormat = materialFormat;
             return pipeline(pipelineKey);
         };

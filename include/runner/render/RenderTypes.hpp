@@ -54,7 +54,7 @@ namespace runner::render
         std::uint32_t SampleCounts = 1; ///< Bitwise union of counts supported by both colour and depth attachments.
         /// Whether the backend measures the GPU time of its frames, as Renderer::GetFrameTime reports.
         bool FrameTiming = false;
-        /// Format the title's colour surfaces render to: RGBA16 where the device renders, blends, filters and
+        /// Highest available precision for title colour surfaces: RGBA16 where the device renders, blends, filters and
         /// copies it at every sample count BGRA8 has, otherwise BGRA8. Every BGRA8 value is exact in RGBA16.
         Format TitleColor = Format::BGRA8;
     };

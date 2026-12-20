@@ -43,6 +43,7 @@ namespace runner::tests
         {
             std::vector<std::string> Events;
             std::vector<render::PassInfo> Passes;
+            std::vector<render::PresentInfo> Pictures;
             bool Replace = false;
             bool Recorded = false;
 
@@ -92,8 +93,9 @@ namespace runner::tests
                 Events.push_back("end " + std::to_string(pass.Index));
             }
 
-            void Present(render::Backend&, const render::PresentInfo&) override
+            void Present(render::Backend&, const render::PresentInfo& picture) override
             {
+                Pictures.push_back(picture);
                 Events.push_back("present");
             }
 
@@ -107,6 +109,34 @@ namespace runner::tests
         {
             return { { address, 2560, 640, 480 }, nv2a::ColorFormat::X8R8G8B8_Z8R8G8B8 };
         }
+
+        /// A live precision switch also replaces the gamma output at unchanged resolution.
+        const TestCase ColorDepth("Title colour depth changes between frames within device limits", []
+        {
+            for (auto limit : { render::Format::RGBA16, render::Format::BGRA8 })
+            {
+                render::Renderer renderer(std::make_unique<render::NullRenderer>(limit), false);
+                Borders observer;
+                renderer.AddObserver(observer);
+                nv2a::GPU gpu(renderer);
+                const std::array<std::uint8_t, nv2a::GPU::GammaEntries> ramp{};
+                gpu.SetGammaRamp(ramp, ramp, ramp);
+                const auto surface = Color(0x80100000);
+                for (bool deep : { false, true, true })
+                {
+                    gpu.SetDeepColor(deep);
+                    gpu.Present(surface);
+                }
+                renderer.Finish();
+                const auto& pictures = observer.Pictures;
+                RUNNER_CHECK(pictures.size() == 3);
+                RUNNER_CHECK(pictures[0].SourceFormat == limit && pictures[1].SourceFormat == render::Format::BGRA8 && pictures[2].SourceFormat == limit);
+                RUNNER_CHECK(pictures[0].Source && pictures[1].Source && pictures[2].Source);
+                RUNNER_CHECK((pictures[0].Source != pictures[1].Source) == (limit == render::Format::RGBA16));
+                RUNNER_CHECK((pictures[1].Source != pictures[2].Source) == (limit == render::Format::RGBA16));
+                renderer.RemoveObserver(observer);
+            }
+        });
 
         // Records the same frames on the render thread and on the recording one.
         void CheckPasses(bool threaded)

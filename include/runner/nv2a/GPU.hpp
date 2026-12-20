@@ -235,6 +235,11 @@ namespace runner::nv2a
             renderHeight.store(pixels, std::memory_order_relaxed);
         }
 
+        /// Selects the precision of title colour targets at the next presentation.
+        ///
+        /// @param enabled Use 16 bits per channel where supported, otherwise use eight.
+        void SetDeepColor(bool enabled) noexcept;
+
         /// Requests raster sample counts for display-sized surfaces. The pair changes atomically between frames.
         ///
         /// @param scene Samples used for the scene and its depth.
@@ -546,7 +551,7 @@ namespace runner::nv2a
         render::Renderer& renderer; ///< Borrowed abstraction that owns the underlying graphics resources.
         /// Storage of every title colour surface, whatever its console format: eight bits per channel at least
         /// hold R5G6B5, 1555, B8 and G8B8, and deeper storage keeps blends from rounding at each pass.
-        const render::Format colorFormat;
+        render::Format colorFormat;
         Kelvin kelvin;                       ///< Current NV2A 3D state, updated in method order.
         ShaderCache shaders;                 ///< Specialized and fallback shaders for the current renderer.
         MemoryWatch watch;                   ///< Tracks changes to the title pages copied into resource caches.
@@ -613,6 +618,7 @@ namespace runner::nv2a
         bool interfaceZetaWanted = false;
         /// Whether to keep the previous picture visible on the next presentation.
         bool repeatFrame = false;
+        std::atomic<bool> deepColor{ true }; ///< Whether to use the deepest available title colour format.
         /// Requested interface extent with width in the high 32 bits and height in the low 32.
         std::atomic<std::uint64_t> interfaceSize{ 0 };
 
