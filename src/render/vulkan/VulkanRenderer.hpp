@@ -649,6 +649,8 @@ namespace runner::render
         /// RUNNER_PUSH_DESCRIPTORS=0 forces pooled texture sets. Dynamic uniform sets always use pools reset each
         /// frame.
         bool pushDescriptors = false;
+        /// Avoid a descriptor write spanning consecutive texture bindings on affected devices.
+        bool separateTextureWrites = false;
         std::optional<DescriptorKey> pushed;              ///< Last texture bindings pushed in this command buffer.
         VkDescriptorSet boundTextureSet = VK_NULL_HANDLE; ///< Texture descriptor set currently bound when using pools.
         UniformKey lastUniformKey;                        ///< Buffer and range pairs used by the most recent uniform set lookup.

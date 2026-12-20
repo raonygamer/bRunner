@@ -704,7 +704,14 @@ namespace runner::render
         fallbackAlways = capabilities.FallbackShaders && fallbackSetting && std::string_view(fallbackSetting) == "always";
         // Draws push their descriptors where the device pushes as many as a draw has.
         const char* pushSetting = std::getenv("RUNNER_PUSH_DESCRIPTORS");
-        pushDescriptors = !(pushSetting && std::string_view(pushSetting) == "0") && DevicePushesDescriptors(physicalDevice);
+        const std::string_view preference = pushSetting ? pushSetting : "";
+        // On Adreno 830, switching from ray tracing back to title draws
+        // can put the HUD atlas over the scene and wash out the weapon.
+        // Pooled sets with a separate write per binding fixed both on device.
+        separateTextureWrites = preference == "separate" || (capabilities.DeviceName == "Adreno (TM) 830" && preference != "1");
+        pushDescriptors = !separateTextureWrites && preference != "0" && DevicePushesDescriptors(physicalDevice);
+        if (separateTextureWrites)
+            LogLine("vulkan: pooled texture descriptors with individual bindings on {}", capabilities.DeviceName);
         VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraries{
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT,
             .graphicsPipelineLibrary = VK_TRUE,

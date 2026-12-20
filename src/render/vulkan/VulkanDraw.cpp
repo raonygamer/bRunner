@@ -129,7 +129,22 @@ namespace runner::render
         }
         DescriptorWrites writes;
         Describe(key, set, writes);
-        vulkan->vkUpdateDescriptorSets(device, 1, &writes.Write, 0, nullptr);
+        if (separateTextureWrites)
+        {
+            std::array<VkWriteDescriptorSet, binding::TextureSlots> bindingWrites{};
+            for (std::uint32_t i = 0; i < bindingWrites.size(); ++i)
+            {
+                bindingWrites[i] = writes.Write;
+                bindingWrites[i].dstBinding += i;
+                bindingWrites[i].descriptorCount = 1;
+                bindingWrites[i].pImageInfo = &writes.Images[i];
+            }
+            vulkan->vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(bindingWrites.size()), bindingWrites.data(), 0, nullptr);
+        }
+        else
+        {
+            vulkan->vkUpdateDescriptorSets(device, 1, &writes.Write, 0, nullptr);
+        }
         slot.DescriptorSets.emplace(key, set);
         return set;
     }

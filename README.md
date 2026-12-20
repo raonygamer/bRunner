@@ -233,7 +233,7 @@ The Vulkan backend's checks are environment variables:
 | `RUNNER_VULKAN_VALIDATION=1` | Turns on the Vulkan validation layer, where it is installed |
 | `RUNNER_FALLBACK_SHADERS=always` | Draws everything with the general shaders, to check them against the specialized ones |
 | `RUNNER_FALLBACK_SHADERS=0` | Turns the general shaders off |
-| `RUNNER_PUSH_DESCRIPTORS=0` | Has draws allocate descriptor sets, as on devices without `VK_KHR_push_descriptor` |
+| `RUNNER_PUSH_DESCRIPTORS` | `0` uses pooled texture sets. `separate` uses pooled sets with one write per binding, the default on Adreno 830 to prevent incorrect textures after ray tracing. `1` requests push descriptors where supported, including on Adreno 830. |
 | `RUNNER_TITLE_COLOUR=8` | Keeps the title's colour surfaces at eight bits per channel, as on devices that cannot blend sixteen |
 
 ## Mods
