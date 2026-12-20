@@ -130,6 +130,8 @@ On the phone:
 
 On Waydroid, bRunner leaves the desktop cursor free. A USB DualSense passed through as an Android input device supplies buttons and axes. For adaptive triggers, the host can also expose that controller's USB HID output as `/dev/brunner-dualsense` inside the container, owned by the bRunner app UID with mode `0200`. This optional fallback supports one USB DualSense (054c:0ce6) when SDL cannot send effects. Remove the node when the device disconnects.
 
+On x86-64 Waydroid with `libndk_translation` 0.2.3, an ARM64 app can see ray query support but the Vulkan bridge clears the scratch and vertex buffer addresses when recording acceleration structure builds. bRunner disables ray queries on this combination to prevent a GPU reset. Rasterization and compute remain available.
+
 ### What to copy
 
 bJIT and bKRNL are built as shared libraries, which bRunner loads from its own folder: copy them with it.

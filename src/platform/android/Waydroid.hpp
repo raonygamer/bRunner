@@ -5,11 +5,16 @@
 
 struct SDL_Gamepad;
 
-/// Input connections supplied by Waydroid's Linux host.
+/// Capabilities of the Waydroid container and its Linux host.
 namespace runner::platform::waydroid
 {
     /// @return Whether Android is running in a Waydroid container.
     bool IsActive() noexcept;
+
+    /// Checks for the ARM64 bridge that clears Vulkan scratch and geometry device addresses.
+    ///
+    /// @return True for the affected translation version on x86-64 Waydroid.
+    bool HasBrokenAccelerationStructureBuilds() noexcept;
 
     /// Writes a USB DualSense output report when the host forwarded a separate output node.
     ///

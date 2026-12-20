@@ -26,6 +26,18 @@ namespace runner::platform::waydroid
         return Active;
     }
 
+    bool HasBrokenAccelerationStructureBuilds() noexcept
+    {
+        char bridge[PROP_VALUE_MAX] = {};
+        char host[PROP_VALUE_MAX] = {};
+        char version[PROP_VALUE_MAX] = {};
+        __system_property_get("ro.dalvik.vm.native.bridge", bridge);
+        __system_property_get("ro.dalvik.vm.isa.arm64", host);
+        __system_property_get("ro.ndk_translation.version", version);
+        return IsActive() && std::string_view(host) == "x86_64" &&
+               std::string_view(bridge) == "libndk_translation.so" && std::string_view(version) == "0.2.3";
+    }
+
     bool SendEffect(SDL_Gamepad* gamepad, std::span<const std::uint8_t> report)
     {
         constexpr std::size_t PayloadSize = 47;

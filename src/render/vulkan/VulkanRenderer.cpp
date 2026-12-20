@@ -2,6 +2,9 @@
 
 #include "Log.hpp"
 #include "render/Picture.hpp"
+#ifdef __ANDROID__
+#include "platform/android/Waydroid.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -715,7 +718,17 @@ namespace runner::render
         vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
         std::vector<VkExtensionProperties> offered(extensionCount);
         vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, offered.data());
-        if (capabilities.Compute && available.features.shaderStorageImageExtendedFormats)
+        bool canBuild = capabilities.Compute && available.features.shaderStorageImageExtendedFormats;
+#if defined(__ANDROID__) && defined(__aarch64__)
+        // libndk_translation 0.2.3 advertises ray queries but records a write to
+        // GPU address zero even for a one-triangle vkCmdBuildAccelerationStructuresKHR.
+        if (canBuild && platform::waydroid::HasBrokenAccelerationStructureBuilds())
+        {
+            LogLine("vulkan: ray queries disabled, Waydroid libndk_translation loses build addresses");
+            canBuild = false;
+        }
+#endif
+        if (canBuild)
         {
             if (std::ranges::all_of(QueryExtensions, [&](std::string_view name)
             {
