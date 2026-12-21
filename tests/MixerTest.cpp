@@ -5,6 +5,8 @@
 
 #include <bjit/guest/Machine.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -46,6 +48,45 @@ namespace runner::tests
             mixer.Render(out, 2);
             return out;
         }
+
+        /// The game submits listener properties every frame, even in a stationary room.
+        const TestCase ReverbRefresh("Repeated listener settings preserve the room response", []
+        {
+            constexpr apu::Reverb::Listener Room = { { -1000, -100, 0, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 100, 100, 5000 } };
+            apu::Reverb steady;
+            apu::Reverb refreshed;
+            steady.Set(Room);
+            refreshed.Set(Room);
+            const auto render = [](apu::Reverb& effect)
+            {
+                std::array<float, 1600> send{};
+                send.front() = 1.f;
+                std::vector<float> out(send.size() * apu::SpeakerCount);
+                effect.Run(send, out);
+                return out;
+            };
+            const auto audible = [](const std::vector<float>& out)
+            {
+                return std::ranges::any_of(out, [](float value)
+                {
+                    return std::abs(value) > 0.001f;
+                });
+            };
+            const auto first = render(steady);
+            RUNNER_CHECK(first == render(refreshed));
+            RUNNER_CHECK(audible(first));
+            refreshed.Set(Room);
+            RUNNER_CHECK(render(steady) == render(refreshed));
+
+            auto muted = Room;
+            muted.Values[0] = -10000;
+            refreshed.Set(muted);
+            refreshed.Set(muted);
+            static_cast<void>(render(refreshed));
+            RUNNER_CHECK(!audible(render(refreshed)));
+            refreshed.Set(Room);
+            RUNNER_CHECK(audible(render(refreshed)));
+        });
 
         const TestCase ADPCMBlock("An Xbox ADPCM block decodes as IMA ADPCM", []
         {

@@ -78,6 +78,13 @@ namespace runner::apu
     // The library's own conversion of the listener's values.
     void Reverb::Set(const Listener& listener)
     {
+        // BLACK refreshes the listener every frame. Fading on each refresh chops the tail at the frame rate.
+        if (on && std::ranges::equal(requested.Values, listener.Values))
+        {
+            return;
+        }
+        requested = listener;
+
         static constexpr float Gain[4] = { 0.57f, 0.52f, 0.54f, 0.6f };
         static constexpr float Tap[4] = { 0.1052f, 0.0673f, 0.1737f, 0.2404f };
         static constexpr float Comb[4] = { 0.2469f, 0.2209f, 0.2311f, 0.2608f };

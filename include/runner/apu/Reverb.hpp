@@ -108,6 +108,7 @@ namespace runner::apu
         Line lines[LineCount];  ///< Histories reused across output blocks.
         Parameters now{};       ///< Room currently generating output.
         Parameters next{};      ///< Pending room to install once the old response fades out.
+        Listener requested{};   ///< Last room requested, including any transition still in progress.
         bool on = false;        ///< Whether the first room has been configured.
         bool pending = false;   ///< Whether a new room is waiting for the fade through zero.
         float fade = 1;         ///< Linear transition gain applied to the wet signal.
