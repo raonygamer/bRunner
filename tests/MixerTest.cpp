@@ -88,6 +88,30 @@ namespace runner::tests
             RUNNER_CHECK(audible(render(refreshed)));
         });
 
+        const TestCase MonoADPCM("Generated Xbox ADPCM carries the step across independent blocks", []
+        {
+            std::array<std::int16_t, 64> input{};
+            std::array<std::uint8_t, 36> block{};
+            std::int16_t output[65]{};
+            int index = 62;
+            for (int sign : { 1, -1 })
+            {
+                for (int i = 0; i < 64; ++i)
+                {
+                    input[i] = static_cast<std::int16_t>(sign * (i * 650 - 21000));
+                }
+                const int next = apu::EncodeMonoADPCMBlock(input, block, index);
+                RUNNER_CHECK(block[2] == index && block[3] == 0 && next >= 0 && next <= 88);
+                apu::DecodeADPCMBlock(block.data(), 1, output);
+                RUNNER_CHECK(output[0] == input[0]);
+                for (int i = 1; i < 64; ++i)
+                {
+                    RUNNER_CHECK(std::abs(output[i] - input[i]) < 400);
+                }
+                index = next;
+            }
+        });
+
         const TestCase ADPCMBlock("An Xbox ADPCM block decodes as IMA ADPCM", []
         {
             // A mono block: first sample 1000, step index 0, then codes of 7 rise and of 0 hold.
