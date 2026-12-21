@@ -331,7 +331,7 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 Use a clean `RUNNER_MODS_DIR` for each build. Set `BRUNNER_MOD_SOURCES` to the semicolon-separated source directories for bGraphics, bAudio and Gameplay+. Build `bRunner` (or `bRunnerApk` on Android) and the three targets `bGraphics bAudio GameplayEnhancements`. bFoundry builds automatically. Use separate build directories and the same source revisions.
 
 ```sh
-python3 tools/package-release.py --version 1.0.443 --output out/publish \
+python3 tools/package-release.py --version 1.0.444 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
