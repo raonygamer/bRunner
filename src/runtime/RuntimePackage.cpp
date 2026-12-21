@@ -21,13 +21,12 @@ namespace runner::runtime
     {
         namespace fs = std::filesystem;
 
-        constexpr const char* ManifestFile = "mod.json";    ///< Metadata read at the root of each candidate package.
-        constexpr const char* EnabledFile = "enabled.json"; ///< User selections shared with the mod loader.
-        constexpr const char* BundledFolder = "bundled";    ///< Name reserved for copies distributed with the runner.
+        constexpr const char* ManifestFile = "mod.json"; ///< Metadata read at the root of each candidate package.
+        constexpr const char* BundledFolder = "bundled"; ///< Name reserved for copies distributed with the runner.
 
         /// Reads package metadata without throwing for a parse error.
         ///
-        /// @param path Manifest or selection file.
+        /// @param path Manifest file.
         /// @return Parsed document or no value for an inaccessible or invalid file.
         std::optional<nlohmann::json> ReadJSON(const fs::path& path)
         {
@@ -38,33 +37,6 @@ namespace runner::runtime
             }
             nlohmann::json document = nlohmann::json::parse(input, nullptr, false);
             return document.is_discarded() ? std::nullopt : std::optional(std::move(document));
-        }
-
-        /// Reads explicit selections before ordering packages.
-        ///
-        /// @param mods Directory containing the selection file.
-        /// @return Version strings by lowercase UUID, empty without valid selections.
-        std::map<std::string, std::string> PinnedVersions(const fs::path& mods)
-        {
-            std::map<std::string, std::string> pins;
-            const std::optional<nlohmann::json> document = ReadJSON(mods / EnabledFile);
-            if (!document || !document->is_object() || !document->contains("versions") || !(*document)["versions"].is_object())
-            {
-                return pins;
-            }
-            for (const auto& [uuid, version] : (*document)["versions"].items())
-            {
-                if (version.is_string())
-                {
-                    std::string key = uuid;
-                    std::ranges::transform(key, key.begin(), [](unsigned char c)
-                    {
-                        return static_cast<char>(std::tolower(c));
-                    });
-                    pins.emplace(std::move(key), version.get<std::string>());
-                }
-            }
-            return pins;
         }
 
         /// Selects a library for this platform.
@@ -100,9 +72,8 @@ namespace runner::runtime
         ///
         /// @param folder Candidate installation directory.
         /// @param bundled Whether it came from the distribution.
-        /// @param pins Version requests indexed by lowercase UUID.
         /// @return Usable runtime or no value for a skipped package.
-        std::optional<RuntimePackage> ReadPackage(const fs::path& folder, bool bundled, const std::map<std::string, std::string>& pins)
+        std::optional<RuntimePackage> ReadPackage(const fs::path& folder, bool bundled)
         {
             const std::optional<nlohmann::json> manifest = ReadJSON(folder / ManifestFile);
             if (!manifest || !manifest->is_object())
@@ -141,15 +112,12 @@ namespace runner::runtime
             }
             package.Version = *version;
             package.Bundled = bundled;
-            const auto pin = pins.find(package.UUID);
-            package.Pinned = pin != pins.end() && pin->second == package.VersionText;
             return package;
         }
     }
 
     std::vector<RuntimePackage> RuntimePackage::Find(const fs::path& mods)
     {
-        const std::map<std::string, std::string> pins = PinnedVersions(mods);
         const fs::path bundled = mods / BundledFolder;
         std::map<std::pair<std::string, std::string>, std::vector<RuntimePackage>> runtimes;
         for (const fs::path& root : { mods, bundled })
@@ -161,7 +129,7 @@ namespace runner::runtime
                 {
                     continue;
                 }
-                if (std::optional<RuntimePackage> package = ReadPackage(entry->path(), root == bundled, pins))
+                if (std::optional<RuntimePackage> package = ReadPackage(entry->path(), root == bundled))
                 {
                     runtimes[{ package->ID, package->UUID }].push_back(std::move(*package));
                 }
@@ -173,10 +141,6 @@ namespace runner::runtime
         {
             std::ranges::sort(versions, [](const RuntimePackage& a, const RuntimePackage& b)
             {
-                if (a.Pinned != b.Pinned)
-                {
-                    return a.Pinned;
-                }
                 if (a.Version != b.Version)
                 {
                     return a.Version > b.Version;

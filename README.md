@@ -127,7 +127,7 @@ For PC-generated caches, choose **Import Preset** in **Display → Graphics → 
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-A newer bFoundry `.bmod` in `Android/media/dev.raony.brunner/mods/` takes precedence over the bundled copy unless a version is pinned. The bundled runtime remains available as a fallback.
+A newer bFoundry `.bmod` in `Android/media/dev.raony.brunner/mods/` takes precedence over the bundled copy. At equal versions the external copy wins. The bundled runtime remains available as a fallback.
 
 On the phone:
 
@@ -254,7 +254,7 @@ The mods folder holds packages, each a folder with a `mod.json` and its library.
 - A manifest's `executables` names the package's library for each system it is built for.
 - bRunner's own library is `libbRunnerCore.so` on Linux and `bRunnerCore.dll` on Windows.
 
-bRunner loads the runtime identified by `is_runtime`. Among the runtimes in `mods` and `mods/bundled`, it loads the version pinned in `enabled.json` or the newest available version. The [runtime](https://github.com/raonygamer/bFoundry#mods) loads the remaining packages.
+bRunner loads the runtime identified by `is_runtime`. Among the runtimes in `mods` and `mods/bundled`, it tries the newest version first and prefers external copies on ties. If a runtime fails to load, bRunner tries the next candidate. The `enabled.json` file stores only mod enablement by UUID. The [runtime](https://github.com/raonygamer/bFoundry#mods) loads the remaining packages.
 
 ### What the context hands them
 

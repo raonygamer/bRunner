@@ -15,17 +15,14 @@ namespace runner::runtime
         std::filesystem::path Directory; ///< Package root passed to the runtime at startup.
         std::filesystem::path Library;   ///< Path to the selected platform entry point library.
         std::string ID;                  ///< Human-readable package identifier used in diagnostics.
-        std::string UUID;                ///< Lowercase identity matching installed copies and version pins.
-        std::string VersionText;         ///< Exact manifest spelling used for pinned selections.
+        std::string UUID;                ///< Lowercase identity matching installed copies.
+        std::string VersionText;         ///< Exact manifest spelling used for diagnostics.
         ModVersion Version;              ///< Parsed precedence for candidate ordering.
         /// In the mods folder's bundled folder, where bRunner's own copy is.
         bool Bundled = false;
-        /// The version enabled.json's "versions" asks for.
-        bool Pinned = false;
 
-        /// The runtimes installed in the mods folder and its bundled folder, in the order to try them: of each
-        /// runtime, the pinned version, else the newest, an installed copy before the bundled one of the same
-        /// version; runtimes the user installed before bundled ones; then the other versions, should those fail.
+        /// Tries the newest version of each runtime first, preferring external copies on ties.
+        /// External runtimes precede bundled runtimes. Older versions remain available for fallback.
         /// Folders that are not runtimes for this system are skipped, and those whose manifest is broken logged.
         ///
         /// @param mods Root containing installed mods and the bundled directory.
