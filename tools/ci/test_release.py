@@ -34,6 +34,13 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bundle.version(old, "bgraphics")
 
+    @patch.dict("os.environ", MODIO_BAUDIO_ID="15", MODIO_READ_KEY="fixture")
+    @patch("bundle.subprocess.run")
+    def test_private_audio(self, request):
+        request.return_value.stdout = '{"error":{"code":404}}'
+        bundle.audio(self.archive.parent)
+        self.assertEqual(request.call_count, 1)
+
     @patch("modio.request")
     def test_upload(self, request):
         request.side_effect = [self.game, self.profile, {"data": []}, self.file]
