@@ -5,8 +5,37 @@ on:
   pull_request:
 permissions:
   contents: read
+
 jobs:
+  formatting:
+    uses: ./.github/workflows/format.yml
   native:
     uses: ./.github/workflows/native.yml
     with:
       sdk: ${{ github.sha }}
+
+  package:
+    needs: native
+    uses: ./.github/workflows/package.yml
+    with:
+      sdk: ${{ github.sha }}
+
+  verify:
+    if: always()
+    needs: [formatting, native, package]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every check
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verify, package]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      sdk: ${{ github.sha }}
+      version: ${{ needs.package.outputs.version }}

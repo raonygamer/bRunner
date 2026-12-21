@@ -17,7 +17,7 @@ jobs:
         platform: [linux, windows, android]
     runs-on: ${{ matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-24.04' }}
     env:
-      PLATFORM: ${{ matrix.platform }}
+      BUILD_PLATFORM: ${{ matrix.platform }}
       PROJECT: ${{ github.event.repository.name }}
     defaults:
       run:

@@ -5,6 +5,7 @@ import argparse
 import filecmp
 import hashlib
 import json
+import re
 import shutil
 import struct
 import tarfile
@@ -33,7 +34,7 @@ def check_binary(path, system):
     raise ValueError(f"Wrong architecture for {system} in {path}")
 
 
-def assemble(roots, name, staging):
+def assemble(roots, name, staging, *, native_shaders=False):
     """Merge common assets only if identical and take each ABI from its own build."""
     target = staging / name
     manifest = None
@@ -50,6 +51,8 @@ def assemble(roots, name, staging):
         if bool(current.get("is_runtime")) != (name == "bfoundry"):
             raise ValueError(f"Invalid runtime flag in {source}")
         manifest = current
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", current["version"]):
+            raise ValueError(f"Invalid release version in {source}")
         lib = Path("lib") / abi
         executable = Path(current["executables"][system])
         if executable.parent != lib:
@@ -68,13 +71,44 @@ def assemble(roots, name, staging):
                 if file.is_dir():
                     continue
                 output = target / relative
+                # Windows and Linux ship different shader compilers. Use one complete
+                # set of Vulkan modules for every ABI, built in the Linux job.
+                if native_shaders and name == "bgraphics" and file.suffix == ".spv" and system != "linux":
+                    if not output.is_file():
+                        raise ValueError(f"Missing Linux shader {relative}")
+                    continue
                 if output.exists() and not filecmp.cmp(output, file, shallow=False):
-                    if file.suffix == ".txt" and output.read_text() == file.read_text():
+                    if file.suffix in {".txt", ".json"} and output.read_text() == file.read_text():
                         continue
                     raise ValueError(f"Conflicting shared asset {file}")
                 output.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(file, output)
+    if name == "baudio":
+        (target / "lib/linux/amd64/bAudioWorker").chmod(0o755)
     return manifest
+
+
+def unpack_release(folder, mod):
+    """Read only one verified, universal archive of the expected mod."""
+    archive, = folder.glob(mod + "-*.bmod")
+    with zipfile.ZipFile(archive) as package:
+        manifest = json.loads(package.read("mod.json"))
+        if manifest["id"] != mod or archive.name != f"{mod}-{manifest['version']}.bmod":
+            raise ValueError(f"Unexpected identity in {archive}")
+        root = folder / "unpacked" / mod
+        root.mkdir(parents=True)
+        for entry in package.infolist():
+            path = Path(entry.filename)
+            if entry.is_dir():
+                continue
+            if (path.is_absolute() or ".." in path.parts or "\\" in entry.filename
+                    or path.parts[0] not in {"mod.json", "LICENSE", "assets", "lib", "licences"}):
+                raise ValueError(f"Unexpected path in {archive}")
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with package.open(entry) as src, target.open("xb") as dest:
+                shutil.copyfileobj(src, dest)
+    return root.parent
 
 
 def zip_tree(folder, destination):
@@ -94,6 +128,8 @@ def desktop(system, binaries, staging, packages, output, version):
     for file in files:
         check_binary(binaries / file, system)
         shutil.copy2(binaries / file, folder)
+    if not windows:
+        (folder / "brunner").chmod(0o755)
     shutil.copy2(binaries / "brunner.png", folder)
     shutil.copy2(ROOT / "LICENSE", folder)
     (folder / "licences").mkdir()
@@ -129,21 +165,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for system in TARGETS:
         parser.add_argument("--" + system, type=Path, action="append", required=True, help="Clean staged mods root")
-    parser.add_argument("--linux-bin", type=Path, required=True)
-    parser.add_argument("--windows-bin", type=Path, required=True)
+    parser.add_argument("--mod", choices=MODS, help="Build a single universal .bmod")
+    parser.add_argument("--published-mods", type=Path, help="Use released optional mods with a new bundled runtime")
+    parser.add_argument("--native-shaders", action="store_true", help="Use Linux shader outputs across native build hosts")
+    parser.add_argument("--linux-bin", type=Path)
+    parser.add_argument("--windows-bin", type=Path)
     parser.add_argument("--gcc-runtime", type=Path, help="Linux GCC library directory with libstdc++ and libgcc_s")
     parser.add_argument("--gcc-exception", type=Path, help="Corresponding GCC Runtime Library Exception")
-    parser.add_argument("--apk", type=Path, required=True)
-    parser.add_argument("--version", required=True)
+    parser.add_argument("--apk", type=Path)
+    parser.add_argument("--version")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if not args.mod and not all((args.linux_bin, args.windows_bin, args.apk, args.version)):
+        parser.error("Runner packages require both bin directories, APK and version")
     output = args.output
     if output.exists() and any(output.iterdir()):
         parser.error("Use an empty output directory for each release")
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         staging = Path(temp)
-        packages = {mod: assemble(vars(args), mod, staging) for mod in MODS}
+        packages = {}
+        for mod in (args.mod,) if args.mod else MODS:
+            roots = vars(args)
+            if args.published_mods and mod != "bfoundry":
+                folder = unpack_release(args.published_mods, mod)
+                roots = {system: [folder] for system in TARGETS}
+            packages[mod] = assemble(roots, mod, staging, native_shaders=args.native_shaders)
         if args.gcc_runtime:
             if not args.gcc_exception:
                 parser.error("--gcc-runtime requires --gcc-exception")
@@ -154,6 +201,10 @@ def main():
             shutil.copy2(args.gcc_exception, staging / "baudio/assets/licenses/GCC.txt")
         mods = output / "mods"
         mods.mkdir(exist_ok=True)
+        if args.mod:
+            version = packages[args.mod]["version"]
+            zip_tree(staging / args.mod, mods / f"{args.mod}-{version}.bmod")
+            return
         runner = output / "bRunner"
         runner.mkdir(exist_ok=True)
         with zipfile.ZipFile(runner / f"bRunner-{args.version}-mods.bpack", "w") as pack:
