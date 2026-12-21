@@ -83,8 +83,6 @@ def assemble(roots, name, staging, *, native_shaders=False):
                     raise ValueError(f"Conflicting shared asset {file}")
                 output.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(file, output)
-    if name == "baudio":
-        (target / "lib/linux/amd64/bAudioWorker").chmod(0o755)
     return manifest
 
 
@@ -149,10 +147,10 @@ def desktop(system, binaries, staging, packages, output, version):
             elif source.is_file():
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, dest)
-    worker = staging / "baudio/lib/linux/amd64"
-    if not windows and (worker / "libstdc++.so.6").exists():
+    audio_libs = staging / "baudio/lib/linux/amd64"
+    if not windows and (audio_libs / "libstdc++.so.6").exists():
         for lib in ("libstdc++.so.6", "libgcc_s.so.1"):
-            shutil.copy2(worker / lib, folder)
+            shutil.copy2(audio_libs / lib, folder)
         shutil.copy2(staging / "baudio/assets/licenses/GCC.txt", folder / "licences/GCC.txt")
     if windows:
         zip_tree(folder, output / (name + ".zip"))
@@ -194,7 +192,7 @@ def main():
         if args.gcc_runtime:
             if not args.gcc_exception:
                 parser.error("--gcc-runtime requires --gcc-exception")
-            # The generation worker is a separate process with its own $ORIGIN.
+            # Retain the GCC runtime for bundles that include it with bAudio.
             for lib in ("libstdc++.so.6", "libgcc_s.so.1"):
                 check_binary(args.gcc_runtime / lib, "linux")
                 shutil.copy2(args.gcc_runtime / lib, staging / "baudio/lib/linux/amd64")
