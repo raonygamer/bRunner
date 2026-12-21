@@ -193,7 +193,7 @@ namespace runner::dsound
             }
             if (!voice.Active)
             {
-                voice.ResetFilters();
+                voice.ResetPlayback();
             }
             stream.Packets.push_back(packet);
             voice.Packets.push_back({ packet.Buffer, packet.MaxSize });

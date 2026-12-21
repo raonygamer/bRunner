@@ -4,6 +4,7 @@
 
 #include <bjit/guest/Memory.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -223,6 +224,16 @@ namespace runner::apu
             Filter.Reset();
             Mix.Direct.Reset();
             Mix.Loss.Reset();
+        }
+
+        /// Starts a new sound without ramping from the previous sound's placement
+        /// or feeding its last samples into the delayed ear.
+        void ResetPlayback() noexcept
+        {
+            ResetFilters();
+            Mix.HasLevels = false;
+            Mix.EarPosition = 0;
+            std::ranges::fill(Mix.Ear, 0.f);
         }
 
         /// The format or the data changed under the voice: forget what was decoded.

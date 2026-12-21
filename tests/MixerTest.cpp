@@ -216,6 +216,41 @@ namespace runner::tests
             RUNNER_CHECK(std::fabs(apu::PlaceVoice(voice, listener, false, false).Attenuation - 1.0f / 99) < 1e-6f);
         });
 
+        const TestCase VoiceReuse("A reused 3D voice starts at the new position on its first sample", []
+        {
+            SampleMemory memory(0x1000);
+            RUNNER_CHECK(memory.Base != 0);
+            if (!memory.Base)
+                return;
+            for (std::uint32_t i = 0; i < 128; ++i)
+                bjit::guest::Store<std::int16_t>(memory.Base + i * 2, 16384);
+
+            apu::Mixer mixer;
+            const auto start = [&](float side)
+            {
+                const auto lock = mixer.Lock();
+                auto* voice = mixer.FindVoice(1);
+                if (!voice)
+                    voice = &mixer.AddVoice(1);
+                voice->Data = memory.Base;
+                voice->Bytes = voice->PlayLength = 256;
+                voice->Is3D = true;
+                voice->Position3D[0] = side;
+                voice->BinCount = 2;
+                voice->Bins = { 6, 7 }; // Left and right crosstalk bins.
+                voice->Position = 0;
+                voice->ResetPlayback();
+                voice->Playing = true;
+            };
+            start(1.f);
+            const auto right = RenderStereo(mixer, 64);
+            start(-1.f);
+            const auto left = RenderStereo(mixer, 64);
+            RUNNER_CHECK(right[0] != left[0] || right[1] != left[1]);
+            start(1.f);
+            RUNNER_CHECK(RenderStereo(mixer, 64) == right);
+        });
+
         const TestCase DopplerShift("A 3D voice leaving at half the speed of sound plays an octave down", []
         {
             SampleMemory memory(0x1000);

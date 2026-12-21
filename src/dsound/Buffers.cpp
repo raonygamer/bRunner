@@ -159,7 +159,7 @@ namespace runner::dsound
             const std::uint32_t flags = frame.GetArgument(3);
             if (!voice.Playing || flags & PlayFromStart)
             {
-                voice.ResetFilters();
+                voice.ResetPlayback();
             }
             if (flags & PlayFromStart)
             {
