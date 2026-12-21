@@ -127,7 +127,7 @@ For PC-generated caches, choose **Import Preset** in **Display → Graphics → 
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-A newer bFoundry `.bmod` in `Android/media/dev.raony.brunner/mods/` takes precedence over the bundled copy. At equal versions the external copy wins. The bundled runtime remains available as a fallback.
+Import a newer bFoundry `.bmod` separately through **Mods → Import** and restart bRunner. On versions before bFoundry 1.1.314, place the file in `Android/media/dev.raony.brunner/mods/` or update the APK first. At equal versions the external copy wins. The bundled runtime remains available as a fallback.
 
 On the phone:
 
@@ -331,7 +331,7 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 Use a clean `RUNNER_MODS_DIR` for each build. Set `BRUNNER_MOD_SOURCES` to the semicolon-separated source directories for bGraphics, bAudio and Gameplay+. Build `bRunner` (or `bRunnerApk` on Android) and the three targets `bGraphics bAudio GameplayEnhancements`. bFoundry builds automatically. Use separate build directories and the same source revisions.
 
 ```sh
-python3 tools/package-release.py --version 1.0.446 --output out/publish \
+python3 tools/package-release.py --version 1.0.447 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
