@@ -330,16 +330,18 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 
 ## Release packaging
 
-Use a clean `RUNNER_MODS_DIR` for each build. Set `BRUNNER_MOD_SOURCES` to the semicolon-separated source directories for bGraphics, bAudio and Gameplay+. Build `bRunner` (or `bRunnerApk` on Android) and the three targets `bGraphics bAudio GameplayEnhancements`. bFoundry builds automatically. Use separate build directories and the same source revisions.
+Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.0.447 --output out/publish \
+python3 tools/package-release.py --version 1.0.451 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
 ```
 
-The script checks the manifests, target binaries and shared assets before assembling the desktop archives, APK, checksums and four universal mod packages. It accepts repeated platform arguments for separate mod build roots. Each package has an `executables` map pointing into `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`. The shared pack contains the three optional mods. bFoundry stays in `mods/bundled/` or the APK. Keep local saves, settings and disc files out of the staging directories.
+The desktop archives include bFoundry under `mods/bundled/`. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
+
+Pass `--published-mods <directory>` to include a separate pack of released bAudio, bGraphics and Gameplay+ archives. Each mod repository uses `--mod <id>` with its Linux, Windows and Android build roots to produce one universal `.bmod`. The manifest points to the native libraries under `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`.
 
 ## License
 

@@ -34,7 +34,20 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bundle.version(old, "bgraphics")
 
-    @patch.dict("os.environ", MODIO_BAUDIO_ID="15", MODIO_READ_KEY="fixture")
+    @patch("bundle.subprocess.run")
+    def test_release_audio(self, request):
+        link = "https://release-assets.githubusercontent.com/github-production-release-asset/123/fixture"
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        bundle.release_audio(self.archive.parent, f"1.2.3 {digest} {link}")
+        self.assertNotIn(link, request.call_args.args[0])
+        self.assertIn(link, request.call_args.kwargs["input"])
+        with self.assertRaises(ValueError):
+            bundle.release_audio(self.archive.parent, f"1.2.3 {'0' * 64} {link}")
+        with self.assertRaises(ValueError):
+            bundle.release_audio(self.archive.parent, f"1.2.3 {digest} https://example.org/file")
+        self.assertEqual(request.call_count, 2)
+
+    @patch.dict("os.environ", MODIO_BAUDIO_ID="15", MODIO_READ_KEY="fixture", BAUDIO_RELEASE_ASSET="")
     @patch("bundle.subprocess.run")
     def test_private_audio(self, request):
         request.return_value.stdout = '{"error":{"code":404}}'

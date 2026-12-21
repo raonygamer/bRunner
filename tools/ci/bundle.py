@@ -24,8 +24,28 @@ def download(repo, pattern, folder):
                     "--pattern", pattern, "--dir", folder], check=True)
 
 
+def release_audio(folder, asset):
+    """Fetch one checksum-pinned GitHub release asset without repository credentials."""
+    version, digest, link = asset.split()
+    if (not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+            or not re.fullmatch("[a-f0-9]{64}", digest)
+            or not link.startswith("https://release-assets.githubusercontent.com/github-production-release-asset/")
+            or '"' in link or "\\" in link):
+        raise ValueError("Invalid bAudio release asset")
+    path = folder / f"baudio-{version}.bmod"
+    subprocess.run(["curl", "-fsS", "--proto", "=https", "--max-filesize", "500000000",
+                    "--output", path, "--config", "-"], input=f'url = "{link}"\n', text=True, check=True)
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+            raise ValueError("bAudio release checksum mismatch")
+
+
 def audio(folder):
-    # bAudio's GitHub repository is private. Only use the public, scanned mod.io file.
+    # A short-lived link lets a private GitHub release ship before the mod.io page is public.
+    asset = os.environ.get("BAUDIO_RELEASE_ASSET")
+    if asset:
+        release_audio(folder, asset)
+        return
     profile = os.environ.get("MODIO_BAUDIO_ID")
     key = os.environ.get("MODIO_READ_KEY")
     if not profile or not key:
@@ -85,7 +105,11 @@ def collect(output):
         audio(updates)
         for mod in MODS:
             chosen = max(root.rglob(mod + "-*.bmod"), key=lambda path: version(path, mod))
-            print(f"Bundling {chosen.name}")
+            if mod == "baudio" and os.environ.get("GITHUB_REF") == "refs/heads/main":
+                with zipfile.ZipFile(chosen) as package:
+                    if any(Path(name).stem.lower() == "baudioworker" for name in package.namelist()):
+                        raise ValueError("Publish an in-process bAudio build before releasing this pack")
+            print(f"Packing {chosen.name}")
             number = ".".join(map(str, version(chosen, mod)))
             shutil.copyfile(chosen, output / f"{mod}-{number}.bmod")
 

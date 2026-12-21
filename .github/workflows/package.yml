@@ -42,6 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MODIO_READ_KEY: ${{ secrets.MODIO_READ_KEY }}
+          BAUDIO_RELEASE_ASSET: ${{ secrets.BAUDIO_RELEASE_ASSET }}
           MODIO_BAUDIO_ID: ${{ vars.MODIO_BAUDIO_ID }}
         run: bash sdk/tools/ci/package.sh
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
