@@ -19,6 +19,9 @@ jobs:
     env:
       BUILD_PLATFORM: ${{ matrix.platform }}
       PROJECT: ${{ github.event.repository.name }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 256M
+      ANDROID_NDK_VERSION: 30.0.16248370
     defaults:
       run:
         shell: bash
@@ -70,7 +73,28 @@ jobs:
           $install = Start-Process .\VulkanSDK.exe -ArgumentList "--root $root --accept-licenses --default-answer --confirm-command install" -Wait -PassThru
           if ($install.ExitCode) { throw 'Vulkan SDK installation failed' }
           "VULKAN_SDK=$root" >> $env:GITHUB_ENV
-      - run: bash sdk/tools/ci/build.sh
+      - name: Set up compiler cache
+        id: compiler
+        run: bash sdk/tools/ci/cache.sh
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: objects
+        with:
+          path: .ccache
+          key: ${{ steps.compiler.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.compiler.outputs.prefix }}
+      - name: Build and test
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          ccache --zero-stats
+          bash sdk/tools/ci/build.sh
+          ccache --show-stats
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.objects.outputs.cache-hit != 'true'
+        with:
+          path: .ccache
+          key: ${{ steps.objects.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-${{ matrix.platform }}

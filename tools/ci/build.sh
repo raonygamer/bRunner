@@ -17,7 +17,7 @@ case "$BUILD_PLATFORM" in
     windows)
         export CC=clang-cl CXX=clang-cl ;;
     android)
-        export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+        export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
         # Use the stable HID API even if the image also contains preview platforms.
         mkdir -p android-sdk/platforms
         ln -s "$ANDROID_HOME/platforms/android-37.1" android-sdk/platforms/
