@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # bRunner runs BLACK (2006, original Xbox) by translating its code at run time with bJIT.
-project(bRunner VERSION 1.0.447 LANGUAGES C CXX)
+project(bRunner VERSION 1.0.448 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -145,7 +145,7 @@ if(WIN32)
     set(RUNNER_PLATFORMS windows)
 elseif(ANDROID)
     set(RUNNER_PLATFORMS android posix)
-    target_sources(bRunnerObjects PRIVATE src/platform/android/BluetoothTriggers.cpp src/platform/android/Waydroid.cpp src/platform/android/GamePicker.cpp)
+    target_sources(bRunnerObjects PRIVATE src/platform/android/BluetoothTriggers.cpp src/platform/android/Environment.cpp src/platform/android/Waydroid.cpp src/platform/android/GamePicker.cpp)
 else()
     set(RUNNER_PLATFORMS posix)
 endif()
