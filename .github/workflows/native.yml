@@ -1,0 +1,103 @@
+name: Native builds
+on:
+  workflow_call:
+    inputs:
+      sdk:
+        description: Exact bRunner revision for a standalone mod build
+        type: string
+        required: true
+
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, windows, android]
+    runs-on: ${{ matrix.platform == 'windows' && 'windows-2022' || 'ubuntu-24.04' }}
+    env:
+      BUILD_PLATFORM: ${{ matrix.platform }}
+      PROJECT: ${{ github.event.repository.name }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 256M
+      ANDROID_NDK_VERSION: 30.0.16248370
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.repository.name == 'bRunner' && github.repository || 'raonygamer/bRunner' }}
+          ref: ${{ inputs.sdk }}
+          path: sdk
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: env.PROJECT != 'bRunner'
+        with:
+          path: source
+          submodules: recursive
+          persist-credentials: false
+      - name: Use the runtime under test
+        if: env.PROJECT == 'bFoundry'
+        run: |
+          git -C sdk submodule deinit -f packages/bFoundry
+          rmdir sdk/packages/bFoundry
+          mv source sdk/packages/bFoundry
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+      - name: SDL, HTTPS and shader build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-14 libcurl4-openssl-dev libssl-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl-dev libdrm-dev libgbm-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
+          if [[ "$PROJECT" == bGraphics ]]; then
+            sudo apt-get install -y libvulkan-dev glslang-tools glslc
+          fi
+      - name: Vulkan tools for bGraphics
+        if: runner.os == 'Windows' && env.PROJECT == 'bGraphics'
+        shell: pwsh
+        run: |
+          $url = 'https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/vulkansdk-windows-X64-1.4.370.0.exe'
+          curl.exe -fsSL --retry 3 $url -o VulkanSDK.exe
+          if ((Get-FileHash VulkanSDK.exe).Hash -ne '05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102') { throw 'Vulkan SDK checksum mismatch' }
+          $root = "$env:RUNNER_TEMP\Vulkan"
+          $install = Start-Process .\VulkanSDK.exe -ArgumentList "--root $root --accept-licenses --default-answer --confirm-command install" -Wait -PassThru
+          if ($install.ExitCode) { throw 'Vulkan SDK installation failed' }
+          "VULKAN_SDK=$root" >> $env:GITHUB_ENV
+      - name: Set up compiler cache
+        id: compiler
+        run: bash sdk/tools/ci/cache.sh
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: objects
+        with:
+          path: .ccache
+          key: ${{ steps.compiler.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.compiler.outputs.prefix }}
+      - name: Build and test
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          ccache --zero-stats
+          bash sdk/tools/ci/build.sh
+          ccache --show-stats --verbose
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.objects.outputs.cache-hit != 'true'
+        with:
+          path: .ccache
+          key: ${{ steps.objects.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-${{ matrix.platform }}
+          path: staged/
+          if-no-files-found: error
+          retention-days: 2

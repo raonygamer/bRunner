@@ -85,7 +85,7 @@ With Doxygen installed, `ctest --preset linux-debug -L docs` checks the runner a
 ### Needs
 
 - CMake 3.25, Ninja and GCC 14 or newer.
-- SDL3, the Khronos headers, nlohmann/json and the runtime, as submodules. On Linux, SDL3 needs the X11 or Wayland development headers to open a window.
+- SDL3, the Khronos headers, nlohmann/json and the runtime, as submodules. On Linux, SDL3 needs the X11 or Wayland development headers to open a window. Building bFoundry also needs the libcurl headers (`libcurl4-openssl-dev` on Ubuntu).
 - At run time, not the SDK: a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. bRunner uses graphics pipeline libraries with fast linking where the driver has them.
 
 ### Windows
@@ -121,13 +121,13 @@ cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraph
 cmake --build --preset android-a64-release --target bRunnerApk bGraphics GameplayEnhancements -j2
 ```
 
-Use **Mods → Import** to select a trusted `.bpack` or mod `.bmod` in the Android file picker. Confirm the import and restart. Alternatively, place archives or extracted mod folders under `Android/media/dev.raony.brunner/mods/` and restart. Use one copy of each mod. The app mirrors packages in private storage because Android prevents loading native code from shared media. It extracts Android libraries and shared assets from archives. Delete a package from media and restart to remove it. Settings and saves stay separate.
+Use **Mods → Installed → Import** to select a trusted `.bpack` or mod `.bmod` in the Android file picker. Confirm the import and restart. Alternatively, place archives or extracted mod folders under `Android/media/dev.raony.brunner/mods/` and restart. Use one copy of each mod. The app mirrors packages in private storage because Android prevents loading native code from shared media. It extracts Android libraries and shared assets from archives. Delete a package from media and restart to remove it. Settings and saves stay separate.
 
 For PC-generated caches, choose **Import Preset** in **Display → Graphics → Texture Upscaler** or **Sound Setup → Audio Upscaler**. Select the exported ZIP, then choose it under **Presets**.
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-Import a newer bFoundry `.bmod` separately through **Mods → Import** and restart bRunner. On versions before bFoundry 1.1.314, place the file in `Android/media/dev.raony.brunner/mods/` or update the APK first. At equal versions the external copy wins. The bundled runtime remains available as a fallback.
+Import a newer bFoundry `.bmod` separately through **Mods → Installed → Import** and restart bRunner. On versions before bFoundry 1.1.314, place the file in `Android/media/dev.raony.brunner/mods/` or update the APK first. At equal versions the external copy wins. The bundled runtime remains available as a fallback.
 
 On the phone:
 
@@ -250,6 +250,8 @@ The Vulkan backend's checks are environment variables:
 
 The mods folder holds packages, each a folder with a `mod.json` and its library.
 
+**Mods → Installed** manages local packages offline. With [mod.io configured](packages/bFoundry/docs/front-end-pages.md#connecting-modio), **Browse** and **Updates** fetch listings when opened. Android uses the Internet permission for these requests. Review each download carefully. Native mods run with the game's permissions.
+
 - A package's library is named as each system names libraries, after the package's id in PascalCase: `libMyMod.so` on Linux and `MyMod.dll` on Windows for `my-mod`. A package may name its library otherwise, as the runtime's `libbFoundry.so` and `bFoundry.dll` are.
 - A manifest's `executables` names the package's library for each system it is built for.
 - bRunner's own library is `libbRunnerCore.so` on Linux and `bRunnerCore.dll` on Windows.
@@ -328,16 +330,18 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 
 ## Release packaging
 
-Use a clean `RUNNER_MODS_DIR` for each build. Set `BRUNNER_MOD_SOURCES` to the semicolon-separated source directories for bGraphics, bAudio and Gameplay+. Build `bRunner` (or `bRunnerApk` on Android) and the three targets `bGraphics bAudio GameplayEnhancements`. bFoundry builds automatically. Use separate build directories and the same source revisions.
+Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.0.447 --output out/publish \
+python3 tools/package-release.py --version 1.0.451 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
 ```
 
-The script checks the manifests, target binaries and shared assets before assembling the desktop archives, APK, checksums and four universal mod packages. It accepts repeated platform arguments for separate mod build roots. Each package has an `executables` map pointing into `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`. The shared pack contains the three optional mods. bFoundry stays in `mods/bundled/` or the APK. Keep local saves, settings and disc files out of the staging directories.
+The desktop archives include bFoundry under `mods/bundled/`. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
+
+Pass `--published-mods <directory>` to include a separate pack of released bAudio, bGraphics and Gameplay+ archives. Each mod repository uses `--mod <id>` with its Linux, Windows and Android build roots to produce one universal `.bmod`. The manifest points to the native libraries under `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`.
 
 ## License
 

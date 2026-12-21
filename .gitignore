@@ -44,3 +44,6 @@ __pycache__/
 *.[xX][bB][eE]
 *.[iI][sS][oO]
 *.[xX][iI][sS][oO]
+
+# Local mod.io catalogue configuration
+/run/mods/data/bfoundry/modio.json
