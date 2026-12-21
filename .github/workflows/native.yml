@@ -89,7 +89,7 @@ jobs:
         run: |
           ccache --zero-stats
           bash sdk/tools/ci/build.sh
-          ccache --show-stats
+          ccache --show-stats --verbose
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.objects.outputs.cache-hit != 'true'
         with:

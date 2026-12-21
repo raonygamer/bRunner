@@ -2,7 +2,8 @@
 # Run from the isolated Actions workspace with bRunner in sdk/ and optional mods in source/.
 set -euo pipefail
 export RUNNER_MODS_DIR="$PWD/staged/mods"
-options=(-G Ninja -DCMAKE_BUILD_TYPE=Release)
+# SDL precompiled headers prevent reuse of its objects without relaxing ccache checks.
+options=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON)
 case "$PROJECT" in
     bRunner|bFoundry) source=sdk ;;
     bGraphics|bAudio|gameplay-enhancements)
@@ -15,7 +16,8 @@ case "$BUILD_PLATFORM" in
         export CC=gcc-14 CXX=g++-14
         if [[ "$source" == sdk ]]; then options+=(-DBRUNNER_BUILD_TESTS=ON); fi ;;
     windows)
-        export CC=clang-cl CXX=clang-cl ;;
+        export CC=clang-cl CXX=clang-cl
+        options+=("-DCMAKE_PROJECT_INCLUDE=$PWD/sdk/tools/ci/clang-cl.cmake") ;;
     android)
         export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
         # Use the stable HID API even if the image also contains preview platforms.
