@@ -59,6 +59,7 @@ namespace runner::tests
 
         const TestCase PictureBlit("Presentation keeps native and generated pictures in the same rectangle", []
         {
+            using render::vulkan::CoversOutput;
             using render::vulkan::PictureBlit;
             constexpr render::Extent Source{ 1280, 720 };
             const auto wide = PictureBlit(Source, { 1560, 720 }, 16.f / 9.f);
@@ -68,6 +69,10 @@ namespace runner::tests
             const auto tall = PictureBlit(Source, { 1280, 961 }, 0);
             RUNNER_CHECK(tall.dstOffsets[0].y == 120 && tall.dstOffsets[1].y == 840);
             const auto anamorphic = PictureBlit({ 640, 480 }, { 1920, 1080 }, 16.f / 9.f);
+            RUNNER_CHECK(!CoversOutput(wide, { 1560, 720 }));
+            RUNNER_CHECK(!CoversOutput(tall, { 1280, 961 }));
+            RUNNER_CHECK(!CoversOutput(PictureBlit(Source, { 1280, 721 }, 0), { 1280, 721 }));
+            RUNNER_CHECK(CoversOutput(anamorphic, { 1920, 1080 }));
             RUNNER_CHECK(anamorphic.dstOffsets[0].x == 0 && anamorphic.dstOffsets[1].x == 1920);
             RUNNER_CHECK(anamorphic.dstOffsets[0].y == 0 && anamorphic.dstOffsets[1].y == 1080);
         });

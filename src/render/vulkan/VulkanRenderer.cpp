@@ -1758,13 +1758,20 @@ namespace runner::render
         // The acquire semaphore is waited on at the transfer stage, which this barrier
         // starts from.
         barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        const VkClearColorValue black{};
-        vk.vkCmdClearColorImage(commands, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &color);
+        const auto output = swapchainSurface.Extent;
+        const auto region = source ? vulkan::PictureBlit(source->Description.Size, output, aspect) : VkImageBlit{};
+        // A full blit overwrites the entire acquired image. Only borders or
+        // a frame without a source need a clear before presentation.
+        if (!source || !vulkan::CoversOutput(region, output))
+        {
+            const VkClearColorValue black{};
+            vk.vkCmdClearColorImage(commands, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &color);
+            if (source)
+                barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        }
         if (source)
         {
             Transition(*source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-            barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-            const auto region = vulkan::PictureBlit(source->Description.Size, swapchainSurface.Extent, aspect);
             vk.vkCmdBlitImage(commands, source->Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
         }
         barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, functions.FinalLayout, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);

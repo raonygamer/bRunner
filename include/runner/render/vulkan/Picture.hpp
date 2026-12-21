@@ -22,4 +22,13 @@ namespace runner::render::vulkan
             .dstOffsets = { { left, top, 0 }, { left + static_cast<std::int32_t>(fitted.Width), top + static_cast<std::int32_t>(fitted.Height), 1 } },
         };
     }
+
+    /// @param region Destination rectangle from PictureBlit.
+    /// @param output Swapchain image dimensions.
+    /// @return Whether the blit leaves no border pixels to clear.
+    constexpr bool CoversOutput(const VkImageBlit& region, VkExtent2D output) noexcept
+    {
+        const auto& bounds = region.dstOffsets;
+        return bounds[0].x == 0 && bounds[0].y == 0 && bounds[1].x == static_cast<std::int32_t>(output.width) && bounds[1].y == static_cast<std::int32_t>(output.height);
+    }
 }
