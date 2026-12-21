@@ -27,6 +27,15 @@ jobs:
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           (cd dist && sha256sum -c SHA256SUMS)
+          if [[ "$PROJECT" != bRunner ]] && gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets > existing.json; then
+            for file in dist/*; do
+              digest=$(sha256sum "$file" | cut -d' ' -f1)
+              jq -e --arg name "${file##*/}" --arg hash "sha256:$digest" \
+                'any(.assets[]; .name == $name and .digest == $hash)' existing.json >/dev/null
+            done
+            echo "GitHub already has the verified files for v$VERSION."
+            exit 0
+          fi
           if [[ "$PROJECT" == gameplay-enhancements ]]; then PROJECT=Gameplay+; fi
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$PROJECT $VERSION" --generate-notes dist/*

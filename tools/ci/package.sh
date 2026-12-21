@@ -17,10 +17,21 @@ else
     (cd dist && sha256sum *.bmod > SHA256SUMS)
 fi
 echo "version=$version" >> "$GITHUB_OUTPUT"
-# A PR must carry a new version before it can promote a package to main.
+# A source change requires a new version. A publishing workflow repair can retry the original mod.
 if [[ "${GITHUB_BASE_REF:-}" == main || "$GITHUB_REF" == refs/heads/main ]]; then
     last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-    if [[ "$last" == "v$version" || $(printf '%s\n' "$last" "v$version" | sort -V | tail -1) != "v$version" ]]; then
+    if [[ "$PROJECT" != bRunner && "$last" == "v$version" ]]; then
+        gh api "repos/$GITHUB_REPOSITORY/compare/$last...$GITHUB_SHA" |
+            jq -e '.behind_by == 0 and (.files | length) == 1 and
+                   .files[0].status == "modified" and .files[0].filename == ".github/workflows/build.yml"' >/dev/null ||
+            { echo "::error::Bump the project version above $last before merging."; exit 1; }
+        # A rebuild may differ. Only the file already on GitHub may be mirrored to mod.io.
+        archive="${PROJECT,,}-$version.bmod"
+        gh release download "$last" --repo "$GITHUB_REPOSITORY" --dir published \
+            --pattern "$archive" --pattern SHA256SUMS
+        (cd published && sha256sum "$archive" | cmp - SHA256SUMS)
+        mv "published/$archive" published/SHA256SUMS dist/
+    elif [[ "$last" == "v$version" || $(printf '%s\n' "$last" "v$version" | sort -V | tail -1) != "v$version" ]]; then
         echo "::error::Bump the project version above $last before merging."
         exit 1
     fi
