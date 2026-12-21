@@ -31,6 +31,26 @@ namespace runner::platform
         std::shared_ptr<std::atomic<bool>> Showing;
     };
 
+    namespace
+    {
+        /// SDL delivers application lifecycle notifications only to event watchers.
+        /// @param data Window generation, retained until the watch is removed.
+        /// @param event Notification delivered before the Android event pump can block.
+        /// @return Always true. The renderer retires its own resources on the GPU thread.
+        bool SDLCALL WatchSurface(void* data, SDL_Event* event)
+        {
+            if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_FOREGROUND)
+            {
+                auto& generation = *static_cast<std::atomic<std::uint32_t>*>(data);
+                const bool foreground = event->type == SDL_EVENT_DID_ENTER_FOREGROUND;
+                const auto value = generation.load(std::memory_order_relaxed);
+                if (static_cast<bool>(value & 1u) != foreground)
+                    generation.fetch_add(1, std::memory_order_release);
+            }
+            return true;
+        }
+    }
+
     std::unique_ptr<Window> Window::Create(std::string_view title, PixelSize size)
     {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
@@ -72,6 +92,8 @@ namespace runner::platform
         }
 #endif
         std::unique_ptr<Window> result(new Window(window, events));
+        if (!SDL_AddEventWatch(WatchSurface, &result->surfaceGeneration))
+            LogLine("platform: surface watch failed: {}", SDL_GetError());
         result->UpdatePixelSize();
         result->UpdateKeyCharacters();
         result->UpdateDisplays();
@@ -87,6 +109,7 @@ namespace runner::platform
 
     Window::~Window()
     {
+        SDL_RemoveEventWatch(WatchSurface, &surfaceGeneration);
         if (cursor)
         {
             SDL_SetCursor(SDL_GetDefaultCursor());
@@ -117,7 +140,18 @@ namespace runner::platform
     VkSurfaceKHR Window::CreateVulkanSurface(VkInstance instance) const
     {
         VkSurfaceKHR surface = VK_NULL_HANDLE;
-        if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface))
+#ifdef __ANDROID__
+        // SDL clears the property before releasing its ANativeWindow. Keep it
+        // alive until Vulkan has taken its own reference.
+        const auto properties = SDL_GetWindowProperties(window);
+        if (!SDL_LockProperties(properties))
+            return VK_NULL_HANDLE;
+        const bool created = HasSurface() && SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface);
+        SDL_UnlockProperties(properties);
+#else
+        const bool created = SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface);
+#endif
+        if (!created)
         {
             LogLine("platform: Vulkan surface creation failed: {}", SDL_GetError());
             return VK_NULL_HANDLE;
@@ -127,6 +161,8 @@ namespace runner::platform
 
     bool Window::HasSurface() const noexcept
     {
+        if (!GetSurfaceGeneration())
+            return false;
 #ifdef __ANDROID__
         return SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr) != nullptr;
 #else

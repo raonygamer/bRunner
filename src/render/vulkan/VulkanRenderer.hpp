@@ -684,6 +684,7 @@ namespace runner::render
         StreamedUniforms fragmentUniforms;         ///< Last streamed fragment block in the active frame.
         /// Window presentation surface, null during surface loss or offscreen rendering.
         VkSurfaceKHR surface = VK_NULL_HANDLE;
+        std::uint32_t surfaceGeneration = 0;                ///< Foreground session that supplied the current surface.
         vulkan::PresentationQueues queues;                  ///< Independent presentation queues when available.
         vulkan::Queue computeQueue;                         ///< Optional queue reserved exclusively for observer compute.
         std::uint32_t computeQueueIndex = 0;                ///< Index in its family after presentation reservations.

@@ -1,4 +1,5 @@
 #include "Check.hpp"
+#include "platform/Lifecycle.hpp"
 
 #include "render/vulkan/VulkanRenderer.hpp"
 #include <runner/platform/Window.hpp>
@@ -193,6 +194,52 @@ namespace runner::tests
                 std::println("skip: the device keeps no timestamps");
             }
             renderer->DestroyTarget(target);
+        });
+
+        const TestCase Resume("Vulkan resumes on a replacement surface of the same size", []
+        {
+            if (!IsWindowRequested())
+                return;
+            auto window = platform::Window::Create("bRunner resume", { 800, 600 });
+            RUNNER_CHECK(window);
+            if (!window)
+                return;
+            std::string failure;
+            auto backend = render::VulkanRenderer::Create(window.get(), true, failure);
+            RUNNER_CHECK(backend && backend->Presents());
+            if (!backend)
+                return;
+            const auto* device = backend.get();
+            render::Renderer renderer(std::move(backend));
+            const render::Extent size{ 640, 480 };
+            const auto target = renderer.CreateTarget({ .Size = size, .PixelFormat = render::Format::BGRA8 });
+            const auto draw = [&]
+            {
+                renderer.BeginPass(target, {}, size, true);
+                renderer.Clear({ .Color = true, .ColorValue = { 0.f, 0.5f, 1.f, 1.f }, .Area = { 0, 0, size.Width, size.Height } });
+                renderer.Present(target, size, render::Format::BGRA8);
+                renderer.Finish();
+            };
+            draw();
+            const auto pixels = window->GetPixelSize();
+            for (bool drawWhilePaused : { true, false, true })
+            {
+                const auto initial = window->GetSurfaceGeneration();
+                RUNNER_CHECK(platformevents::SetForeground(false));
+                RUNNER_CHECK(!window->HasSurface());
+                if (drawWhilePaused)
+                {
+                    draw();
+                    RUNNER_CHECK(!device->Presents());
+                }
+                RUNNER_CHECK(platformevents::SetForeground(true));
+                RUNNER_CHECK(window->HasSurface() && window->GetSurfaceGeneration() != initial);
+                RUNNER_CHECK(window->GetPixelSize() == pixels);
+                draw();
+                RUNNER_CHECK(device->Presents());
+            }
+            RUNNER_CHECK(device->GetFrameIndex() == 6);
+            renderer.DestroyTarget(target);
         });
 
         const TestCase Present("Frames are presented into a window", []

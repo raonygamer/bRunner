@@ -429,6 +429,7 @@ namespace runner::render
         {
             if (vk.LoadSurfaceFunctions(instance))
             {
+                surfaceGeneration = window->GetSurfaceGeneration();
                 surface = window->CreateVulkanSurface(instance);
             }
             if (!surface)
@@ -1037,7 +1038,10 @@ namespace runner::render
 
     bool VulkanRenderer::RestoreSurface()
     {
-        if (!surfaceLost || !window->HasSurface())
+        if (!surfaceLost)
+            return false;
+        surfaceGeneration = window->GetSurfaceGeneration();
+        if (!surfaceGeneration || !window->HasSurface())
         {
             return false;
         }
@@ -1568,7 +1572,10 @@ namespace runner::render
             return true;
         }
         VkSurfaceCapabilitiesKHR surfaceCapabilities;
-        if (vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &surfaceCapabilities) != VK_SUCCESS || (surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0)
+        const auto status = vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &surfaceCapabilities);
+        if (status == VK_ERROR_SURFACE_LOST_KHR)
+            LoseSurface();
+        if (status != VK_SUCCESS || (surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0)
         {
             return false;
         }
@@ -1599,12 +1606,29 @@ namespace runner::render
             swapchainSurface.Review = false;
             return true;
         }
-        if (swapchainFormat == VK_FORMAT_UNDEFINED)
+        // Either enumeration call can race a surface replacement. A failed
+        // query must not be mistaken for a permanent lack of format support.
+        const auto enumerate = [&](auto query, auto& values)
         {
             std::uint32_t count = 0;
-            vk.vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &count, nullptr);
-            std::vector<VkSurfaceFormatKHR> formats(count);
-            vk.vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &count, formats.data());
+            auto result = query(physicalDevice, surface, &count, nullptr);
+            if (result == VK_SUCCESS && count)
+            {
+                values.resize(count);
+                result = query(physicalDevice, surface, &count, values.data());
+            }
+            if (result == VK_ERROR_SURFACE_LOST_KHR)
+                LoseSurface();
+            if (result != VK_SUCCESS || !count)
+                return false;
+            values.resize(count);
+            return true;
+        };
+        if (swapchainFormat == VK_FORMAT_UNDEFINED)
+        {
+            std::vector<VkSurfaceFormatKHR> formats;
+            if (!enumerate(vk.vkGetPhysicalDeviceSurfaceFormatsKHR, formats))
+                return false;
             // The title's image is already in display encoding, so a UNORM image shows
             // it as the console would; both of these can be blitted to on every device.
             for (const VkFormat wanted : { VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM })
@@ -1634,10 +1658,9 @@ namespace runner::render
         VkPresentModeKHR chosenMode = VK_PRESENT_MODE_FIFO_KHR;
         if (!paced)
         {
-            std::uint32_t count = 0;
-            vk.vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &count, nullptr);
-            std::vector<VkPresentModeKHR> modes(count);
-            vk.vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &count, modes.data());
+            std::vector<VkPresentModeKHR> modes;
+            if (!enumerate(vk.vkGetPhysicalDeviceSurfacePresentModesKHR, modes))
+                return false;
             for (const VkPresentModeKHR wanted : { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR })
             {
                 if (std::ranges::contains(modes, wanted))
@@ -1690,7 +1713,10 @@ namespace runner::render
             DestroySwapchain();
             if (result != VK_SUCCESS)
             {
-                LogLine("vulkan: vkCreateSwapchainKHR failed: {}", static_cast<int>(result));
+                if (result == VK_ERROR_SURFACE_LOST_KHR)
+                    LoseSurface();
+                else
+                    LogLine("vulkan: vkCreateSwapchainKHR failed: {}", static_cast<int>(result));
                 return false;
             }
             swapchain = created;
@@ -1806,6 +1832,10 @@ namespace runner::render
         // Acquire an image to present into, where there is a window to show it in and the
         // frame is to be shown.
         std::optional<std::uint32_t> imageIndex;
+        // Android can replace the native window without changing its size or
+        // returning a Vulkan error. Retire the old chain before the next acquire.
+        if (surface && surfaceGeneration != window->GetSurfaceGeneration())
+            LoseSurface();
         if (present.Shown && !surface)
         {
             RestoreSurface();
@@ -1813,7 +1843,11 @@ namespace runner::render
         if (present.Shown && surface && UpdateSwapchain())
         {
             std::uint32_t index = 0;
-            const VkResult acquired = functions.Acquire(device, swapchain, std::numeric_limits<std::uint64_t>::max(), frame->Acquired, VK_NULL_HANDLE, &index);
+            // Recheck the window after a bounded wait if the compositor stops
+            // handing out images. An external presenter owns its acquire policy.
+            constexpr std::uint64_t AcquireTimeout = 100'000'000;
+            const auto timeout = presenter ? std::numeric_limits<std::uint64_t>::max() : AcquireTimeout;
+            const VkResult acquired = functions.Acquire(device, swapchain, timeout, frame->Acquired, VK_NULL_HANDLE, &index);
             if (acquired == VK_SUCCESS || acquired == VK_SUBOPTIMAL_KHR)
             {
                 imageIndex = index;
@@ -1827,7 +1861,7 @@ namespace runner::render
             {
                 LoseSurface();
             }
-            else
+            else if (acquired != VK_TIMEOUT && acquired != VK_NOT_READY)
             {
                 Fail("vkAcquireNextImageKHR", acquired);
                 return;

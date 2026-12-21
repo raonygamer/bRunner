@@ -156,6 +156,14 @@ namespace runner::platform
         ///       surface.
         bool HasSurface() const noexcept;
 
+        /// @return A stable identifier for this foreground session, or zero while suspended.
+        /// @note A pause and resume can both occur between two presentation calls.
+        std::uint32_t GetSurfaceGeneration() const noexcept
+        {
+            const auto value = surfaceGeneration.load(std::memory_order_acquire);
+            return (value & 1u) ? value : 0;
+        }
+
         /// Updates the title bar on the main thread.
         ///
         /// @param title Replacement title bar text.
@@ -407,5 +415,7 @@ namespace runner::platform
         SDL_Cursor* cursor = nullptr;          ///< Custom cursor owned by the main thread, null for the system cursor.
         std::uint32_t cursorPictureHeight = 0; ///< Fitted picture height used for the last cursor build.
         bool hadFocus = false;                 ///< Whether the window has ever received real keyboard focus.
+
+        std::atomic<std::uint32_t> surfaceGeneration{ 1 }; ///< Odd while foregrounded, even while suspended.
     };
 }
