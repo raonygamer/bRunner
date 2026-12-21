@@ -70,6 +70,10 @@ namespace runner::dsound
             mixer.RemoveVoice(id);
             kernel.FreePool(id);
         }
+        for (const auto& bank : sampleBanks)
+        {
+            kernel.FreeContiguous(bank.Data);
+        }
         for (const Address memory : effectsMemory)
         {
             kernel.FreeContiguous(memory);
@@ -78,6 +82,17 @@ namespace runner::dsound
         {
             kernel.FreePool(device);
         }
+    }
+
+    Address DirectSound::AllocateSampleBank(std::uint32_t bytes)
+    {
+        const auto lock = mixer.Lock();
+        const Address data = bytes ? kernel.AllocateContiguous(bytes) : 0;
+        if (data)
+        {
+            sampleBanks.push_back({ data, bytes });
+        }
+        return data;
     }
 
     void DirectSound::ReadFormat(apu::Voice& voice, Address format)

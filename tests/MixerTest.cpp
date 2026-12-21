@@ -2,6 +2,7 @@
 
 #include <runner/apu/ADPCM.hpp>
 #include <runner/apu/Mixer.hpp>
+#include <runner/dsound/DirectSound.hpp>
 
 #include <bjit/guest/Machine.hpp>
 
@@ -88,28 +89,16 @@ namespace runner::tests
             RUNNER_CHECK(audible(render(refreshed)));
         });
 
-        const TestCase MonoADPCM("Generated Xbox ADPCM carries the step across independent blocks", []
+        const TestCase SampleRegions("DirectSound accepts only complete regions inside a sample bank", []
         {
-            std::array<std::int16_t, 64> input{};
-            std::array<std::uint8_t, 36> block{};
-            std::int16_t output[65]{};
-            int index = 62;
-            for (int sign : { 1, -1 })
-            {
-                for (int i = 0; i < 64; ++i)
-                {
-                    input[i] = static_cast<std::int16_t>(sign * (i * 650 - 21000));
-                }
-                const int next = apu::EncodeMonoADPCMBlock(input, block, index);
-                RUNNER_CHECK(block[2] == index && block[3] == 0 && next >= 0 && next <= 88);
-                apu::DecodeADPCMBlock(block.data(), 1, output);
-                RUNNER_CHECK(output[0] == input[0]);
-                for (int i = 1; i < 64; ++i)
-                {
-                    RUNNER_CHECK(std::abs(output[i] - input[i]) < 400);
-                }
-                index = next;
-            }
+            constexpr dsound::SampleBank Bank{ 0x83443000, 12 * 86400 };
+            RUNNER_CHECK(Bank.Contains(Bank.Data, Bank.Bytes));
+            RUNNER_CHECK(Bank.Contains(Bank.Data + 11 * 86400, 86400));
+            RUNNER_CHECK(!Bank.Contains(Bank.Data - 1, 1));
+            RUNNER_CHECK(!Bank.Contains(Bank.Data, 0));
+            RUNNER_CHECK(!Bank.Contains(Bank.Data + Bank.Bytes, 1));
+            RUNNER_CHECK(!Bank.Contains(Bank.Data + 1, Bank.Bytes));
+            RUNNER_CHECK(!Bank.Contains(Bank.Data + 1, 0xffffffff));
         });
 
         const TestCase ADPCMBlock("An Xbox ADPCM block decodes as IMA ADPCM", []

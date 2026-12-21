@@ -16,6 +16,21 @@
 
 namespace runner::dsound
 {
+    /// One contiguous allocation that DirectSound accepts in addition to the title's shared buffer.
+    struct SampleBank
+    {
+        bjit::guest::Address Data; ///< First byte in title memory.
+        std::uint32_t Bytes;       ///< Number of playable bytes, excluding allocation padding.
+
+        /// @param address First sample byte.
+        /// @param length Explicit length supplied by SetPlayRegion.
+        /// @return Whether the entire nonempty region belongs to this allocation.
+        constexpr bool Contains(bjit::guest::Address address, std::uint32_t length) const noexcept
+        {
+            return address >= Data && length && length <= Bytes && address - Data <= Bytes - length;
+        }
+    };
+
     /// The replacement of the title's DirectSound library. Binds every entry of the library the title reaches to
     /// host functions over the APU-style mixer, so that none of the library's own code, which drives the
     /// console's audio hardware, runs.
@@ -38,6 +53,13 @@ namespace runner::dsound
         DirectSound(const DirectSound&) = delete;
         /// Keeps the mixer's packet listener and title bindings under one owner.
         DirectSound& operator=(const DirectSound&) = delete;
+
+        /// Reserves an additional bank of samples for the lifetime of the device.
+        /// Regions can be selected by the same byte offsets the title uses for its own waves.
+        ///
+        /// @param bytes Size of the sample bank.
+        /// @return Contiguous title address or zero on allocation failure.
+        bjit::guest::Address AllocateSampleBank(std::uint32_t bytes);
 
     private:
         /// Lifetime of a guest buffer and its optional sample allocation.
@@ -156,5 +178,6 @@ namespace runner::dsound
         std::vector<Completion> completions; ///< Played packets waiting for a title thread to invoke their callbacks.
         /// Guest allocations retained for DSP descriptions and segments.
         std::vector<bjit::guest::Address> effectsMemory;
+        std::vector<SampleBank> sampleBanks; ///< Extra sample storage, guarded by the mixer lock.
     };
 }

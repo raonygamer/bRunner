@@ -182,13 +182,23 @@ namespace runner::dsound
             return OK;
         });
         // In bytes; a length of 0 plays to the end. The loop becomes the whole region.
-        method(symbols::IDirectSoundBuffer_SetPlayRegion, 3, [](CallFrame& frame, Buffer&, apu::Voice& voice) -> std::uint32_t
+        method(symbols::IDirectSoundBuffer_SetPlayRegion, 3, [this](CallFrame& frame, Buffer& buffer, apu::Voice& voice) -> std::uint32_t
         {
             const std::uint32_t start = frame.GetArgument(1);
             const std::uint32_t length = frame.GetArgument(2);
             if (start > voice.Bytes || length > voice.Bytes - start)
             {
-                return InvalidCall;
+                // The wave driver subtracts the shared buffer base even for a bank
+                // allocated separately. Reconstruct the title address in 32 bits.
+                const Address address = voice.Data + start;
+                const auto covers = [address, length](const SampleBank& bank)
+                {
+                    return bank.Contains(address, length);
+                };
+                if (!voice.Data || buffer.OwnedData || !std::ranges::any_of(sampleBanks, covers))
+                {
+                    return InvalidCall;
+                }
             }
             voice.PlayStart = start;
             voice.PlayLength = voice.LoopLength = length ? length : voice.Bytes - start;
