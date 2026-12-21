@@ -13,13 +13,11 @@ case "$RUNNER_OS" in
 esac
 curl -fsSL --proto '=https' --retry 3 -o "$file" "https://github.com/ccache/ccache/releases/download/v$version/$file"
 echo "$digest  $file" | sha256sum -c -
+cmake -E tar xf "$file"
 if [[ "$RUNNER_OS" == Windows ]]; then
-    unzip -qj "$file" '*/ccache.exe' -d compiler-tools
-    cygpath -w "$PWD/compiler-tools" >> "$GITHUB_PATH"
+    cygpath -w "$PWD/${file%.zip}" >> "$GITHUB_PATH"
 else
-    mkdir compiler-tools
-    tar -xzf "$file" --strip-components=1 -C compiler-tools "${file%.tar.gz}/ccache"
-    echo "$PWD/compiler-tools" >> "$GITHUB_PATH"
+    echo "$PWD/${file%.tar.gz}" >> "$GITHUB_PATH"
 fi
 
 # Distinguish the NDK from host Linux. ccache also checks the compiler, flags and headers per object.
