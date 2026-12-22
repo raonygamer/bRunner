@@ -16,9 +16,14 @@
 
 namespace runner::dsound
 {
-    /// One contiguous allocation that DirectSound accepts in addition to the title's shared buffer.
+    /// One guest mapping that DirectSound accepts in addition to the title's shared buffer.
     struct SampleBank
     {
+        /// First guest address above bKRNL's 64 MiB physical window.
+        static constexpr bjit::guest::Address Start = 0x84000000;
+        /// Exclusive end of the extra 64 MiB reserved for sample banks on demand.
+        static constexpr bjit::guest::Address Limit = 0x88000000;
+
         bjit::guest::Address Data; ///< First byte in title memory.
         std::uint32_t Bytes;       ///< Number of playable bytes, excluding allocation padding.
 
@@ -57,7 +62,8 @@ namespace runner::dsound
         /// Reserves an additional bank of samples for the lifetime of the device.
         /// Regions can be selected by the same byte offsets the title uses for its own waves.
         ///
-        /// @param bytes Size of the sample bank.
+        /// @note This mapping does not consume console RAM. Use it only for software playback.
+        /// @param bytes Nonzero size of the sample bank.
         /// @return Contiguous title address or zero on allocation failure.
         bjit::guest::Address AllocateSampleBank(std::uint32_t bytes);
 

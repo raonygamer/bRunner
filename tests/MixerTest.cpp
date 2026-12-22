@@ -91,7 +91,7 @@ namespace runner::tests
 
         const TestCase SampleRegions("DirectSound accepts only complete regions inside a sample bank", []
         {
-            constexpr dsound::SampleBank Bank{ 0x83443000, 12 * 86400 };
+            constexpr dsound::SampleBank Bank{ dsound::SampleBank::Start, 12 * 86400 };
             RUNNER_CHECK(Bank.Contains(Bank.Data, Bank.Bytes));
             RUNNER_CHECK(Bank.Contains(Bank.Data + 11 * 86400, 86400));
             RUNNER_CHECK(!Bank.Contains(Bank.Data - 1, 1));
@@ -99,6 +99,37 @@ namespace runner::tests
             RUNNER_CHECK(!Bank.Contains(Bank.Data + Bank.Bytes, 1));
             RUNNER_CHECK(!Bank.Contains(Bank.Data + 1, Bank.Bytes));
             RUNNER_CHECK(!Bank.Contains(Bank.Data + 1, 0xffffffff));
+        });
+
+        /// BLACK submits offsets relative to its shared buffer even for separately mapped PCM.
+        const TestCase ExternalPCM("A sample bank plays above the physical window without aliasing title PCM", []
+        {
+            using dsound::SampleBank;
+            bjit::guest::Machine machine;
+            constexpr bjit::guest::Address Physical = 0x80000000;
+            constexpr std::uint32_t Size = 12 * 86400;
+            const auto shared = machine.ReserveMemoryAt(Physical, 64u << 20);
+            const auto extra = machine.ReserveMemory(SampleBank::Start, SampleBank::Limit, Size);
+            if (!shared || !extra || !machine.CommitMemory(*shared, 4096) || !machine.CommitMemory(*extra, Size))
+            {
+                RUNNER_CHECK(false);
+                return;
+            }
+            bjit::guest::Store<std::int16_t>(*shared, -16384);
+            bjit::guest::Store<std::int16_t>(*extra, 16384);
+            apu::Mixer mixer;
+            {
+                const auto lock = mixer.Lock();
+                auto& voice = mixer.AddVoice(1);
+                voice.Data = *shared;
+                voice.Bytes = 4096;
+                voice.PlayStart = *extra - *shared;
+                voice.PlayLength = voice.LoopLength = 86400;
+                voice.Playing = true;
+            }
+            const auto out = RenderStereo(mixer, 1);
+            RUNNER_CHECK(std::fabs(out.front() - 0.5f) < 1e-3f);
+            RUNNER_CHECK(bjit::guest::Load<std::int16_t>(*shared) == -16384);
         });
 
         const TestCase ADPCMBlock("An Xbox ADPCM block decodes as IMA ADPCM", []
