@@ -632,24 +632,42 @@ namespace runner::nv2a
 
     bool GPU::AttachScene(SceneObserver& observer) noexcept
     {
-        SceneObserver* empty = nullptr;
-        return sceneObserver.compare_exchange_strong(empty, &observer);
+        std::lock_guard lock(sceneRegistration);
+        std::atomic<SceneObserver*>* available = nullptr;
+        for (auto& slot : sceneObservers)
+        {
+            auto* active = slot.load(std::memory_order_relaxed);
+            if (active == &observer)
+                return false;
+            if (!active && !available)
+                available = &slot;
+        }
+        if (!available)
+            return false;
+        available->store(&observer, std::memory_order_release);
+        return true;
     }
 
     void GPU::DetachScene(SceneObserver& observer) noexcept
     {
-        auto* attached = &observer;
-        sceneObserver.compare_exchange_strong(attached, nullptr);
+        std::lock_guard lock(sceneRegistration);
+        for (auto& slot : sceneObservers)
+            if (slot.load(std::memory_order_relaxed) == &observer)
+                slot.store(nullptr, std::memory_order_release);
     }
 
     void GPU::MarkPass(render::PassObserver& observer, std::span<const std::byte> data)
     {
-        if (auto* active = sceneObserver.load(std::memory_order_acquire); active == &observer)
+        for (auto& slot : sceneObservers)
         {
+            auto* active = slot.load(std::memory_order_acquire);
+            if (active != &observer)
+                continue;
             const auto result = active->RecordMarker(data);
             if (result.empty() && !data.empty())
                 return;
             data = result;
+            break;
         }
         renderer.MarkPass(observer, data);
     }
@@ -1127,8 +1145,15 @@ namespace runner::nv2a
             fragmentConstantsVersion++;
         }
         call.FragmentUniforms = { std::as_bytes(std::span(&fragmentConstants, 1)), fragmentConstantsVersion };
-        if (auto* active = sceneObserver.load(std::memory_order_acquire); active && !interface && color.Memory.Address == backBuffer && passDepthEntry)
-            active->SceneDraw(kelvin, fragmentKey, call);
+        if (!interface && color.Memory.Address == backBuffer && passDepthEntry)
+        {
+            for (auto& slot : sceneObservers)
+                if (auto* active = slot.load(std::memory_order_acquire))
+                    active->SceneDraw(kelvin, fragmentKey, call);
+            // All observers see the geometry even when it contributes no samples.
+            if (!call.Pipeline.Blend.WriteMask && !call.State.DepthWrite && !call.State.Stencil.Enable && !call.Pipeline.MaterialWriteMask)
+                return;
+        }
         renderer.Draw(call);
         NoteWrites(call.Pipeline.ColorFormat != render::Format::Unknown && call.Pipeline.Blend.WriteMask != 0, (call.State.DepthTest && call.State.DepthWrite) || call.State.Stencil.Enable);
     }
