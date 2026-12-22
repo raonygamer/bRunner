@@ -72,7 +72,7 @@ namespace runner::dsound
         }
         for (const auto& bank : sampleBanks)
         {
-            kernel.FreeContiguous(bank.Data);
+            static_cast<void>(machine.ReleaseMemory(bank.Data));
         }
         for (const Address memory : effectsMemory)
         {
@@ -86,13 +86,25 @@ namespace runner::dsound
 
     Address DirectSound::AllocateSampleBank(std::uint32_t bytes)
     {
-        const auto lock = mixer.Lock();
-        const Address data = bytes ? kernel.AllocateContiguous(bytes) : 0;
-        if (data)
+        // SetPlayRegion needs only guest addresses. Keep extra PCM above the
+        // physical window so it never competes with the menu XMV for console RAM.
+        if (!bytes || bytes > SampleBank::Limit - SampleBank::Start)
         {
-            sampleBanks.push_back({ data, bytes });
+            return 0;
         }
-        return data;
+        const auto data = machine.ReserveMemory(SampleBank::Start, SampleBank::Limit, bytes);
+        if (!data)
+        {
+            return 0;
+        }
+        if (!machine.CommitMemory(*data, bytes))
+        {
+            static_cast<void>(machine.ReleaseMemory(*data));
+            return 0;
+        }
+        const auto lock = mixer.Lock();
+        sampleBanks.push_back({ *data, bytes });
+        return *data;
     }
 
     void DirectSound::ReadFormat(apu::Voice& voice, Address format)
