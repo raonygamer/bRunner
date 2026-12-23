@@ -274,9 +274,21 @@ namespace runner::nv2a
             sceneSampling.store(policy, std::memory_order_release);
         }
 
+        /// Whether the observer prepares draws or consumes the prepared geometry.
+        enum class SceneStage
+        {
+            Prepare, ///< Adjust per-draw data before capture.
+            Capture, ///< Read the final draw, including any replaced uniforms.
+        };
+
+        /// Attaches at SceneStage::Prepare.
         /// @param observer Observer retained until DetachScene.
         /// @return False for a duplicate observer or when all slots are occupied.
         bool AttachScene(SceneObserver& observer) noexcept;
+        /// @param observer Observer retained until DetachScene.
+        /// @param stage Preparation runs before capture regardless of registration order.
+        /// @return False for a duplicate observer or when both slots are occupied.
+        bool AttachScene(SceneObserver& observer, SceneStage stage) noexcept;
         /// @param observer Previously attached observer. Drain the GPU thread before destroying it.
         void DetachScene(SceneObserver& observer) noexcept;
         /// @param observer Recipient of the marker on playback.

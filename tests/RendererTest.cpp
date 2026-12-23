@@ -196,9 +196,10 @@ namespace runner::tests
             gpu.SetInterface(false);
             std::byte value{ 42 };
             Borders other;
+            RUNNER_CHECK(gpu.AttachScene(other, nv2a::GPU::SceneStage::Capture));
+            RUNNER_CHECK(!gpu.AttachScene(other));
             RUNNER_CHECK(gpu.AttachScene(borders));
-            RUNNER_CHECK(!gpu.AttachScene(borders));
-            RUNNER_CHECK(gpu.AttachScene(other));
+            RUNNER_CHECK(!gpu.AttachScene(borders, nv2a::GPU::SceneStage::Capture));
             const auto* current = renderer.GetCurrentPass();
             RUNNER_CHECK(current && current->Color && current->Depth);
             gpu.MarkPass(borders, { &value, 1 });

@@ -632,6 +632,14 @@ namespace runner::nv2a
 
     bool GPU::AttachScene(SceneObserver& observer) noexcept
     {
+        return AttachScene(observer, SceneStage::Prepare);
+    }
+
+    bool GPU::AttachScene(SceneObserver& observer, SceneStage stage) noexcept
+    {
+        // Fill the two slots from opposite ends. Never move a live observer
+        // while the recording thread could be traversing the array.
+        static_assert(std::tuple_size_v<decltype(sceneObservers)> == 2);
         std::lock_guard lock(sceneRegistration);
         std::atomic<SceneObserver*>* available = nullptr;
         for (auto& slot : sceneObservers)
@@ -639,7 +647,7 @@ namespace runner::nv2a
             auto* active = slot.load(std::memory_order_relaxed);
             if (active == &observer)
                 return false;
-            if (!active && !available)
+            if (!active && (!available || stage == SceneStage::Capture))
                 available = &slot;
         }
         if (!available)
