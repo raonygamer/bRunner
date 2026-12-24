@@ -351,6 +351,8 @@ namespace runner::platform
         ///
         /// @param typed Null-terminated UTF-8 from the input method, ignored if null.
         void PushText(const char* typed);
+        /// Handles an explicit paste shortcut on the window thread. Never poll the clipboard.
+        void PasteText();
         /// Queues Backspace or Enter while typing, since the input method omits these keys.
         ///
         /// @param usage USB HID keyboard usage corresponding to the physical key.

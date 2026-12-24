@@ -226,7 +226,8 @@ namespace runner
 
         /// Enables or stops collecting input method text without changing raw key states.
         ///
-        /// @note Backspace and Enter produce `U'\b'` and `U'\r'`, including repeats.
+        /// @note Backspace and Enter produce `U'\b'` and `U'\r'`, including repeats. Ctrl+V and
+        ///       Shift+Insert submit the first clipboard line while a focused editor is active.
         /// @param on True to start collecting events and false to stop.
         virtual void SetTextInput(bool on) noexcept = 0;
 

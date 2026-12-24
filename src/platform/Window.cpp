@@ -523,18 +523,26 @@ namespace runner::platform
 
     void Window::PushText(const char* typed)
     {
-        if (!textInput.load(std::memory_order_relaxed) || !typed)
-        {
+        if (!typed || !textInput.load(std::memory_order_relaxed))
             return;
-        }
-        while (*typed)
+        std::scoped_lock lock(textMutex);
+        // A paste must never synthesize editing commands or submit a form. Keep the
+        // whole committed run together even when the title polls on a different thread.
+        while (*typed && text.size() < TextCapacity && textInput.load(std::memory_order_relaxed))
         {
             const Uint32 character = SDL_StepUTF8(&typed, nullptr);
-            if (character != 0)
-            {
-                PushCharacter(static_cast<char32_t>(character));
-            }
+            if (character < 32 || character == 127)
+                break;
+            text.push_back(static_cast<char32_t>(character));
         }
+    }
+
+    void Window::PasteText()
+    {
+        if (!textInput.load(std::memory_order_relaxed) || !IsFocused() || !SDL_TextInputActive(window))
+            return;
+        std::unique_ptr<char, decltype(&SDL_free)> clipboard(SDL_GetClipboardText(), SDL_free);
+        PushText(clipboard.get());
     }
 
     void Window::PushEditingKey(std::uint32_t usage)
@@ -821,7 +829,12 @@ namespace runner::platform
                 SetKey(event.key.scancode, event.key.down);
                 if (event.key.down)
                 {
-                    PushEditingKey(event.key.scancode);
+                    const auto modifiers = event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI);
+                    if (!event.key.repeat && ((event.key.key == SDLK_V && (modifiers & SDL_KMOD_CTRL) && !(modifiers & (SDL_KMOD_ALT | SDL_KMOD_GUI))) ||
+                                              (event.key.key == SDLK_INSERT && (modifiers & SDL_KMOD_SHIFT) && !(modifiers & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)))))
+                        PasteText();
+                    else
+                        PushEditingKey(event.key.scancode);
                 }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
