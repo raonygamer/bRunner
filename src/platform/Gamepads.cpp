@@ -391,9 +391,18 @@ namespace runner::platform
             break;
         case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
         case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
-        case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
-            self.Push({ .Type = event->type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP ? Kind::ReleaseTouch : Kind::Touch, .Device = event->gtouchpad.which, .Value = event->gtouchpad.finger });
-            break;
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_UP: {
+            const auto& contact = event->gtouchpad;
+            self.Push({
+                .Type = event->type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP ? Kind::ReleaseTouch : Kind::Touch,
+                .Device = contact.which,
+                .Value = contact.finger,
+                .Down = event->type == SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN,
+                .Reading = { contact.x, contact.y, contact.pressure },
+                .Nanoseconds = contact.timestamp,
+            });
+        }
+        break;
         case SDL_EVENT_GAMEPAD_REMOVED:
             self.Push({ .Type = Kind::Removed, .Device = event->gdevice.which });
             break;

@@ -126,12 +126,14 @@ namespace runner
             LeftPaddle2   ///< Second rear control on the left.
         };
 
-        Kind Type = Kind::ButtonDown;      ///< Selects the meaning of Value, Down and Reading.
-        std::uint32_t Device = 0;          ///< Connection that produced the event, even for a removal notification.
-        std::int32_t Value = 0;            ///< Axis position, touch index or extra button code as specified by Type.
-        bool Down = false;                 ///< True on an extra button press and false on release.
-        std::array<float, 3> Reading = {}; ///< Three sensor components in the controller's coordinate system.
-        /// When the reading was taken, in nanoseconds of a clock of the controller's own.
+        Kind Type = Kind::ButtonDown; ///< Selects the meaning of Value, Down and Reading.
+        std::uint32_t Device = 0;     ///< Connection that produced the event, even for a removal notification.
+        std::int32_t Value = 0;       ///< Axis position, touch index or extra button code as specified by Type.
+        bool Down = false;            ///< Extra button state, or the start of a finger contact (false on motion).
+        /// Sensor components, or normalized touch X, Y and pressure with the origin at the upper left.
+        std::array<float, 3> Reading = {};
+        /// Sample time on the sensor clock for motion sensors or the host event clock for finger contacts.
+        /// Zero when no timestamp is available. Only compare times within the same stream.
         std::uint64_t Nanoseconds = 0;
     };
 

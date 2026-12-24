@@ -1,5 +1,6 @@
 add_executable(bRunnerTests
     Main.cpp
+    platform/ControllerTouchTest.cpp
     ModLibraryTest.cpp
     ContentHashTest.cpp
     TextureProviderTest.cpp
