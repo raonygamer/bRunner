@@ -1,7 +1,36 @@
 {
     "gameplay-enhancements": {
         "crack_volume": 100,
+        "golden_textures": true,
+        "infinite_ammo_black_ops": true,
+        "infinite_ammo_easy": true,
+        "infinite_ammo_hard": true,
+        "infinite_ammo_insane": true,
+        "infinite_ammo_normal": true,
+        "m16a2": false,
+        "maximum_zoom": 20,
+        "muzzle_blast": true,
+        "muzzle_volume": 100,
         "own_bullet_whiz": false,
-        "supersonic_crack": true
+        "pistol_sights": true,
+        "silver_textures": false,
+        "supersonic_crack": true,
+        "weapon_motion": 100,
+        "zoom_ak47": -2,
+        "zoom_dc3_elite": -2,
+        "zoom_g36c": -2,
+        "zoom_glock": -2,
+        "zoom_m16": -2,
+        "zoom_m16a2": -2,
+        "zoom_m203": -2,
+        "zoom_m249": -2,
+        "zoom_mac10_elite": -2,
+        "zoom_magnum": -2,
+        "zoom_mp5": -2,
+        "zoom_p90": -2,
+        "zoom_remington870": -2,
+        "zoom_rpg": -2,
+        "zoom_spas12": -2,
+        "zoom_uzi": -2
     }
 }

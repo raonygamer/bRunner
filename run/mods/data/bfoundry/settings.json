@@ -5,7 +5,7 @@
     },
     "audio": {
         "audio_output": 1,
-        "music_volume": 60,
+        "music_volume": 40,
         "sfx_volume": 50
     },
     "cinematics": {
@@ -14,8 +14,24 @@
     },
     "controller": {
         "aim_assist": 1.0,
-        "controller_aim_horizontal_sensitivity": 0.7,
-        "controller_aim_vertical_sensitivity": 0.7,
+        "buttons_0": -1,
+        "buttons_1": -1,
+        "buttons_10": -1,
+        "buttons_11": -1,
+        "buttons_12": -1,
+        "buttons_13": -1,
+        "buttons_14": -1,
+        "buttons_15": -1,
+        "buttons_2": -1,
+        "buttons_3": -1,
+        "buttons_4": -1,
+        "buttons_5": -1,
+        "buttons_6": -1,
+        "buttons_7": -1,
+        "buttons_8": -1,
+        "buttons_9": -1,
+        "controller_aim_horizontal_sensitivity": 1.0,
+        "controller_aim_vertical_sensitivity": 1.0,
         "controller_dead_zone": 0.05,
         "controller_hold_aim": 0.0,
         "controller_layout": "01234f5789abcde6",
@@ -25,14 +41,15 @@
         "rumble_intensity": 100.0
     },
     "display": {
-        "display_mode": "borderless",
+        "color_depth": 16,
+        "display_mode": "fullscreen",
         "fov": 70,
         "fps_cap": 0,
         "hdr_output": true,
         "height": 0,
         "monitor": "LG Electronics LG ULTRAGEAR 509AZVNJA951 (DP-1)",
         "render_percent": 100,
-        "ui_percent": 80,
+        "ui_percent": 100,
         "vsync": false,
         "width": 0
     },
@@ -58,15 +75,37 @@
         "icon_sharpness_strength": 0,
         "smooth_icons": true
     },
+    "input_bmultiplayer": {
+        "drop_weapon_button": -1,
+        "drop_weapon_buttons": 513,
+        "drop_weapon_key": "B",
+        "inventory_button": -1,
+        "inventory_buttons": 257,
+        "inventory_key": "I",
+        "regroup_button": -1,
+        "regroup_buttons": 49152,
+        "regroup_key": "J"
+    },
+    "input_gameplay-enhancements": {
+        "lean_left_button": 10,
+        "lean_left_buttons": 1024,
+        "lean_left_key": "Q",
+        "lean_right_button": 11,
+        "lean_right_buttons": 2048,
+        "lean_right_key": "E"
+    },
     "interface": {
         "animation_speed": 2,
         "colour_blind": 0,
+        "control_overlay": true,
         "fps_counter": true,
+        "fps_scale": 150,
+        "frame_statistics": true,
         "menu_animations": true,
         "menu_apply_key": "F",
         "menu_defaults_key": "R",
         "pause_unfocused": false,
-        "reticle_size": 50
+        "reticle_size": 75
     },
     "keyboard": {
         "aim_horizontal_sensitivity": 1.0,
@@ -86,7 +125,7 @@
         "firing_mode": "X",
         "grenade": "G",
         "health_pack": "H",
-        "hide_hud": "",
+        "hide_hud": "PageDown",
         "interact": "F",
         "look_down": "Down",
         "look_left": "Left",
@@ -105,11 +144,35 @@
         "weapon_down": "Q,Wheel Down",
         "weapon_up": "E,Wheel Up"
     },
+    "mixer": {
+        "ambience": 90,
+        "bullet_bys": 100,
+        "enemy_impacts": 100,
+        "enemy_speech": 80,
+        "enemy_weapons": 90,
+        "explosions": 60,
+        "foley": 90,
+        "hud": 100,
+        "player_impacts": 100,
+        "player_weapons": 90,
+        "speech": 40,
+        "squad_weapons": 90
+    },
     "text": {
         "font_aa_strength": 100,
         "font_glyph_spacing": true,
         "font_sharpness_strength": 100,
         "scalable_fonts": true
+    },
+    "touchpad": {
+        "double_tap": "",
+        "hold": "",
+        "swipe_down": "",
+        "swipe_left": "",
+        "swipe_right": "",
+        "swipe_up": "",
+        "tap": "",
+        "two_fingers": ""
     },
     "weapon_triggers.ak47": {
         "aim": 18,
