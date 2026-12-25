@@ -32,7 +32,15 @@ final class MediaArchives {
     private long remaining = 2L << 30;
     private int entries = 100000;
 
-    private void unpack(InputStream stream, Path folder, boolean packed) throws IOException, JSONException {
+    private static JSONObject manifest(Path folder) throws IOException, JSONException {
+        Path file = folder.resolve("mod.json");
+        if (Files.size(file) > 1024 * 1024) {
+            throw new IOException("Manifest too large");
+        }
+        return new JSONObject(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    private JSONObject unpack(InputStream stream, Path folder) throws IOException, JSONException {
         Files.createDirectory(folder);
         try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(stream))) {
             ZipEntry entry;
@@ -65,19 +73,12 @@ final class MediaArchives {
                 }
             }
         }
-        Path manifest = folder.resolve("mod.json");
-        if (Files.size(manifest) > 1024 * 1024) {
-            throw new IOException("Manifest too large");
-        }
-        JSONObject info = new JSONObject(new String(Files.readAllBytes(manifest), StandardCharsets.UTF_8));
-        if (packed && info.optBoolean("is_runtime")) {
-            throw new IOException("Install runtime packages separately");
-        }
+        return manifest(folder);
     }
 
-    private void extract(File source, Path stage) throws IOException, JSONException {
+    private void extract(File source, Path stage, Path bundled) throws IOException, JSONException {
         if (source.getName().endsWith(".bmod")) {
-            unpack(Files.newInputStream(source.toPath()), stage.resolve("0"), false);
+            unpack(Files.newInputStream(source.toPath()), stage.resolve("0"));
             return;
         }
         try (ZipFile pack = new ZipFile(source)) {
@@ -85,6 +86,7 @@ final class MediaArchives {
                 throw new IOException("Too many mods");
             }
             int index = 0;
+            boolean hasRuntime = false;
             for (var files = pack.entries(); files.hasMoreElements();) {
                 ZipEntry entry = files.nextElement();
                 if (entry.isDirectory()) {
@@ -93,7 +95,17 @@ final class MediaArchives {
                 if (!entry.getName().endsWith(".bmod")) {
                     throw new IOException("Expected a .bmod");
                 }
-                unpack(pack.getInputStream(entry), stage.resolve(Integer.toString(index++)), true);
+                JSONObject info = unpack(pack.getInputStream(entry), stage.resolve(Integer.toString(index++)));
+                if (info.optBoolean("is_runtime")) {
+                    // Match the runtime shipped in this APK. The native loader chooses the newest working copy.
+                    JSONObject runtime = manifest(bundled);
+                    if (hasRuntime || !runtime.optBoolean("is_runtime")
+                            || !runtime.getString("id").equals(info.getString("id"))
+                            || !runtime.getString("uuid").equals(info.getString("uuid"))) {
+                        throw new IOException("Conflicting runtime in mod pack");
+                    }
+                    hasRuntime = true;
+                }
             }
         }
     }
@@ -119,7 +131,7 @@ final class MediaArchives {
                     if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) {
                         Path stage = Files.createTempDirectory(cache, "install-");
                         try {
-                            new MediaArchives().extract(source.toFile(), stage);
+                            new MediaArchives().extract(source.toFile(), stage, mods.resolve("bundled/bfoundry-apk"));
                             Files.move(stage, folder, StandardCopyOption.ATOMIC_MOVE);
                         } finally {
                             MediaMods.remove(stage);

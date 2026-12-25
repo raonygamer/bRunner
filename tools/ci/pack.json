@@ -1,0 +1,18 @@
+{
+  "bfoundry": {
+    "repository": "bFoundry",
+    "uuid": "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd"
+  },
+  "bgraphics": {
+    "repository": "bGraphics",
+    "uuid": "6a1afe38-933e-4aa2-9efd-1cf263771839"
+  },
+  "bmultiplayer": {
+    "repository": "bMultiplayer",
+    "uuid": "db196f8c-a167-409e-90fd-be46fad97684"
+  },
+  "gameplay-enhancements": {
+    "repository": "gameplay-enhancements",
+    "uuid": "b6f892dd-423f-484b-a563-52e81e95be9a"
+  }
+}

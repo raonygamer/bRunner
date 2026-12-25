@@ -274,9 +274,21 @@ namespace runner::nv2a
             sceneSampling.store(policy, std::memory_order_release);
         }
 
+        /// Whether the observer prepares draws or consumes the prepared geometry.
+        enum class SceneStage
+        {
+            Prepare, ///< Adjust per-draw data before capture.
+            Capture, ///< Read the final draw, including any replaced uniforms.
+        };
+
+        /// Attaches at SceneStage::Prepare.
         /// @param observer Observer retained until DetachScene.
-        /// @return False when the scene draw slot is already occupied.
+        /// @return False for a duplicate observer or when all slots are occupied.
         bool AttachScene(SceneObserver& observer) noexcept;
+        /// @param observer Observer retained until DetachScene.
+        /// @param stage Preparation runs before capture regardless of registration order.
+        /// @return False for a duplicate observer or when both slots are occupied.
+        bool AttachScene(SceneObserver& observer, SceneStage stage) noexcept;
         /// @param observer Previously attached observer. Drain the GPU thread before destroying it.
         void DetachScene(SceneObserver& observer) noexcept;
         /// @param observer Recipient of the marker on playback.
@@ -702,6 +714,7 @@ namespace runner::nv2a
         bjit::guest::Address lowestTargetAddress = std::numeric_limits<bjit::guest::Address>::max();
         /// Highest starting address among cached target views.
         bjit::guest::Address highestTargetAddress = 0;
-        std::atomic<SceneObserver*> sceneObserver{ nullptr }; ///< Optional draw observer on the GPU thread.
+        std::array<std::atomic<SceneObserver*>, 2> sceneObservers{}; ///< Independent recording observers, read without locks on the GPU thread.
+        std::mutex sceneRegistration;                                ///< Serializes slot selection and removal outside the draw path.
     };
 }

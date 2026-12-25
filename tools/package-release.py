@@ -15,7 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {"linux": "linux/amd64", "windows": "windows/amd64", "android": "android/aarch64"}
-MODS = ("bfoundry", "baudio", "bgraphics", "gameplay-enhancements")
+PACK = json.loads((ROOT / "tools/ci/pack.json").read_text())
+PLAYER_FILES = {"settings.json", "enabled.json", "session.json", "profile"}
+EXCLUDED_SUFFIXES = {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"}
 LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore")
 LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "SDL/LICENSE.txt", "json/LICENSE.MIT",
             "bJIT/vendor/asmjit/LICENSE.md", "bJIT/vendor/zydis/LICENSE",
@@ -62,15 +64,17 @@ def assemble(roots, name, staging, *, native_shaders=False):
         if executable.parent != lib:
             raise ValueError(f"Wrong ABI directory in {source}")
         check_binary(source / executable, system)
-        for item in ("mod.json", "LICENSE", "assets", "licences", lib):
+        for item in ("mod.json", "LICENSE", "assets", "licences", "licenses", lib):
             folder = source / item
-            if not folder.exists() and item == "licences":
+            if not folder.exists() and item in {"licences", "licenses"}:
                 continue
             for file in (folder.rglob("*") if folder.is_dir() else [folder]):
                 relative = file.relative_to(source)
-                if relative.parts[:2] == ("assets", "textures"):
+                if relative.parts[:2] == ("assets", "textures") and not (
+                        name == "gameplay-enhancements" and relative.as_posix() in
+                        {"assets/textures/glock.bin", "assets/textures/glock.uv"}):
                     continue
-                if file.is_symlink() or file.suffix.lower() in {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"} or file.name in {"settings.json", "enabled.json"}:
+                if file.is_symlink() or file.suffix.lower() in EXCLUDED_SUFFIXES or file.name.lower() in PLAYER_FILES:
                     raise ValueError(f"Unexpected package entry {file}")
                 if file.is_dir():
                     continue
@@ -90,33 +94,42 @@ def assemble(roots, name, staging, *, native_shaders=False):
     return manifest
 
 
+def published_mod(published, mod, source):
+    archives = list(published.glob(mod + "-*.bmod"))
+    if len(archives) != 1:
+        raise ValueError(f"Expected one published {mod} archive, found {len(archives)}")
+    archive = archives[0]
+    with zipfile.ZipFile(archive) as package:
+        entries = package.namelist()
+        if len(entries) != len(set(entries)):
+            raise ValueError(f"Duplicate entry in {archive}")
+        manifest = json.loads(package.read("mod.json"))
+        version = manifest["version"]
+        if (manifest["id"] != mod or manifest["uuid"] != source["uuid"]
+                or bool(manifest.get("is_runtime")) != (mod == "bfoundry")
+                or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+                or archive.name != f"{mod}-{version}.bmod"):
+            raise ValueError(f"Unexpected mod identity in {archive}")
+        for system, abi in TARGETS.items():
+            path = manifest["executables"][system]
+            if Path(path).parent != Path("lib") / abi:
+                raise ValueError(f"Wrong ABI directory in {archive}")
+            with package.open(path) as binary:
+                check_header(binary, path, system)
+        for entry in entries:
+            path = Path(entry)
+            if (not path.parts or path.is_absolute() or ".." in path.parts or "\\" in entry
+                    or path.parts[0] not in {"mod.json", "LICENSE", "assets", "lib", "licences", "licenses"}
+                    or path.suffix.lower() in EXCLUDED_SUFFIXES or path.name.lower() in PLAYER_FILES):
+                raise ValueError(f"Unexpected entry in {archive}")
+    return archive
+
+
 def mod_pack(published, destination):
     """Preserve the released files and their checksums in a separate, opt-in pack."""
+    archives = [published_mod(published, mod, source) for mod, source in PACK.items()]
     with zipfile.ZipFile(destination, "x", zipfile.ZIP_STORED) as pack:
-        for mod in MODS:
-            if mod == "bfoundry":
-                continue
-            archive, = published.glob(mod + "-*.bmod")
-            with zipfile.ZipFile(archive) as package:
-                manifest = json.loads(package.read("mod.json"))
-                version = manifest["version"]
-                if (manifest["id"] != mod or manifest.get("is_runtime")
-                        or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
-                        or archive.name != f"{mod}-{version}.bmod"):
-                    raise ValueError(f"Unexpected mod identity in {archive}")
-                for system, abi in TARGETS.items():
-                    path = manifest["executables"][system]
-                    if Path(path).parent != Path("lib") / abi:
-                        raise ValueError(f"Wrong ABI directory in {archive}")
-                    with package.open(path) as binary:
-                        check_header(binary, path, system)
-                for entry in package.namelist():
-                    path = Path(entry)
-                    if (path.is_absolute() or ".." in path.parts or "\\" in entry
-                            or path.parts[0] not in {"mod.json", "LICENSE", "assets", "lib", "licences"}
-                            or path.suffix.lower() in {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"}
-                            or path.name in {"settings.json", "enabled.json"}):
-                        raise ValueError(f"Unexpected entry in {archive}")
+        for archive in archives:
             pack.write(archive, archive.name)
 
 
@@ -167,8 +180,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for system in TARGETS:
         parser.add_argument("--" + system, type=Path, action="append", required=True, help="Clean staged mods root")
-    parser.add_argument("--mod", choices=MODS, help="Build a single universal .bmod")
-    parser.add_argument("--published-mods", type=Path, help="Also build a separate .bpack from released optional .bmod files")
+    parser.add_argument("--mod", choices=(*PACK, "baudio"), help="Build a single universal .bmod")
+    parser.add_argument("--published-mods", type=Path, help="Build the separate .bpack from the published .bmod files")
     parser.add_argument("--native-shaders", action="store_true", help="Use Linux shader outputs across native build hosts")
     parser.add_argument("--linux-bin", type=Path)
     parser.add_argument("--windows-bin", type=Path)

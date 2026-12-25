@@ -117,8 +117,8 @@ Only debug builds' APKs are debuggable by default. `-DBRUNNER_ANDROID_DEBUGGABLE
 bFoundry is the only mod bundled in the APK. Set `BRUNNER_BUILD_RUNTIME=OFF` for a standalone runner. To build other mods as separate packages, list their source directories in `BRUNNER_ANDROID_MOD_SOURCES` and request their targets explicitly.
 
 ```sh
-cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraphics;$PWD/../gameplay-enhancements"
-cmake --build --preset android-a64-release --target bRunnerApk bGraphics GameplayEnhancements -j2
+cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraphics;$PWD/../bMultiplayer;$PWD/../gameplay-enhancements"
+cmake --build --preset android-a64-release --target bRunnerApk bGraphics bMultiplayer GameplayEnhancements -j2
 ```
 
 Use **Mods → Installed → Import** to select a trusted `.bpack` or mod `.bmod` in the Android file picker. Confirm the import and restart. Alternatively, place archives or extracted mod folders under `Android/media/dev.raony.brunner/mods/` and restart. Use one copy of each mod. The app mirrors packages in private storage because Android prevents loading native code from shared media. It extracts Android libraries and shared assets from archives. Delete a package from media and restart to remove it. Settings and saves stay separate.
@@ -127,7 +127,7 @@ For PC-generated caches, choose **Import Preset** in **Display → Graphics → 
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-Import a newer bFoundry `.bmod` separately through **Mods → Installed → Import** and restart bRunner. On versions before bFoundry 1.1.314, place the file in `Android/media/dev.raony.brunner/mods/` or update the APK first. At equal versions the external copy wins. The bundled runtime remains available as a fallback.
+Update to bRunner 1.0.469 or newer before installing the co-op pack. It includes support for packs containing bFoundry on Android media storage and ships with bFoundry 1.1.370 for in-game imports.
 
 On the phone:
 
@@ -246,6 +246,14 @@ The Vulkan backend's checks are environment variables:
 
 ## Mods
 
+### Campaign co-op
+
+1. Install [bRunner 1.0.469 or newer](https://github.com/raonygamer/bRunner/releases/latest) on each machine. bGraphics needs a graphics interface missing from 1.0.453. Keep your game, saves and settings.
+2. Choose **Mods → Installed → Import**, select the separate `.bpack` from the same release and restart. The pack includes bFoundry, bGraphics, bMultiplayer and Gameplay+. Use the same mod versions and the same regional edition of BLACK on each machine.
+3. On a trusted LAN, open **Multiplayer** below **Continue Game**. Choose **Create Server** on one machine and **Join Server** on the others. If the room does not appear, use **Direct Connect** with the host's IPv4 address and port.
+
+See [bMultiplayer](https://github.com/raonygamer/bMultiplayer#running) for server rules and controls.
+
 ### Packages
 
 The mods folder holds packages, each a folder with a `mod.json` and its library.
@@ -333,7 +341,7 @@ A mod can give a depth target's passes a second colour attachment with `Renderer
 Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.0.453 --output out/publish \
+python3 tools/package-release.py --version 1.0.469 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
@@ -341,7 +349,9 @@ python3 tools/package-release.py --version 1.0.453 --output out/publish \
 
 The desktop archives include bFoundry under `mods/bundled/`. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
 
-Pass `--published-mods <directory>` to include a separate pack of released bAudio, bGraphics and Gameplay+ archives. Each mod repository uses `--mod <id>` with its Linux, Windows and Android build roots to produce one universal `.bmod`. The manifest points to the native libraries under `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`.
+The co-op pack contains bFoundry, bGraphics, bMultiplayer and Gameplay+. Gameplay+ requires bMultiplayer even for solo play. Use the same pack on every machine. bAudio remains a separate download.
+
+Run `python3 tools/ci/bundle.py published` to fetch the latest release of each mod in [the pack list](tools/ci/pack.json) and check its SHA-256. Pass `--published-mods published` to the packaging command to include the original archives in a separate `.bpack`. Each mod repository uses `--mod <id>` with its Linux, Windows and Android build roots to produce one universal `.bmod`. The manifest points to the native libraries under `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`.
 
 ## License
 
