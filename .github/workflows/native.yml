@@ -6,6 +6,10 @@ on:
         description: Exact bRunner revision for a standalone mod build
         type: string
         required: true
+      multiplayer:
+        description: Exact bMultiplayer revision required by Gameplay+
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -41,6 +45,14 @@ jobs:
           path: source
           submodules: recursive
           persist-credentials: false
+      - name: Check out the campaign SDK
+        if: env.PROJECT == 'gameplay-enhancements' && inputs.multiplayer != ''
+        uses: actions/checkout@v4
+        with:
+          repository: raonygamer/bMultiplayer
+          ref: ${{ inputs.multiplayer }}
+          path: bMultiplayer
+          persist-credentials: false
       - name: Use the runtime under test
         if: env.PROJECT == 'bFoundry'
         run: |
@@ -59,11 +71,11 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev \
             libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl-dev libdrm-dev libgbm-dev \
             libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
-          if [[ "$PROJECT" == bGraphics ]]; then
+          if [[ "$PROJECT" == bGraphics || "$PROJECT" == gameplay-enhancements ]]; then
             sudo apt-get install -y libvulkan-dev glslang-tools glslc
           fi
-      - name: Vulkan tools for bGraphics
-        if: runner.os == 'Windows' && env.PROJECT == 'bGraphics'
+      - name: Vulkan shader tools
+        if: runner.os == 'Windows' && (env.PROJECT == 'bGraphics' || env.PROJECT == 'gameplay-enhancements')
         shell: pwsh
         run: |
           $url = 'https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/vulkansdk-windows-X64-1.4.370.0.exe'

@@ -19,8 +19,11 @@ fi
 echo "version=$version" >> "$GITHUB_OUTPUT"
 # A source change requires a new version. A publishing workflow repair can retry the original mod.
 if [[ "${GITHUB_BASE_REF:-}" == main || "$GITHUB_REF" == refs/heads/main ]]; then
-    last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-    if [[ "$PROJECT" != bRunner && "$last" == "v$version" ]]; then
+    last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --exclude-drafts --exclude-pre-releases \
+        --json tagName --jq '.[0].tagName // ""')
+    if [[ -z "$last" ]]; then
+        echo "First release of $PROJECT."
+    elif [[ "$PROJECT" != bRunner && "$last" == "v$version" ]]; then
         gh api "repos/$GITHUB_REPOSITORY/compare/$last...$GITHUB_SHA" |
             jq -e '.behind_by == 0 and (.files | length) == 1 and
                    .files[0].status == "modified" and .files[0].filename == ".github/workflows/build.yml"' >/dev/null ||

@@ -62,13 +62,15 @@ def assemble(roots, name, staging, *, native_shaders=False):
         if executable.parent != lib:
             raise ValueError(f"Wrong ABI directory in {source}")
         check_binary(source / executable, system)
-        for item in ("mod.json", "LICENSE", "assets", "licences", lib):
+        for item in ("mod.json", "LICENSE", "assets", "licences", "licenses", lib):
             folder = source / item
-            if not folder.exists() and item == "licences":
+            if not folder.exists() and item in {"licences", "licenses"}:
                 continue
             for file in (folder.rglob("*") if folder.is_dir() else [folder]):
                 relative = file.relative_to(source)
-                if relative.parts[:2] == ("assets", "textures"):
+                if relative.parts[:2] == ("assets", "textures") and not (
+                        name == "gameplay-enhancements" and relative.as_posix() in
+                        {"assets/textures/glock.bin", "assets/textures/glock.uv"}):
                     continue
                 if file.is_symlink() or file.suffix.lower() in {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"} or file.name in {"settings.json", "enabled.json"}:
                     raise ValueError(f"Unexpected package entry {file}")
@@ -167,7 +169,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for system in TARGETS:
         parser.add_argument("--" + system, type=Path, action="append", required=True, help="Clean staged mods root")
-    parser.add_argument("--mod", choices=MODS, help="Build a single universal .bmod")
+    parser.add_argument("--mod", choices=(*MODS, "bmultiplayer"), help="Build a single universal .bmod")
     parser.add_argument("--published-mods", type=Path, help="Also build a separate .bpack from released optional .bmod files")
     parser.add_argument("--native-shaders", action="store_true", help="Use Linux shader outputs across native build hosts")
     parser.add_argument("--linux-bin", type=Path)

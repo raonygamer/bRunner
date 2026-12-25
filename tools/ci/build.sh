@@ -6,9 +6,13 @@ export RUNNER_MODS_DIR="$PWD/staged/mods"
 options=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON)
 case "$PROJECT" in
     bRunner|bFoundry) source=sdk ;;
-    bGraphics|bAudio|gameplay-enhancements)
+    bGraphics|bAudio|bMultiplayer|gameplay-enhancements)
         source=source
-        options+=("-DBRUNNER_SOURCE_DIR=$PWD/sdk") ;;
+        options+=("-DBRUNNER_SOURCE_DIR=$PWD/sdk")
+        if [[ "$PROJECT" == gameplay-enhancements ]]; then
+            test -f bMultiplayer/CMakeLists.txt
+            options+=("-DBMULTIPLAYER_SOURCE_DIR=$PWD/bMultiplayer")
+        fi ;;
     *) exit 2 ;;
 esac
 case "$BUILD_PLATFORM" in
@@ -29,11 +33,16 @@ case "$BUILD_PLATFORM" in
     *) exit 2 ;;
 esac
 if [[ "$BUILD_PLATFORM" != linux ]]; then
-    options+=(-DBAUDIO_BUILD_TESTS=OFF -DBGRAPHICS_BUILD_TESTS=OFF -DGAMEPLAY_BUILD_TESTS=OFF)
+    options+=(-DBAUDIO_BUILD_TESTS=OFF -DBGRAPHICS_BUILD_TESTS=OFF -DGAMEPLAY_BUILD_TESTS=OFF -DBMULTIPLAYER_BUILD_TESTS=OFF)
 fi
 cmake -S "$source" -B build "${options[@]}"
 jobs=$(( $(nproc) * 4 / 5 ))
-cmake --build build --parallel "$(( jobs > 0 ? jobs : 1 ))"
+targets=()
+# A runtime-only Android build requires neither an APK nor its Java dependencies.
+if [[ "$PROJECT" == bFoundry && "$BUILD_PLATFORM" != linux ]]; then
+    targets=(--target bFoundry)
+fi
+cmake --build build "${targets[@]}" --parallel "$(( jobs > 0 ? jobs : 1 ))"
 if [[ "$BUILD_PLATFORM" == linux ]]; then
     ctest --test-dir build --output-on-failure --no-tests=error -LE format
 fi
@@ -54,5 +63,6 @@ case "$PROJECT" in
     bFoundry) ;;
     *)
         rm -rf staged/mods/bundled
+        if [[ "$PROJECT" == gameplay-enhancements ]]; then rm -rf staged/mods/bmultiplayer; fi
         if [[ "$PROJECT" == bGraphics ]]; then rm -rf staged/mods/bgraphics/assets/textures; fi ;;
 esac
