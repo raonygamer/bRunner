@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/Export.hpp>
+
 #include <cstdio>
 
 namespace runner::platform
@@ -8,5 +10,5 @@ namespace runner::platform
     ///
     /// @param stream Open output stream to test.
     /// @return True for a suitable terminal unless the NO_COLOR environment variable is nonempty.
-    bool SupportsColor(std::FILE* stream);
+    RUNNER_API bool SupportsColor(std::FILE* stream);
 }

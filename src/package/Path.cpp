@@ -1,6 +1,6 @@
 #include <runner/package/Path.hpp>
 
-#include "Archive.hpp"
+#include <runner/package/Archive.hpp>
 
 #include <runner/Log.hpp>
 
@@ -199,7 +199,7 @@ namespace runner::package
 
     std::vector<Path> Open(const std::filesystem::path& file, bool verify)
     {
-        Archive::Budget budget{ 16ull << 30 };
+        Archive::Budget budget;
         const auto kind = Extension(file);
         if (kind != ".bmod" && kind != ".bpack")
             throw std::runtime_error("Choose a .bmod or .bpack file");

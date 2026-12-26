@@ -1,6 +1,7 @@
 #include "Fixture.hpp"
 #include "TemporaryDirectory.hpp"
 
+#include <runner/package/Archive.hpp>
 #include <runner/package/Input.hpp>
 
 #include <algorithm>
@@ -48,6 +49,20 @@ namespace runner::tests
             input.seekg(-1, std::ios::beg);
             return input.fail();
         }
+
+        /// A mod can inspect a directory and impose a budget using only the public SDK.
+        const TestCase ArchiveDirectory("Archive entries and shared read budgets are available to SDK clients", []
+        {
+            bkrnl::tests::TemporaryDirectory temporary;
+            const auto file = temporary.GetPath() / "sample.bmod";
+            Write(file, Zip({ { "mod.json", "{}" }, { "assets/sample", "abc" } }, 0));
+            package::Archive::Budget budget;
+            const package::Archive directory(file, budget);
+            const auto* entry = directory.Find("assets/sample");
+            RUNNER_CHECK(entry && !entry->Deflated && entry->Size == 3);
+            RUNNER_CHECK(budget.Bytes == package::DefaultArchiveLimit - 5);
+            RUNNER_CHECK(directory.GetChildren("assets").size() == 1);
+        });
 
         /// Both compression levels at each nesting layer must support independent cursors.
         const TestCase PackageReads("Nested package ranges and seekable streams", []

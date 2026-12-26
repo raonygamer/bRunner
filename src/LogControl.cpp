@@ -1,4 +1,4 @@
-#include "LogControl.hpp"
+#include <runner/LogControl.hpp>
 
 #include <runner/Log.hpp>
 

@@ -15,6 +15,9 @@ namespace runner::package
     class Archive;
     class Input;
 
+    /// Maximum expanded bytes shared by a pack and its members unless the caller supplies a tighter limit.
+    inline constexpr std::uint64_t DefaultArchiveLimit = 16ull << 30;
+
     /// A contiguous region within a file, usable by platform loaders supporting offsets.
     struct Range
     {
@@ -69,7 +72,7 @@ namespace runner::package
         /// Opens this ZIP file as a virtual directory. Throws on invalid names, links or structure.
         /// @param limit Maximum size of the file and its expanded entries.
         /// @return Root directory of the new mount.
-        Path OpenArchive(std::uint64_t limit = 16ull << 30) const;
+        Path OpenArchive(std::uint64_t limit = DefaultArchiveLimit) const;
         /// Streams this file into a new ordinary file, throwing on an existing destination or short copy.
         /// @param destination New file in a directory owned by the caller.
         void CopyTo(const std::filesystem::path& destination) const;

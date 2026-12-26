@@ -1,9 +1,9 @@
 #include <runner/platform/SharedLibrary.hpp>
 
-#include "LibraryLifetime.hpp"
+#include <runner/platform/LibraryLifetime.hpp>
 
 #ifdef __ANDROID__
-#include "android/PackageLibrary.hpp"
+#include <runner/platform/android/PackageLibrary.hpp>
 #endif
 
 #include <mutex>

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Native bootstrap for an Xbox title and its selected runtime.
-project(bRunner VERSION 1.1.2 LANGUAGES C CXX)
+project(bRunner VERSION 1.1.3 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -108,8 +108,8 @@ foreach(unit LogOutput NativeFile Paths Restart SharedLibrary Terminal ThreadNam
         endif()
     endforeach()
 endforeach()
-target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include" PRIVATE src)
-target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared PRIVATE miniz nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared miniz PRIVATE nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 target_compile_definitions(bRunnerCore PRIVATE RUNNER_BUILDING RUNNER_VERSION="${PROJECT_VERSION}" RUNNER_ARCHITECTURE="${BJIT_HOST_ARCHITECTURE}")
 target_compile_features(bRunnerCore PUBLIC cxx_std_23)
 set_target_properties(bRunnerCore PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

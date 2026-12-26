@@ -295,12 +295,14 @@ bRunner mounts the image, loads its executable with bJIT and attaches bKRNL. The
 
 Use `-DBRUNNER_BUILD_RUNTIME=OFF` to build the core without bFoundry or SDL. Mods can link `bRunner::SDK`, `bJIT::Shared`, `bKRNL::Shared` and other libraries they need. These three core libraries never link back to a mod. See the [bFoundry host API](https://github.com/raonygamer/bFoundry/blob/dev/docs/host.md) for the renderer, input and sound services.
 
+`bRunner::SDK` exports the headers under [include/runner](include/runner) and links the application's shared libraries. Use [Archive](include/runner/package/Archive.hpp) for directory entries, offsets and shared read budgets. A decoder obtained from `Archive::GetReader` borrows the archive index, so keep the archive alive while reading. The SDK supplies the matching miniz headers and library.
+
 ## Release packaging
 
 Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.1.2 --output out/publish \
+python3 tools/package-release.py --version 1.1.3 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/Export.hpp>
+
 #include <runner/package/Input.hpp>
 
 #include <miniz.h>
@@ -10,7 +12,7 @@
 namespace runner::package
 {
     /// Immutable ZIP directory shared by every open member, including nested packages.
-    class Archive
+    class RUNNER_API Archive
     {
     public:
         /// File offsets are relative to this archive, even inside a pack.
@@ -28,10 +30,10 @@ namespace runner::package
         /// Shared ceilings for the outer directory and every member package in a pack.
         struct Budget
         {
-            std::uint64_t Bytes;           ///< Expanded payloads, including nested containers.
-            std::size_t Records = 100000;  ///< Files and explicit or implied directories.
-            std::size_t Names = 32u << 20; ///< UTF-8 bytes held as path keys.
-            std::size_t Index = 96u << 20; ///< Central directories and their lookup tables.
+            std::uint64_t Bytes = DefaultArchiveLimit; ///< Expanded payloads, including nested containers.
+            std::size_t Records = 100000;              ///< Files and explicit or implied directories.
+            std::size_t Names = 32u << 20;             ///< UTF-8 bytes held as path keys.
+            std::size_t Index = 96u << 20;             ///< Central directories and their lookup tables.
         };
 
         /// Mounts one file, charging its directory to the shared budget.

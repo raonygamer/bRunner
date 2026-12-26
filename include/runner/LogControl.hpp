@@ -1,6 +1,8 @@
 #pragma once
 
-#include "Diagnostics.hpp"
+#include <runner/Export.hpp>
+
+#include <runner/Diagnostics.hpp>
 
 #include <runner/LogFeed.hpp>
 
@@ -30,7 +32,7 @@ namespace runner
     /// (Diagnostics), with those the feed's readers ask for. Its lines are kept in a ring of Capacity, each
     /// slot's text reused, so that what it holds stays bounded and a burst of lines allocates nothing once the
     /// ring has filled. One while bRunner runs, which bRunner's own lines reach through PublishLine.
-    class LogControl final : public LogFeed
+    class RUNNER_API LogControl final : public LogFeed
     {
     public:
         static constexpr std::size_t Capacity = 1024; ///< Number of entries retained before the oldest is reused.

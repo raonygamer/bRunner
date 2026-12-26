@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/Export.hpp>
+
 #include <bjit/Log.hpp>
 #include <bkrnl/Log.hpp>
 
@@ -16,7 +18,7 @@ namespace runner
     /// (exits linked, which are many), coherence (where blocks differ from their reference; see
     /// --enforce-coherence), threads, memory, files and sections (what the title asks the kernel for), and bjit,
     /// bkrnl and all for each library's or everything.
-    class Diagnostics
+    class RUNNER_API Diagnostics
     {
     public:
         /// Reads a comma-separated list of categories, and tells of names it does not know.

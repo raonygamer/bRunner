@@ -1,6 +1,6 @@
-#include "Diagnostics.hpp"
-#include "LogControl.hpp"
-#include "platform/LibraryLifetime.hpp"
+#include <runner/Diagnostics.hpp>
+#include <runner/LogControl.hpp>
+#include <runner/platform/LibraryLifetime.hpp>
 
 #include <runner/CommandLine.hpp>
 #include <runner/Log.hpp>
