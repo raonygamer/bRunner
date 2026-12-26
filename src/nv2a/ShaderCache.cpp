@@ -1,6 +1,6 @@
 #include <runner/nv2a/ShaderCache.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
 #include <array>
 #include <cstring>

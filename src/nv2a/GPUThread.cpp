@@ -1,8 +1,8 @@
 #include <runner/nv2a/GPUThread.hpp>
 
-#include "Log.hpp"
 #include <array>
 #include <cstring>
+#include <runner/Log.hpp>
 #include <runner/platform/ThreadName.hpp>
 #include <type_traits>
 #include <utility>

@@ -1,4 +1,4 @@
-#include "game/GameDisc.hpp"
+#include <runner/game/Revision.hpp>
 
 #include <jni.h>
 
@@ -14,7 +14,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_dev_raony_brunner_LauncherActivity_is
     bool supported = false;
     try
     {
-        supported = runner::game::GameDisc::IsSupportedImage(bytes);
+        supported = runner::game::IsSupportedImage(bytes);
     }
     catch (...)
     {

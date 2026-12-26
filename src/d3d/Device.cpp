@@ -1,7 +1,7 @@
 #include <runner/d3d/Device.hpp>
 
-#include "Log.hpp"
 #include "d3d/VertexPacking.hpp"
+#include <runner/Log.hpp>
 #include <runner/d3d/Symbols.hpp>
 #include <runner/nv2a/KelvinMethods.hpp>
 

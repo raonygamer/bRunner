@@ -1,6 +1,7 @@
 #pragma once
 
-#include "runtime/ModVersion.hpp"
+#include <runner/Export.hpp>
+#include <runner/runtime/ModVersion.hpp>
 
 #include <filesystem>
 #include <string>
@@ -10,7 +11,7 @@ namespace runner::runtime
 {
     /// A runtime installed among the mods: a folder whose mod.json has "is_runtime" true and names, in
     /// "executables", its library for this system, which is in the folder.
-    struct RuntimePackage
+    struct RUNNER_API RuntimePackage
     {
         std::filesystem::path Directory; ///< Package root passed to the runtime at startup.
         std::filesystem::path Library;   ///< Path to the selected platform entry point library.

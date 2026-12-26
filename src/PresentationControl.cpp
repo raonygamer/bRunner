@@ -1,8 +1,8 @@
 #include "PresentationControl.hpp"
-#include "platform/Restart.hpp"
+#include <runner/platform/Restart.hpp>
 #include <runner/render/Picture.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 #include <runner/d3d/Direct3D.hpp>
 #include <runner/nv2a/GPU.hpp>
 #include <runner/platform/AudioOutput.hpp>

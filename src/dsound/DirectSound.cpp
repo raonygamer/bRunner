@@ -1,6 +1,6 @@
 #include <runner/dsound/DirectSound.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 #include <runner/dsound/Symbols.hpp>
 #include <runner/game/Bindings.hpp>
 

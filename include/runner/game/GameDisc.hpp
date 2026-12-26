@@ -1,6 +1,7 @@
 #pragma once
 
 #include <runner/Disc.hpp>
+#include <runner/Export.hpp>
 
 #include <bjit/Error.hpp>
 #include <bjit/guest/Machine.hpp>
@@ -14,13 +15,9 @@ namespace runner::game
 {
     /// The game's disc, as RunnerOptions::Game gives it: an image of it, or its files extracted, as their folder
     /// or its default.xbe. The kernel reads the game's files from it, and bRunner loads its executable.
-    class GameDisc final : public Disc
+    class RUNNER_API GameDisc final : public Disc
     {
     public:
-        /// @param path User-selected disc image.
-        /// @return Whether default.xbe belongs to a known BLACK revision.
-        static bool IsSupportedImage(const std::filesystem::path& path);
-
         /// Selects extracted files or mounts an image without starting the title.
         ///
         /// @param game Directory, executable or image selected at startup.

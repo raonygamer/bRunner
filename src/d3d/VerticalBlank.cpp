@@ -1,6 +1,6 @@
 #include <runner/d3d/VerticalBlank.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 #include <runner/d3d/D3DLayout.hpp>
 #include <runner/platform/ThreadName.hpp>
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <runner/Export.hpp>
 #include <runner/LogFeed.hpp>
 
 #include <cstdint>
@@ -14,24 +15,24 @@ namespace runner
     /// Controls elapsed-time prefixes in debug builds.
     ///
     /// @param timed Whether to prefix each diagnostic with seconds since startup.
-    void SetLogTimings(bool timed) noexcept;
+    RUNNER_API void SetLogTimings(bool timed) noexcept;
     /// Checks the current timestamp setting.
     ///
     /// @return True if debug lines include elapsed time.
-    bool LogTimings() noexcept;
+    RUNNER_API bool LogTimings() noexcept;
 #endif
 
     /// Writes to the platform diagnostic output only.
     ///
     /// @param line Formatted message without a line terminator.
-    void WriteLine(std::string_view line);
+    RUNNER_API void WriteLine(std::string_view line);
 
     /// Copies a line into the active log feed if one exists.
     ///
     /// @param source Library or module emitting the message.
     /// @param category Source-specific category or zero.
     /// @param line Untagged message to retain.
-    void PublishLine(LogSource source, std::uint32_t category, std::string_view line);
+    RUNNER_API void PublishLine(LogSource source, std::uint32_t category, std::string_view line);
 
     /// Formats one message for both the terminal and the in-process log feed.
     ///

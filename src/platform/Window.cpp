@@ -1,7 +1,7 @@
 #include <runner/platform/Window.hpp>
 
-#include "Log.hpp"
 #include "platform/SDLSession.hpp"
+#include <runner/Log.hpp>
 #ifdef __ANDROID__
 #include "platform/android/Waydroid.hpp"
 #endif

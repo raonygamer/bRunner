@@ -1,6 +1,6 @@
 #include <runner/nv2a/GPU.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
 #include <algorithm>
 #include <bit>

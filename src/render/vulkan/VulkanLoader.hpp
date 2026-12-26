@@ -1,7 +1,7 @@
 #pragma once
 
 #define VK_NO_PROTOTYPES
-#include "platform/SharedLibrary.hpp"
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <vulkan/vulkan.h>
 

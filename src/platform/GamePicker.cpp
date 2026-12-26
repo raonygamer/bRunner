@@ -1,8 +1,8 @@
 #include "platform/GamePicker.hpp"
 
-#include "Log.hpp"
-#include "game/GameDisc.hpp"
 #include "platform/SDLSession.hpp"
+#include <runner/Log.hpp>
+#include <runner/game/Revision.hpp>
 #include <runner/platform/Paths.hpp>
 
 #include <SDL3/SDL.h>
@@ -30,7 +30,7 @@ namespace runner::platform
             if (!bytes.empty())
             {
                 const std::filesystem::path previous(reinterpret_cast<const char8_t*>(bytes.c_str()));
-                if (game::GameDisc::IsSupportedImage(previous))
+                if (game::IsSupportedImage(previous))
                 {
                     game = previous;
                     return true;
@@ -68,7 +68,7 @@ namespace runner::platform
             if (choice.empty())
                 break;
             const std::filesystem::path candidate(reinterpret_cast<const char8_t*>(choice.c_str()));
-            if (game::GameDisc::IsSupportedImage(candidate))
+            if (game::IsSupportedImage(candidate))
             {
                 game = candidate;
                 if (!cache.empty())

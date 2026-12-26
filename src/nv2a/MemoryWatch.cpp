@@ -1,6 +1,6 @@
 #include <runner/nv2a/MemoryWatch.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 #include <runner/nv2a/ContentHash.hpp>
 
 #include <algorithm>

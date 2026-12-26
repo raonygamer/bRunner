@@ -1,6 +1,6 @@
 #include <runner/xinput/XInput.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 #include <runner/game/Bindings.hpp>
 #include <runner/xinput/Symbols.hpp>
 

@@ -7,6 +7,7 @@
 #include <bjit/guest/Memory.hpp>
 
 #include <concepts>
+#include <filesystem>
 #include <optional>
 
 /// Executable image types supplied by bJIT.
@@ -18,6 +19,10 @@ namespace bjit::xbe
 /// Maps symbols named by their USA addresses to the running release through ReleaseAddress.
 namespace runner::game
 {
+    /// @param path User-selected disc image.
+    /// @return Whether default.xbe belongs to a known BLACK revision.
+    RUNNER_API bool IsSupportedImage(const std::filesystem::path& path);
+
     /// Identifies the title by its executable header timestamp.
     ///
     /// @param image Parsed title executable.

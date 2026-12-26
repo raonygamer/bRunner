@@ -1,8 +1,8 @@
 #include "Check.hpp"
 
-#include "platform/SharedLibrary.hpp"
-#include "runtime/RuntimePackage.hpp"
 #include <runner/ModLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
+#include <runner/runtime/RuntimePackage.hpp>
 
 #include <nlohmann/json.hpp>
 

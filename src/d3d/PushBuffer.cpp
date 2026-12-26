@@ -1,6 +1,6 @@
 #include <runner/d3d/PushBuffer.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
 #include <algorithm>
 #include <span>

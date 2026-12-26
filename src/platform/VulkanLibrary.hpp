@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/SharedLibrary.hpp"
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <optional>
 

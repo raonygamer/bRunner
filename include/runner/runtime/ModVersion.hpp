@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/Export.hpp>
+
 #include <compare>
 #include <cstdint>
 #include <optional>
@@ -11,7 +13,7 @@ namespace runner::runtime
     /// A mod's version, as its manifest gives it: major.minor.patch, with a pre-release after a hyphen, which
     /// comes before the release, and build metadata after a plus, which does not count. Pre-releases compare as
     /// text.
-    struct ModVersion
+    struct RUNNER_API ModVersion
     {
         std::uint32_t Major = 0; ///< First numeric component compared for precedence.
         std::uint32_t Minor = 0; ///< Second component, compared within a major release.

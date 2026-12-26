@@ -1,6 +1,6 @@
 #include "LogControl.hpp"
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
 #include <bjit/guest/Machine.hpp>
 #include <bkrnl/Kernel.hpp>

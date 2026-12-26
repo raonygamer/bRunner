@@ -1,5 +1,4 @@
-#include "game/GameDisc.hpp"
-#include <runner/game/Revision.hpp>
+#include <runner/game/GameDisc.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -46,21 +45,6 @@ namespace runner::game
             });
             return extension == ".xbe";
         }
-    }
-
-    bool GameDisc::IsSupportedImage(const std::filesystem::path& path)
-    {
-        std::error_code error;
-        if (!std::filesystem::is_regular_file(path, error))
-            return false;
-        auto disc = bkrnl::DiscImage::Open(path);
-        if (!disc)
-            return false;
-        auto file = (*disc)->ReadFile("default.xbe");
-        if (!file)
-            return false;
-        const auto parsed = bjit::xbe::File::Parse(std::move(*file));
-        return parsed && Identify(*parsed).has_value();
     }
 
     bjit::Result<GameDisc> GameDisc::Open(const std::filesystem::path& game)

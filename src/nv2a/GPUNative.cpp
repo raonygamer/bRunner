@@ -1,7 +1,7 @@
 #include <runner/nv2a/GPU.hpp>
 
-#include "Log.hpp"
 #include "render/NativeDraw.hpp"
+#include <runner/Log.hpp>
 #include <runner/shader/nv2a/NativeShaders.hpp>
 
 #include <algorithm>

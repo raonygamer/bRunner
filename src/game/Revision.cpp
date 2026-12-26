@@ -3,11 +3,28 @@
 #include "Runner.hpp"
 
 #include <bjit/xbe/File.hpp>
+#include <bkrnl/DiscImage.hpp>
 
 #include <cstring>
+#include <utility>
 
 namespace runner::game
 {
+    bool IsSupportedImage(const std::filesystem::path& path)
+    {
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(path, error))
+            return false;
+        auto disc = bkrnl::DiscImage::Open(path);
+        if (!disc)
+            return false;
+        auto file = (*disc)->ReadFile("default.xbe");
+        if (!file)
+            return false;
+        const auto parsed = bjit::xbe::File::Parse(std::move(*file));
+        return parsed && Identify(*parsed).has_value();
+    }
+
     namespace
     {
         /// The header's time stamp, at 0x114 in the image header.

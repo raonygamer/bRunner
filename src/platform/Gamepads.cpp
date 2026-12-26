@@ -1,7 +1,7 @@
 #include <runner/platform/Gamepads.hpp>
 
-#include "Log.hpp"
 #include "platform/SDLSession.hpp"
+#include <runner/Log.hpp>
 #ifdef __ANDROID__
 #include "platform/android/BluetoothTriggers.hpp"
 #include "platform/android/Waydroid.hpp"

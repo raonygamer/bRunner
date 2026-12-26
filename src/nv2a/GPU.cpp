@@ -1,7 +1,7 @@
 #include <runner/nv2a/GPU.hpp>
 
-#include "Log.hpp"
 #include "MethodDecoder.hpp"
+#include <runner/Log.hpp>
 #include <runner/shader/nv2a/DisplayShaders.hpp>
 #include <runner/shader/nv2a/SurfaceShaders.hpp>
 

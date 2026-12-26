@@ -1,6 +1,6 @@
-#include "platform/Restart.hpp"
+#include <runner/platform/Restart.hpp>
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
 #include <cerrno>
 #include <cstdio>

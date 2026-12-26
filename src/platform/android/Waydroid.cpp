@@ -1,6 +1,6 @@
 #include "platform/android/Waydroid.hpp"
 
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
 #include <SDL3/SDL.h>
 

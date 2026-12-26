@@ -1,7 +1,7 @@
 #include "Diagnostics.hpp"
 
-#include "Log.hpp"
 #include "platform/Terminal.hpp"
+#include <runner/Log.hpp>
 
 #include <array>
 #include <cctype>
