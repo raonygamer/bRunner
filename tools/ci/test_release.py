@@ -11,8 +11,35 @@ from unittest.mock import patch
 
 import bundle
 import modio
+import retain
 
 release = runpy.run_path(str(Path(__file__).resolve().parents[1] / "package-release.py"))
+
+
+class RetentionTests(unittest.TestCase):
+    def test_only_superseded_uploads(self):
+        current = dict(workflow_id=10, id=9, head_branch="dev", event="push", run_number=6, status="in_progress")
+        old = dict(current, id=1, run_number=4, status="completed")
+        runs = [old, dict(old, id=2, head_branch="main"), dict(old, id=3, status="in_progress"),
+                dict(old, id=4, run_number=7), dict(old, id=5, event="pull_request"),
+                dict(old, id=6, workflow_id=11), current]
+        artifacts = [dict(id=run["id"] * 10 + i, name=name, expired=False, workflow_run=run)
+                     for run in runs for i, name in enumerate(["native-linux", "native-windows", "native-android", "other"])]
+        self.assertEqual(retain.superseded(current, runs, artifacts), [10, 11, 12])
+        self.assertFalse(retain.superseded(current, runs, artifacts[:-2]))
+        self.assertFalse(retain.superseded(dict(current, event="pull_request"), runs, artifacts))
+        artifacts[-4]["expired"] = True
+        self.assertFalse(retain.superseded(current, runs, artifacts))
+
+    def test_main_needs_an_uploaded_release(self):
+        current = dict(workflow_id=10, id=2, head_branch="main", event="push", run_number=6)
+        old = dict(current, id=1, run_number=5, status="completed")
+        artifacts = [dict(id=i, name=name, expired=False, workflow_run=current)
+                     for i, name in enumerate(retain.NATIVE)]
+        artifacts.append(dict(id=10, name="release", expired=False, workflow_run=old))
+        self.assertFalse(retain.superseded(current, [old], artifacts))
+        artifacts.append(dict(id=11, name="release", expired=False, workflow_run=current))
+        self.assertEqual(retain.superseded(current, [old], artifacts), [10])
 
 
 class ReleaseTests(unittest.TestCase):

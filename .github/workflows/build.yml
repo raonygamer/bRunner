@@ -43,3 +43,23 @@ jobs:
     with:
       sdk: ${{ github.sha }}
       version: ${{ needs.package.outputs.version }}
+
+  retention:
+    needs: [verify, release]
+    if: >-
+      always() && github.event_name == 'push' && needs.verify.result == 'success' &&
+      (github.ref == 'refs/heads/dev' || (github.ref == 'refs/heads/main' && needs.release.result == 'success'))
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: tools/ci
+          persist-credentials: false
+      - name: Retain this branch's newest verified artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/ci/retain.py
