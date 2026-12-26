@@ -272,12 +272,13 @@ See [bMultiplayer](https://github.com/raonygamer/bMultiplayer#running) for serve
 
 ### Packages
 
-The mods folder holds packages, each a folder with a `mod.json` and its library.
+The mods folder accepts `.bmod` files, `.bpack` collections and loose package folders. Each package has a `mod.json` manifest and a library for each supported platform.
 
 **Mods → Installed** manages local packages offline. With [mod.io configured](packages/bFoundry/docs/front-end-pages.md#connecting-modio), **Browse** and **Updates** fetch listings when opened. Android uses the Internet permission for these requests. Review each download carefully. Native mods run with the game's permissions.
 
 - A package's library is named as each system names libraries, after the package's id in PascalCase: `libMyMod.so` on Linux and `MyMod.dll` on Windows for `my-mod`. A package may name its library otherwise, as the runtime's `libbFoundry.so` and `bFoundry.dll` are.
 - A manifest's `executables` names the package's library for each system it is built for.
+- In bFoundry, `dependencies` specifies other mods and their accepted versions. The optional `"declared_dependencies": ["miniz", "SDL3"]` lists library names on the MODS card for information only. See the [manifest example](https://github.com/raonygamer/bFoundry/blob/dev/README.md).
 - bRunner's own library is `libbRunnerCore.so` on Linux and `bRunnerCore.dll` on Windows.
 
 Put trusted `.bmod` and `.bpack` files directly in the mods folder. Both can contain a runtime. The loader reads ZIP directories on startup and opens members on demand. Loose packages with a `mod.json` still work. **Mods → Installed → Import** validates the archive before installing a copy. Keep a pack intact while the game runs.
