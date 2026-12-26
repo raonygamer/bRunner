@@ -1,5 +1,6 @@
 #include "Diagnostics.hpp"
 #include "LogControl.hpp"
+#include "platform/LibraryLifetime.hpp"
 
 #include <runner/CommandLine.hpp>
 #include <runner/Log.hpp>
@@ -205,6 +206,7 @@ int runner::Run(int argc, char** argv, StartupError report)
     {
         result = std::unexpected(error.what());
     }
+    runner::platform::ReleasePackages();
     if (!result)
     {
         runner::LogLine("bRunner: {}", result.error());

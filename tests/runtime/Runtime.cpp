@@ -58,9 +58,9 @@ namespace
 
     /// @param directory Folder containing the runtime.
     /// @return A session for the selected package.
-    std::expected<std::unique_ptr<runner::RuntimeSession>, std::string> Create(const std::filesystem::path& directory)
+    std::expected<std::unique_ptr<runner::RuntimeSession>, std::string> Create(const runner::package::Path& directory)
     {
-        if (directory.filename() != "example")
+        if (directory.GetName() != "example" && directory.GetName() != "example.bmod")
         {
             return std::unexpected("unusable external copy");
         }

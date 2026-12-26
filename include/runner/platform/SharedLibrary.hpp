@@ -1,6 +1,7 @@
 #pragma once
 
 #include <runner/Export.hpp>
+#include <runner/platform/NativeFile.hpp>
 
 #include <expected>
 #include <filesystem>
@@ -20,6 +21,11 @@ namespace runner::platform
         /// @param path Native path to the library.
         /// @return An owning handle or the loader's error message.
         static std::expected<SharedLibrary, std::string> Open(const std::filesystem::path& path);
+
+        /// Loads a package member, retaining any native resources until the module closes.
+        /// @param file Library in a loose package or a mounted archive.
+        /// @return An owning handle or a diagnostic from the package or native loader.
+        static std::expected<SharedLibrary, std::string> OpenPackage(const package::Path& file);
 
         /// Takes over the loaded module.
         ///
@@ -49,7 +55,7 @@ namespace runner::platform
             return reinterpret_cast<FunctionPointer>(FindAddress(name));
         }
 
-        /// Leaves the library loaded until process exit for callbacks such as hooks.
+        /// Keeps callbacks mapped through title and kernel teardown.
         ///
         /// @note Relinquishes the handle, ending lookups through this object.
         void Keep() noexcept;
@@ -86,7 +92,8 @@ namespace runner::platform
         /// Releases the native reference, if any, and clears the handle.
         void Close() noexcept;
 
-        void* handle = nullptr;     ///< Loader reference, null after transfer, release or Keep.
-        std::filesystem::path path; ///< Module filename for probing residency after close.
+        std::shared_ptr<NativeFile> backing; ///< Owned filename and dependencies for an archived module.
+        void* handle = nullptr;              ///< Loader reference, null after transfer, release or Keep.
+        std::filesystem::path path;          ///< Module filename for probing residency after close.
     };
 }

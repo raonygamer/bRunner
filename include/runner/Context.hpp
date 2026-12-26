@@ -68,7 +68,7 @@ namespace runner
     struct Context
     {
         /// Changes when the layout or contract of the launch or execution context changes.
-        static constexpr std::uint32_t CurrentVersion = 36;
+        static constexpr std::uint32_t CurrentVersion = 37;
 
         std::uint32_t Version = CurrentVersion; ///< Runtime compatibility check.
         const Launch& Startup;                  ///< Launch information finalized by Prepare.

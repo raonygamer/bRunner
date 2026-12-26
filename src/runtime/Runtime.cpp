@@ -20,7 +20,7 @@ namespace runner::runtime
     {
         for (auto& candidate : RuntimePackage::Find(mods))
         {
-            auto loaded = platform::SharedLibrary::Open(candidate.Library);
+            auto loaded = platform::SharedLibrary::OpenPackage(candidate.Library);
             if (!loaded)
             {
                 LogLine("mods: runtime {} {} load failed: {}", candidate.ID, candidate.VersionText, loaded.error());

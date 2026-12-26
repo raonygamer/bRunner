@@ -3,6 +3,7 @@
 #include <runner/runtime/Runtime.hpp>
 #include <runner/tests/Suite.hpp>
 
+#include "../package/Fixture.hpp"
 #include "TemporaryDirectory.hpp"
 #include "TitleImage.hpp"
 
@@ -50,7 +51,28 @@ namespace runner::tests
                 file.write(reinterpret_cast<const char*>(image.data()), static_cast<std::streamsize>(image.size()));
                 RUNNER_CHECK(file);
             }
-            RUNNER_CHECK(run(directory, "--select-test-image") == 37);
+            const auto installed = storage.GetPath() / "mods";
+            const auto example = directory / "bundled/example";
+            std::filesystem::create_directories(installed / "bundled");
+            const auto read = [](const std::filesystem::path& file)
+            {
+                std::ifstream input(file, std::ios::binary);
+                return std::string(std::istreambuf_iterator<char>(input), {});
+            };
+            const auto filename = runtime::RuntimePackage::Find(directory).back().Library.GetName();
+            const auto manifest = read(example / "mod.json");
+            const auto library = read(example / filename);
+            const auto name = filename.string();
+            const auto archive = fixture::Zip({ { "mod.json", manifest }, { name.c_str(), library } }, 6);
+            const auto bundled = installed / "bundled/example.bpack";
+            fixture::Write(bundled, fixture::Zip({ { "example.bmod", archive } }, 0));
+            fixture::Write(installed / "bad.bmod", "broken archive");
+            fixture::Write(installed / "rejected.bmod", archive);
+            RUNNER_CHECK(run(installed, "--cancel") == EXIT_SUCCESS);
+            RUNNER_CHECK(Diagnostic.empty());
+            RUNNER_CHECK(run(installed, "--select-test-image") == 37);
+            RUNNER_CHECK(std::filesystem::is_regular_file(bundled));
+            RUNNER_CHECK(std::distance(std::filesystem::recursive_directory_iterator(installed), std::filesystem::recursive_directory_iterator()) == 4);
             RUNNER_CHECK(Diagnostic.empty());
             return EXIT_SUCCESS;
         }

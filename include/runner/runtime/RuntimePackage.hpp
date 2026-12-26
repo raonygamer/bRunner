@@ -1,6 +1,7 @@
 #pragma once
 
 #include <runner/Export.hpp>
+#include <runner/package/Path.hpp>
 #include <runner/runtime/ModVersion.hpp>
 
 #include <filesystem>
@@ -9,16 +10,16 @@
 
 namespace runner::runtime
 {
-    /// A runtime installed among the mods: a folder whose mod.json has "is_runtime" true and names, in
+    /// A runtime installed among the mods: a directory or archive whose mod.json has "is_runtime" true and names, in
     /// "executables", its library for this system, which is in the folder.
     struct RUNNER_API RuntimePackage
     {
-        std::filesystem::path Directory; ///< Package root passed to the runtime at startup.
-        std::filesystem::path Library;   ///< Path to the selected platform entry point library.
-        std::string ID;                  ///< Human-readable package identifier used in diagnostics.
-        std::string UUID;                ///< Lowercase identity matching installed copies.
-        std::string VersionText;         ///< Exact manifest spelling used for diagnostics.
-        ModVersion Version;              ///< Parsed precedence for candidate ordering.
+        package::Path Directory; ///< Package root passed to the runtime at startup.
+        package::Path Library;   ///< Path to the selected platform entry point library.
+        std::string ID;          ///< Human-readable package identifier used in diagnostics.
+        std::string UUID;        ///< Lowercase identity matching installed copies.
+        std::string VersionText; ///< Exact manifest spelling used for diagnostics.
+        ModVersion Version;      ///< Parsed precedence for candidate ordering.
         /// In the mods folder's bundled folder, where bRunner's own copy is.
         bool Bundled = false;
 

@@ -25,6 +25,12 @@ function(brunner_test_driver)
     endif()
     target_include_directories(brunner-tests PRIVATE "${root}/include")
     target_compile_features(brunner-tests PRIVATE cxx_std_23)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # Match the launcher's already loaded SDK when a suite links the runtime
+        # directly. The runtime's own search path is confined to its package.
+        target_link_options(brunner-tests PRIVATE "LINKER:--no-as-needed")
+        target_link_libraries(brunner-tests PRIVATE bRunner::SDK miniz)
+    endif()
     set_target_properties(brunner-tests PROPERTIES
         CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"

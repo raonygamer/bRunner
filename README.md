@@ -128,7 +128,7 @@ cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraph
 cmake --build --preset android-a64-release --target bRunnerApk bGraphics bMultiplayer GameplayEnhancements -j2
 ```
 
-Use **Mods → Installed → Import** to select a trusted `.bpack` or mod `.bmod` in the Android file picker. Confirm the import and restart. Alternatively, place archives or extracted mod folders under `Android/media/dev.raony.brunner/mods/` and restart. Use one copy of each mod. The app mirrors packages in private storage because Android prevents loading native code from shared media. It extracts Android libraries and shared assets from archives. Delete a package from media and restart to remove it. Settings and saves stay separate.
+Use **Mods → Installed → Import** to select a trusted `.bpack` or `.bmod` with the Android file picker. The game validates and stores the original archive. You can also put archives or loose packages in `Android/media/dev.raony.brunner/mods/`. Restart after adding or removing a file. Android links each media archive into the private mods folder, so only the source archive needs space. Settings and saves stay separate.
 
 For PC-generated caches, choose **Import Preset** in **Display → Graphics → Texture Upscaler** or **Sound Setup → Audio Upscaler**. Select the exported ZIP, then choose it under **Presets**.
 
@@ -271,11 +271,15 @@ The mods folder holds packages, each a folder with a `mod.json` and its library.
 - A manifest's `executables` names the package's library for each system it is built for.
 - bRunner's own library is `libbRunnerCore.so` on Linux and `bRunnerCore.dll` on Windows.
 
+Put trusted `.bmod` and `.bpack` files directly in the mods folder. Both can contain a runtime. The loader reads ZIP directories on startup and opens members on demand. Loose packages with a `mod.json` still work. **Mods → Installed → Import** validates the archive before installing a copy. Keep a pack intact while the game runs.
+
 bRunner loads the runtime identified by `is_runtime`. Among the runtimes in `mods` and `mods/bundled`, it tries the newest version first and prefers external copies on ties. If a runtime fails to load, bRunner tries the next candidate. The `enabled.json` file stores only mod enablement by UUID. The [runtime](https://github.com/raonygamer/bFoundry#mods) loads the remaining packages.
 
 ### Runtime API
 
-The [module interface](include/runner/RuntimeModule.hpp) uses ABI 2 and [context](include/runner/Context.hpp) version 36. bRunner loads a compatible runtime before opening an image. If none works, it reports the directory searched and required ABI. The runtime may handle its own options or ask the player for an image during `Prepare`.
+The [module interface](include/runner/RuntimeModule.hpp) uses ABI 3 and [context](include/runner/Context.hpp) version 37. bRunner loads a compatible runtime before opening an image. If none works, it reports the directory searched and required ABI. The runtime may handle its own options or ask the player for an image during `Prepare`.
+
+Read package files with [runner::package::Path](include/runner/package/Path.hpp) and [runner::package::Input](include/runner/package/Input.hpp). Stored members support direct range reads. A backward seek outside the read buffer restarts DEFLATE for that member. The [release packer](tools/package-release.py) stores nested packages and Android native libraries at 16 KiB boundaries. Linux uses anonymous memory files for native libraries. Windows gives the system loader temporary DLL files and removes them after unloading. Assets stay in the archive on all platforms unless a library needs a native filename.
 
 bRunner mounts the image, loads its executable with bJIT and attaches bKRNL. The runtime receives the machine, kernel, disc and log feed in `Run`, along with the launch arguments, selected package, executable path, platform, architecture and library versions. It decides when to start the guest and must stop its threads and services before returning.
 

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import runpy
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -80,6 +81,31 @@ class ReleaseTests(unittest.TestCase):
             self.assertCountEqual(pack.namelist(), [item.name for item in archives])
             for item in archives:
                 self.assertEqual(pack.read(item.name), item.read_bytes())
+                self.check_alignment(pack, item.name)
+
+    def check_alignment(self, archive, name):
+        entry = archive.getinfo(name)
+        self.assertEqual(entry.compress_type, zipfile.ZIP_STORED)
+        archive.fp.seek(entry.header_offset + 26)
+        lengths = struct.unpack("<HH", archive.fp.read(4))
+        self.assertEqual((entry.header_offset + 30 + sum(lengths)) % 16384, 0)
+
+    def test_library_offsets(self):
+        root = self.root / "tree"
+        for name in ("assets/font", "lib/linux/amd64/libtest.so", "lib/android/aarch64/libtest.so",
+                     "lib/android/aarch64/libsecond.so"):
+            file = root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(bytes(16320))
+        output = self.root / "test.bmod"
+        release["zip_tree"](root, output)
+        with zipfile.ZipFile(output) as archive:
+            for name in archive.namelist():
+                if name.startswith("lib/android/"):
+                    self.check_alignment(archive, name)
+                else:
+                    self.assertEqual(archive.getinfo(name).compress_type, zipfile.ZIP_DEFLATED)
+                self.assertEqual(archive.read(name), bytes(16320))
 
     def test_reject_incomplete_or_mismatched_pack(self):
         output = self.root / "release.bpack"

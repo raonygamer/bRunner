@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Native bootstrap for an Xbox title and its selected runtime.
-project(bRunner VERSION 1.1.0 LANGUAGES C CXX)
+project(bRunner VERSION 1.1.1 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -30,7 +30,7 @@ else()
 endif()
 option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
 
-foreach(submodule bJIT bKRNL)
+foreach(submodule bJIT bKRNL miniz)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/CMakeLists.txt")
         message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
     endif()
@@ -54,6 +54,19 @@ set(JSON_BuildTests OFF CACHE INTERNAL "")
 set(JSON_Install OFF CACHE INTERNAL "")
 add_subdirectory(vendor/json EXCLUDE_FROM_ALL SYSTEM)
 
+# The bootstrap and runtime share one codec and one copy of the package index.
+block()
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    set(BUILD_SHARED_LIBS ON)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(INSTALL_PROJECT OFF CACHE BOOL "" FORCE)
+    add_subdirectory(vendor/miniz EXCLUDE_FROM_ALL SYSTEM)
+endblock()
+# Use one filename on desktop and in APKs, without a versioned symlink.
+set_property(TARGET miniz PROPERTY VERSION)
+set_property(TARGET miniz PROPERTY SOVERSION)
+set_property(TARGET miniz PROPERTY RUNTIME_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 
 enable_testing()
 
@@ -64,6 +77,9 @@ add_library(bRunnerCore SHARED
     src/Log.cpp
     src/LogControl.cpp
     src/game/GameDisc.cpp
+    src/package/Archive.cpp
+    src/package/Input.cpp
+    src/package/Path.cpp
     src/platform/Paths.cpp
     src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
@@ -79,10 +95,11 @@ if(WIN32)
 elseif(ANDROID)
     set(platforms android posix)
     target_link_libraries(bRunnerCore PRIVATE log)
+    target_sources(bRunnerCore PRIVATE src/platform/android/PackageLibrary.cpp)
 else()
     set(platforms posix)
 endif()
-foreach(unit LogOutput Paths Restart SharedLibrary Terminal ThreadName)
+foreach(unit LogOutput NativeFile Paths Restart SharedLibrary Terminal ThreadName)
     foreach(platform IN LISTS platforms)
         set(source "src/platform/${platform}/${unit}.cpp")
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
@@ -92,7 +109,7 @@ foreach(unit LogOutput Paths Restart SharedLibrary Terminal ThreadName)
     endforeach()
 endforeach()
 target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include" PRIVATE src)
-target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared PRIVATE nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared PRIVATE miniz nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 target_compile_definitions(bRunnerCore PRIVATE RUNNER_BUILDING RUNNER_VERSION="${PROJECT_VERSION}" RUNNER_ARCHITECTURE="${BJIT_HOST_ARCHITECTURE}")
 target_compile_features(bRunnerCore PUBLIC cxx_std_23)
 set_target_properties(bRunnerCore PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

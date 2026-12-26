@@ -18,8 +18,8 @@ TARGETS = {"linux": "linux/amd64", "windows": "windows/amd64", "android": "andro
 PACK = json.loads((ROOT / "tools/ci/pack.json").read_text())
 PLAYER_FILES = {"settings.json", "enabled.json", "session.json", "profile"}
 EXCLUDED_SUFFIXES = {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"}
-LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore")
-LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "json/LICENSE.MIT",
+LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore", "miniz")
+LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "json/LICENSE.MIT", "miniz/LICENSE",
             "bJIT/vendor/asmjit/LICENSE.md", "bJIT/vendor/zydis/LICENSE",
             "bJIT/vendor/zydis/dependencies/zycore/LICENSE")
 
@@ -125,19 +125,38 @@ def published_mod(published, mod, source):
     return archive
 
 
+def write_aligned(archive, source, name):
+    """Android's linker maps libraries by absolute page offset, even inside a .bpack."""
+    entry = zipfile.ZipInfo.from_file(source, name)
+    # A ZIP64 local header has a second extra field for the two 64-bit sizes.
+    header = 30 + len(name.encode("utf-8")) + (20 if entry.file_size * 1.05 > zipfile.ZIP64_LIMIT else 0)
+    page = 16 * 1024
+    padding = -(archive.fp.tell() + header) % page
+    if padding:
+        if padding < 4:
+            padding += page
+        entry.extra = struct.pack("<HH", 0xB17E, padding - 4) + bytes(padding - 4)
+    with source.open("rb") as src, archive.open(entry, "w") as dst:
+        shutil.copyfileobj(src, dst, 1024 * 1024)
+
+
 def mod_pack(published, destination):
     """Preserve the released files and their checksums in a separate, opt-in pack."""
     archives = [published_mod(published, mod, source) for mod, source in PACK.items()]
     with zipfile.ZipFile(destination, "x", zipfile.ZIP_STORED) as pack:
         for archive in archives:
-            pack.write(archive, archive.name)
+            write_aligned(pack, archive, archive.name)
 
 
 def zip_tree(folder, destination):
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         for file in sorted(folder.rglob("*")):
             if file.is_file():
-                archive.write(file, file.relative_to(folder))
+                relative = file.relative_to(folder)
+                if relative.parts[:3] == ("lib", "android", "aarch64") and file.suffix == ".so":
+                    write_aligned(archive, file, relative.as_posix())
+                else:
+                    archive.write(file, relative)
 
 
 def desktop(system, binaries, staging, runtime, output, version):

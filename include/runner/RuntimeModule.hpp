@@ -1,17 +1,17 @@
 #pragma once
 
 #include <runner/Context.hpp>
+#include <runner/package/Path.hpp>
 
 #include <cstdint>
 #include <expected>
-#include <filesystem>
 #include <memory>
 #include <string>
 
 namespace runner
 {
     /// Version of the query table and session interface.
-    inline constexpr std::uint32_t RuntimeABIVersion = 2;
+    inline constexpr std::uint32_t RuntimeABIVersion = 3;
 
     /// One launch of a runtime mod. Constructed and destroyed by the runtime library.
     class RuntimeSession
@@ -46,7 +46,7 @@ namespace runner
         ///
         /// @param directory Borrowed path to the candidate's package root.
         /// @return New session or a reason to try another installed version.
-        std::expected<std::unique_ptr<RuntimeSession>, std::string> (*Create)(const std::filesystem::path& directory);
+        std::expected<std::unique_ptr<RuntimeSession>, std::string> (*Create)(const package::Path& directory);
 
         /// @return Whether the loader can call every required entry point safely.
         bool IsCompatible() const noexcept

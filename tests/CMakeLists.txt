@@ -1,6 +1,6 @@
 brunner_test_driver()
-target_sources(brunner-tests PRIVATE ModLibraryTest.cpp Guest.cpp)
-target_link_libraries(brunner-tests PRIVATE bRunner::SDK bJIT::TestSuite bKRNL::TestSuite nlohmann_json::nlohmann_json)
+target_sources(brunner-tests PRIVATE ModLibraryTest.cpp Guest.cpp package/PackageTest.cpp)
+target_link_libraries(brunner-tests PRIVATE bRunner::SDK miniz bJIT::TestSuite bKRNL::TestSuite nlohmann_json::nlohmann_json)
 
 add_test(NAME brunner-tests COMMAND brunner-tests --suite brunner)
 add_test(NAME brunner-list COMMAND brunner-tests --list --suite brunner)

@@ -2,13 +2,13 @@
 
 #include <runner/Log.hpp>
 #include <runner/ModLibrary.hpp>
+#include <runner/package/Input.hpp>
 #include <runner/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -28,9 +28,11 @@ namespace runner::runtime
         ///
         /// @param path Manifest file.
         /// @return Parsed document or no value for an inaccessible or invalid file.
-        std::optional<nlohmann::json> ReadJSON(const fs::path& path)
+        std::optional<nlohmann::json> ReadJSON(const package::Path& path)
         {
-            std::ifstream input(path);
+            if (path.GetSize() > 1024 * 1024)
+                return std::nullopt;
+            package::Input input(path);
             if (!input)
             {
                 return std::nullopt;
@@ -73,14 +75,14 @@ namespace runner::runtime
         /// @param folder Candidate installation directory.
         /// @param bundled Whether it came from the distribution.
         /// @return Usable runtime or no value for a skipped package.
-        std::optional<RuntimePackage> ReadPackage(const fs::path& folder, bool bundled)
+        std::optional<RuntimePackage> ReadPackage(const package::Path& folder, bool bundled)
         {
             const std::optional<nlohmann::json> manifest = ReadJSON(folder / ManifestFile);
             if (!manifest || !manifest->is_object())
             {
-                if (fs::exists(folder / ManifestFile))
+                if ((folder / ManifestFile).IsFile())
                 {
-                    LogLine("mods: {}: not a JSON object", (folder / ManifestFile).string());
+                    LogLine("mods: {}: not a JSON object", (folder / ManifestFile).Describe());
                 }
                 return std::nullopt;
             }
@@ -102,12 +104,12 @@ namespace runner::runtime
             const std::optional<ModVersion> version = ModVersion::Parse(package.VersionText);
             if (package.ID.empty() || package.UUID.empty() || !version)
             {
-                LogLine("mods: runtime at {}: id, uuid or version (1.0.0) missing", folder.string());
+                LogLine("mods: runtime at {}: id, uuid or version (1.0.0) missing", folder.Describe());
                 return std::nullopt;
             }
-            if (!fs::is_regular_file(package.Library))
+            if (!package.Library.IsFile())
             {
-                LogLine("mods: runtime at {}: {} missing", folder.string(), package.Library.filename().string());
+                LogLine("mods: runtime at {}: {} missing", folder.Describe(), package.Library.GetName().string());
                 return std::nullopt;
             }
             package.Version = *version;
@@ -122,27 +124,16 @@ namespace runner::runtime
         std::map<std::pair<std::string, std::string>, std::vector<RuntimePackage>> runtimes;
         for (const fs::path& root : { mods, bundled })
         {
-            std::error_code error;
-            for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
+            for (const auto& folder : package::Discover(root))
             {
                 try
                 {
-                    if (entry->path() == bundled || !entry->is_directory())
-                    {
-                        continue;
-                    }
-                    if (std::optional<RuntimePackage> package = ReadPackage(entry->path(), root == bundled))
-                    {
-                        runtimes[{ package->ID, package->UUID }].push_back(std::move(*package));
-                    }
+                    if (auto candidate = ReadPackage(folder, root == bundled))
+                        runtimes[{ candidate->ID, candidate->UUID }].push_back(std::move(*candidate));
                 }
-                catch (const nlohmann::json::exception& invalid)
+                catch (const std::exception& invalid)
                 {
-                    LogLine("mods: {}: invalid manifest: {}", entry->path().string(), invalid.what());
-                }
-                catch (const fs::filesystem_error& unavailable)
-                {
-                    LogLine("mods: {}", unavailable.what());
+                    LogLine("mods: {}: invalid manifest: {}", folder.Describe(), invalid.what());
                 }
             }
         }
@@ -160,7 +151,7 @@ namespace runner::runtime
                 {
                     return !a.Bundled;
                 }
-                return a.Directory < b.Directory;
+                return a.Directory.Describe() < b.Directory.Describe();
             });
             first.push_back(std::move(versions.front()));
             std::ranges::move(versions | std::views::drop(1), std::back_inserter(rest));
