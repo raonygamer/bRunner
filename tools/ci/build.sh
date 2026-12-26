@@ -48,7 +48,8 @@ cmake --build build "${targets[@]}" --parallel "$(( jobs > 0 ? jobs : 1 ))"
 if [[ "$BUILD_PLATFORM" == linux ]]; then
     ctest --test-dir build --output-on-failure --no-tests=error -LE format
 elif [[ "$BUILD_PLATFORM" == windows && "$source" == sdk ]]; then
-    ctest --test-dir build --output-on-failure --no-tests=error --timeout 150 -R '^foundry-runner-(update|handoff)$'
+    ctest --test-dir build --output-on-failure --no-tests=error --timeout 150 \
+        -R '^foundry-(runner-(update|handoff)|identifier|binary-packet|network-.+)$'
 fi
 # Only allow redistributable assets into artifacts, including short-lived PR builds.
 case "$PROJECT" in
