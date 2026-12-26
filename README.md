@@ -134,7 +134,7 @@ For PC-generated caches, choose **Import Preset** in **Display → Graphics → 
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-Use the APK and co-op pack from the same release. This branch uses runtime ABI 3 and mod API 65. Native mods need an explicit snake_case namespace and a rebuild against the matching SDK. The pack from bRunner 1.0.469 uses mod API 62.
+Use the APK and co-op pack from the same release. This branch uses runtime ABI 3 and mod API 66. Native mods need an explicit snake_case namespace and a rebuild against the matching SDK. The pack from bRunner 1.0.469 uses mod API 62.
 
 On the phone:
 
