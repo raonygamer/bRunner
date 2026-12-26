@@ -19,6 +19,13 @@ namespace runner::tests
     /// @param location Call site of the check.
     void Check(bool condition, std::string_view expression, std::source_location location = std::source_location::current());
 
+    /// Suites changing process-wide state must run alone.
+    enum class Isolation
+    {
+        None,
+        Process
+    };
+
     /// Registers one case during static initialization. Names are shared with CTest.
     struct Suite
     {
@@ -34,7 +41,8 @@ namespace runner::tests
         /// @param name Unique suite name.
         /// @param run Entry point receiving the executable name and arguments after --.
         /// @param argument Default data path when the caller supplies no arguments.
-        Suite(std::string_view name, int (*run)(int, char**), std::string_view argument = {});
+        /// @param isolation Whether to start a fresh driver when running multiple suites.
+        Suite(std::string_view name, int (*run)(int, char**), std::string_view argument = {}, Isolation isolation = Isolation::None);
     };
 }
 

@@ -22,6 +22,14 @@ if(BRUNNER_FRAME_POINTERS AND NOT MSVC)
     add_compile_options(-fno-omit-frame-pointer -mno-omit-leaf-frame-pointer)
 endif()
 
+# When consumed as an SDK the top-level project decides which tests to link.
+if(PROJECT_IS_TOP_LEVEL AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(BRUNNER_BUILD_TESTS_DEFAULT ON)
+else()
+    set(BRUNNER_BUILD_TESTS_DEFAULT OFF)
+endif()
+option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
+
 foreach(submodule bJIT bKRNL)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/CMakeLists.txt")
         message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
@@ -29,6 +37,10 @@ foreach(submodule bJIT bKRNL)
 endforeach()
 # bJIT comes first, so that bKRNL builds on the same recompiler instead of its own copy. Both
 # are linked as shared libraries, which bRunner's binaries find beside them.
+if(BRUNNER_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL)
+    set(BJIT_BUILD_TEST_SUITE ON)
+    set(BKRNL_BUILD_TEST_SUITE ON)
+endif()
 set(BJIT_BUILD_SHARED ON CACHE BOOL "" FORCE)
 set(BJIT_BUILD_RUNNER OFF CACHE BOOL "" FORCE)
 set(BJIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -254,14 +266,6 @@ foreach(target bRunnerObjects bRunnerCore bRunner)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow)
     endif()
 endforeach()
-
-# When consumed as an SDK the top-level project decides which tests to link.
-if(PROJECT_IS_TOP_LEVEL AND CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(BRUNNER_BUILD_TESTS_DEFAULT ON)
-else()
-    set(BRUNNER_BUILD_TESTS_DEFAULT OFF)
-endif()
-option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
 
 include(cmake/Tests.cmake)
 if(BRUNNER_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL)

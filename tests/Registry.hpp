@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/tests/Suite.hpp>
+
 #include <functional>
 #include <string>
 #include <vector>
@@ -14,6 +16,7 @@ namespace runner::tests
         std::function<int(int, char**)> Run; ///< Returns zero on success.
         bool Arguments = false;              ///< Accepts arguments after --.
         std::string Argument;                ///< Optional default asset path.
+        Isolation Mode = Isolation::None;    ///< Process boundary required by this suite.
     };
 
     /// @return Cases registered before main, in registration order.

@@ -54,8 +54,8 @@ namespace runner::tests
                                   {} });
     }
 
-    Suite::Suite(std::string_view name, int (*run)(int, char**), std::string_view argument)
+    Suite::Suite(std::string_view name, int (*run)(int, char**), std::string_view argument, Isolation isolation)
     {
-        GetRegistry().push_back({ std::string(name), {}, run, true, std::string(argument) });
+        GetRegistry().push_back({ std::string(name), {}, run, true, std::string(argument), isolation });
     }
 }

@@ -80,10 +80,14 @@ cmake --build --preset linux-debug
 out/build/linux-debug/tests/brunner-tests --list
 out/build/linux-debug/tests/brunner-tests --suite brunner
 out/build/linux-debug/tests/brunner-tests --filter shader
+out/build/linux-debug/tests/brunner-tests --suite bjit-magnum -- --only=x87
+out/build/linux-debug/tests/brunner-tests --filter campaign
 ctest --preset linux-debug
 ```
 
 Run `brunner-tests` without arguments to run every linked test. `--suite` matches a suite name exactly. `--filter` matches part of a name or description. Pass `--` followed by arguments to supply a different data file to one test that takes arguments. Unmatched selectors and invalid arguments return status 2. A test failure returns 1. CTest also runs the smoke, formatting and documentation checks.
+
+The runner includes the bJIT and bKRNL suites. The CLI runs each guest addressing and optimization mode in its own process. Include other projects with `-DBRUNNER_MOD_SOURCES=".../bMultiplayer;.../gameplay-enhancements;.../bGraphics;.../bAudio"` to link their enabled tests into the same executable. Standalone mod builds use the same CLI with that project's suites.
 
 With Doxygen installed, `ctest --preset linux-debug -L docs` checks the runner and, when enabled, bFoundry. Each project writes its API reference to `out/docs/html/index.html` and diagnostics to `out/docs/warnings.txt`.
 

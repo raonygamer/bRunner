@@ -1,3 +1,4 @@
+#include "Process.hpp"
 #include "Registry.hpp"
 
 #include <runner/tests/Suite.hpp>
@@ -117,7 +118,10 @@ int main(int argc, char** argv)
             std::println("{}", name);
             continue;
         }
-        const bool passed = Run(*test, arguments);
+        const bool child = selected.size() > 1 && test->Mode == runner::tests::Isolation::Process;
+        if (child)
+            std::fflush(stdout);
+        const bool passed = child ? runner::tests::RunIsolated(argv[0], test->Group.c_str()) == 0 : Run(*test, arguments);
         std::println("{} {}", passed ? "pass" : "FAIL", name);
         failures += !passed;
     }
