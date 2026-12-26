@@ -19,7 +19,7 @@ PACK = json.loads((ROOT / "tools/ci/pack.json").read_text())
 PLAYER_FILES = {"settings.json", "enabled.json", "session.json", "profile"}
 EXCLUDED_SUFFIXES = {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"}
 LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore")
-LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "SDL/LICENSE.txt", "json/LICENSE.MIT",
+LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "json/LICENSE.MIT",
             "bJIT/vendor/asmjit/LICENSE.md", "bJIT/vendor/zydis/LICENSE",
             "bJIT/vendor/zydis/dependencies/zycore/LICENSE")
 
@@ -224,7 +224,7 @@ def main():
         with zipfile.ZipFile(args.apk) as apk:
             if any(name.lower().endswith((".bmod", ".bpack")) for name in apk.namelist()):
                 raise ValueError("Unexpected mod archive in APK")
-            expected = {"lib/arm64-v8a/lib" + lib + ".so" for lib in (*LIBRARIES, "main", "c++_shared", "bFoundry")}
+            expected = {"lib/arm64-v8a/lib" + lib + ".so" for lib in (*LIBRARIES, "main", "SDL3", "c++_shared", "bFoundry")}
             if {name for name in apk.namelist() if name.endswith(".so")} != expected:
                 raise ValueError("Unexpected native libraries in APK")
             if [name for name in apk.namelist() if name.endswith("/mod.json")] != ["assets/bundled/bfoundry/libbFoundry.so/mod.json"]:

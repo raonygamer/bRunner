@@ -13,7 +13,7 @@ namespace runner::platform
     using ThreadLabels = std::unordered_map<std::uint32_t, std::string>;
 
     /// @return Thread ID used by host process accounting for the caller.
-    std::uint32_t GetNativeThreadID() noexcept;
+    RUNNER_API std::uint32_t GetNativeThreadID() noexcept;
 
     /// Records a role for the lifetime of the thread, leaving its operating system name intact.
     ///

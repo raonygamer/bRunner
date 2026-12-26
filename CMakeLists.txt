@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
-# bRunner runs BLACK (2006, original Xbox) by translating its code at run time with bJIT.
-project(bRunner VERSION 1.0.471 LANGUAGES C CXX)
+# Native bootstrap for an Xbox title and its selected runtime.
+project(bRunner VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -55,173 +55,64 @@ set(JSON_Install OFF CACHE INTERNAL "")
 add_subdirectory(vendor/json EXCLUDE_FROM_ALL SYSTEM)
 
 
-foreach(submodule Vulkan-Headers SPIRV-Headers SDL)
-    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/${submodule}/include")
-        message(FATAL_ERROR "Missing vendor/${submodule}. Run: git submodule update --init")
-    endif()
-endforeach()
-
-# SDL3, static, with the subsystems bRunner uses: the window and its events, audio, game
-# controllers, and the system's file dialogs.
-set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-set(SDL_STATIC ON CACHE BOOL "" FORCE)
-set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
-set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
-set(SDL_DIALOG ON CACHE BOOL "" FORCE)
-foreach(subsystem GPU RENDER CAMERA SENSOR POWER TRAY HAPTIC)
-    set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
-endforeach()
-add_subdirectory(vendor/SDL EXCLUDE_FROM_ALL SYSTEM)
-# Linked into bRunner's shared library.
-set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
 enable_testing()
 
-# bRunner's code, compiled once: its library is built from it, and the tests link it as their
-# own, private parts and all.
-add_library(bRunnerObjects OBJECT
+add_library(bRunnerCore SHARED
     src/Run.cpp
     src/CommandLine.cpp
     src/Diagnostics.cpp
     src/Log.cpp
     src/LogControl.cpp
-    src/InputControl.cpp
-    src/PresentationControl.cpp
-    src/SoundControl.cpp
-    src/Runner.cpp
     src/game/GameDisc.cpp
-    src/game/Revision.cpp
-    src/apu/ADPCM.cpp
-    src/apu/Mixer.cpp
-    src/apu/Placement.cpp
-    src/apu/Reverb.cpp
-    src/apu/VoiceFilter.cpp
-    src/d3d/Device.cpp
-    src/d3d/VerticalBlank.cpp
-    src/d3d/Direct3D.cpp
-    src/d3d/PushBuffer.cpp
-    src/dsound/Buffers.cpp
-    src/dsound/DirectSound.cpp
-    src/dsound/Streams.cpp
-    src/nv2a/ContentHash.cpp
-    src/nv2a/GPU.cpp
-    src/nv2a/GPUDraw.cpp
-    src/nv2a/GPUNative.cpp
-    src/nv2a/GPUThread.cpp
-    src/nv2a/IndexBounds.cpp
-    src/nv2a/Kelvin.cpp
-    src/nv2a/MemoryWatch.cpp
-    src/nv2a/MethodDecoder.cpp
-    src/nv2a/PrimitiveAssembly.cpp
-    src/nv2a/ShaderCache.cpp
-    src/nv2a/TextureCache.cpp
-    src/nv2a/TextureFormat.cpp
-    src/nv2a/VertexCache.cpp
-    src/platform/AudioOutput.cpp
-    src/platform/Gamepads.cpp
     src/platform/Paths.cpp
     src/platform/Restart.cpp
     src/platform/SharedLibrary.cpp
     src/platform/ThreadLabels.cpp
-    src/platform/Window.cpp
-    src/render/DirectOutput.cpp
-    src/render/Renderer.cpp
     src/runtime/ModVersion.cpp
     src/runtime/Runtime.cpp
     src/runtime/RuntimePackage.cpp
-    src/support/ByteArena.cpp
-    src/render/RendererFactory.cpp
-    src/render/null/NullRenderer.cpp
-    src/render/vulkan/Pass.cpp
-    src/render/vulkan/Presentation.cpp
-    src/render/vulkan/VulkanLoader.cpp
-    src/render/vulkan/VulkanDraw.cpp
-    src/render/vulkan/VulkanRenderer.cpp
-    src/render/vulkan/VulkanPipelines.cpp
-    src/render/vulkan/VulkanResources.cpp
-    src/shader/nv2a/DisplayShaders.cpp
-    src/shader/nv2a/NativeShaders.cpp
-    src/shader/nv2a/FragmentShaderTranslator.cpp
-    src/shader/nv2a/GeneralShaders.cpp
-    src/shader/nv2a/SurfaceShaders.cpp
-    src/shader/nv2a/VertexShaderTranslator.cpp
-    src/shader/spirv/SPIRVBuilder.cpp
-    src/shader/spirv/ShaderWriter.cpp
-    src/xinput/XInput.cpp
 )
-
-# What differs between systems and processors, in a folder for each: Android takes its own
-# file where it has one, and posix's otherwise.
+add_library(bRunner::Core ALIAS bRunnerCore)
+set_property(TARGET bRunnerCore PROPERTY BRUNNER_VERSION "${PROJECT_VERSION}")
 if(WIN32)
-    set(RUNNER_PLATFORMS windows)
+    set(platforms windows)
 elseif(ANDROID)
-    set(RUNNER_PLATFORMS android posix)
-    target_sources(bRunnerObjects PRIVATE src/platform/android/BluetoothTriggers.cpp src/platform/android/Environment.cpp src/platform/android/Waydroid.cpp src/platform/android/GamePicker.cpp)
+    set(platforms android posix)
+    target_link_libraries(bRunnerCore PRIVATE log)
 else()
-    set(RUNNER_PLATFORMS posix)
+    set(platforms posix)
 endif()
-foreach(RUNNER_UNIT IN ITEMS platform/LogOutput platform/Paths platform/Restart platform/SharedLibrary platform/Terminal platform/ThreadName platform/VulkanLibrary)
-    get_filename_component(RUNNER_UNIT_FOLDER ${RUNNER_UNIT} DIRECTORY)
-    get_filename_component(RUNNER_UNIT_NAME ${RUNNER_UNIT} NAME)
-    foreach(RUNNER_PLATFORM IN LISTS RUNNER_PLATFORMS)
-        set(RUNNER_UNIT_SOURCE src/${RUNNER_UNIT_FOLDER}/${RUNNER_PLATFORM}/${RUNNER_UNIT_NAME}.cpp)
-        if(EXISTS ${PROJECT_SOURCE_DIR}/${RUNNER_UNIT_SOURCE})
-            target_sources(bRunnerObjects PRIVATE ${RUNNER_UNIT_SOURCE})
+foreach(unit LogOutput Paths Restart SharedLibrary Terminal ThreadName)
+    foreach(platform IN LISTS platforms)
+        set(source "src/platform/${platform}/${unit}.cpp")
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
+            target_sources(bRunnerCore PRIVATE "${source}")
             break()
         endif()
     endforeach()
 endforeach()
-# The processor bJIT translates for, amd64 or aarch64.
-target_sources(bRunnerObjects PRIVATE src/platform/${BJIT_HOST_ARCHITECTURE}/CPUFeatures.cpp src/nv2a/${BJIT_HOST_ARCHITECTURE}/ContentHash.cpp src/nv2a/${BJIT_HOST_ARCHITECTURE}/IndexBounds.cpp)
-target_include_directories(bRunnerObjects PUBLIC src "${PROJECT_SOURCE_DIR}/include")
-# The Khronos headers only; the Vulkan loader is opened at run time.
-target_include_directories(bRunnerObjects SYSTEM PUBLIC
-    vendor/Vulkan-Headers/include
-    vendor/SPIRV-Headers/include
-)
-target_link_libraries(bRunnerObjects PUBLIC bJIT::Shared bKRNL::Shared SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
-target_compile_definitions(bRunnerObjects PUBLIC RUNNER_BUILDING PRIVATE RUNNER_VERSION="${PROJECT_VERSION}")
-# Only what RUNNER_API marks is exported.
-set_target_properties(bRunnerObjects PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
-
-# bRunner's library: libbRunnerCore.so or bRunnerCore.dll, beside the executable. The runtime and mods
-# link it, and reach bRunner's parts through its public headers in include/runner.
-add_library(bRunnerCore SHARED $<TARGET_OBJECTS:bRunnerObjects>)
-add_library(bRunner::Core ALIAS bRunnerCore)
-target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_include_directories(bRunnerCore SYSTEM PUBLIC vendor/Vulkan-Headers/include vendor/SPIRV-Headers/include)
-target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared PRIVATE SDL3::SDL3-static nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
-set_target_properties(bRunnerCore PROPERTIES OUTPUT_NAME bRunnerCore)
-if(ANDROID)
-    # SDL's symbols stay its own but JNI_OnLoad, which registers its Java natives.
-    target_link_options(bRunnerCore PRIVATE "LINKER:--version-script=${PROJECT_SOURCE_DIR}/src/platform/android/libbRunnerCore.map" "LINKER:--no-undefined")
-    set_property(TARGET bRunnerCore APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/src/platform/android/libbRunnerCore.map")
-elseif(NOT WIN32)
-    # The static libraries' symbols, SDL's among them, stay its own.
+target_include_directories(bRunnerCore PUBLIC "${PROJECT_SOURCE_DIR}/include" PRIVATE src)
+target_link_libraries(bRunnerCore PUBLIC bJIT::Shared bKRNL::Shared PRIVATE nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
+target_compile_definitions(bRunnerCore PRIVATE RUNNER_BUILDING RUNNER_VERSION="${PROJECT_VERSION}" RUNNER_ARCHITECTURE="${BJIT_HOST_ARCHITECTURE}")
+target_compile_features(bRunnerCore PUBLIC cxx_std_23)
+set_target_properties(bRunnerCore PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+if(NOT WIN32)
     target_link_options(bRunnerCore PRIVATE "LINKER:--exclude-libs,ALL" "LINKER:--no-undefined")
 endif()
 
-# What the runtime and mods build against.
 add_library(bRunnerSDK INTERFACE)
 add_library(bRunner::SDK ALIAS bRunnerSDK)
 target_link_libraries(bRunnerSDK INTERFACE bRunnerCore)
 
-if(NOT MSVC)
-    # Vulkan structures are filled by name, leaving the rest zero, as they are meant to be.
-    set_source_files_properties(src/render/vulkan/VulkanDraw.cpp src/render/vulkan/VulkanPipelines.cpp src/render/vulkan/VulkanRenderer.cpp src/render/vulkan/VulkanResources.cpp PROPERTIES COMPILE_OPTIONS -Wno-missing-field-initializers)
-endif()
-
 if(NOT ANDROID)
-    target_sources(bRunnerObjects PRIVATE src/platform/GamePicker.cpp)
     configure_file(src/platform/brunner.png "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.png" COPYONLY)
 endif()
-add_executable(bRunner src/Main.cpp)
+add_executable(bRunner)
 target_link_libraries(bRunner PRIVATE bRunnerCore)
-target_include_directories(bRunner PRIVATE src)
 if(WIN32)
     enable_language(RC)
-    target_sources(bRunner PRIVATE src/platform/windows/Icon.rc)
+    target_sources(bRunner PRIVATE src/platform/windows/Main.cpp src/platform/windows/Icon.rc)
+    target_link_libraries(bRunner PRIVATE user32)
     target_include_directories(bRunner PRIVATE src/platform/windows)
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME bRunner)
     # A windowed program, which opens no console of its own, entered through main. Its
@@ -229,6 +120,7 @@ if(WIN32)
     set_target_properties(bRunner PROPERTIES WIN32_EXECUTABLE ON)
     target_link_options(bRunner PRIVATE /ENTRY:mainCRTStartup)
 else()
+    target_sources(bRunner PRIVATE src/Main.cpp)
     set_target_properties(bRunner PROPERTIES OUTPUT_NAME brunner)
 endif()
 
@@ -257,7 +149,7 @@ else()
     configure_file(cmake/launch/brunner.sh.in "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/brunner.sh" @ONLY FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 endif()
 
-foreach(target bRunnerObjects bRunnerCore bRunner)
+foreach(target bRunnerCore bRunner)
     target_compile_features(${target} PRIVATE cxx_std_23)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
     if(MSVC)
@@ -274,7 +166,7 @@ endif()
 
 # The runtime, built into the mods folder's bundled folder beside the executable; not where
 # the runtime's own build adds bRunner for its library.
-option(BRUNNER_BUILD_RUNTIME "Build the runtime from packages/bFoundry" ON)
+option(BRUNNER_BUILD_RUNTIME "Package the default runtime mod from packages/bFoundry" ON)
 if(BRUNNER_BUILD_RUNTIME)
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/packages/bFoundry/CMakeLists.txt")
         message(FATAL_ERROR "Missing packages/bFoundry. Run: git submodule update --init --recursive")
@@ -305,9 +197,6 @@ if(mod_sources)
     endforeach()
 endif()
 
-if(ANDROID)
-    include(cmake/android/Android.cmake)
-endif()
 
 if(BRUNNER_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL)
     add_test(NAME brunner-smoke COMMAND bRunner --version)

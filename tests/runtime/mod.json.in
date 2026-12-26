@@ -1,0 +1,12 @@
+{
+  "id": "test",
+  "uuid": "df5dd731-ff29-4c01-9df8-75b09b6cb0ae",
+  "version": "@version@",
+  "is_runtime": true,
+  "executables": {
+    "android": "@library@",
+    "linux": "@library@",
+    "linux-aarch64": "@library@",
+    "windows": "@library@"
+  }
+}

@@ -2,40 +2,61 @@
 
 #include <runner/Context.hpp>
 
-#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
+#include <memory>
+#include <string>
 
 namespace runner
 {
-    inline constexpr std::uint32_t RuntimeABIVersion = 1; ///< Version passed to the runtime's query entry point.
+    /// Version of the query table and session interface.
+    inline constexpr std::uint32_t RuntimeABIVersion = 2;
 
-    /// Functions a runtime supplies before any title thread starts.
-    ///
-    /// The selected package declares `is_runtime` and a library for this host in `executables`.
-    /// bRunner queries that library through RunnerQueryRuntime. The runtime loads the remaining mods.
+    /// One launch of a runtime mod. Constructed and destroyed by the runtime library.
+    class RuntimeSession
+    {
+    public:
+        virtual ~RuntimeSession() = default;
+
+        /// Validates private arguments and selects the title before any guest memory is allocated.
+        ///
+        /// @param launch Paths, build details and options for this invocation.
+        /// @return True to load the title, false for a user cancellation, or a diagnostic.
+        virtual std::expected<bool, std::string> Prepare(Launch& launch) = 0;
+
+        /// Owns execution, including services, callbacks, guest threads and their teardown.
+        ///
+        /// @param context Borrowed services. No reference to these may survive this call.
+        /// @return Process exit status after all title threads have stopped.
+        virtual int Run(Context& context) = 0;
+    };
+
+    /// Immutable callback table returned by a runtime mod.
     struct RuntimeModule
     {
-        std::uint32_t Version; ///< ABI implemented by this library.
-        std::uint32_t Size;    ///< Bytes available in the returned table, including this header.
-        /// Called once, before the title runs, with the context bRunner keeps until it exits. modsDirectory is
-        /// where mods are installed; ownDirectory is the runtime's package. Returns whether the runtime started.
-        bool (*Start)(runner::Context& runner, const std::filesystem::path& modsDirectory, const std::filesystem::path& ownDirectory);
-        /// Called once the title has stopped, before bRunner takes its parts down.
-        void (*Stop)();
+        std::uint32_t Version;        ///< RuntimeABIVersion supported by this library.
+        std::uint32_t Size;           ///< Byte size of this table.
+        std::uint32_t ContextVersion; ///< Required runner::Context layout.
 
-        /// Checks the table before calling into the runtime.
+        /// @return Usage text for this runtime's own command-line options.
+        std::string (*GetUsage)();
+
+        /// Verifies the package before claiming a session. Failed candidates can be unloaded.
         ///
-        /// @return True for a matching version, a complete table and both entry points.
+        /// @param directory Borrowed path to the candidate's package root.
+        /// @return New session or a reason to try another installed version.
+        std::expected<std::unique_ptr<RuntimeSession>, std::string> (*Create)(const std::filesystem::path& directory);
+
+        /// @return Whether the loader can call every required entry point safely.
         bool IsCompatible() const noexcept
         {
-            return Version == RuntimeABIVersion && Size >= sizeof(RuntimeModule) && Start && Stop;
+            return Version == RuntimeABIVersion && Size >= sizeof(RuntimeModule) && ContextVersion == Context::CurrentVersion && Create;
         }
     };
 
-    /// RunnerQueryRuntime: the runtime for version, or none where it supports no such version.
+    /// Entry point exported with C linkage by a runtime shared library.
     using QueryRuntime = const RuntimeModule* (*)(std::uint32_t version);
-
-    /// Export the loader resolves in the selected library.
+    /// Exact public name resolved by the native loader.
     inline constexpr const char* QueryRuntimeSymbol = "RunnerQueryRuntime";
 }

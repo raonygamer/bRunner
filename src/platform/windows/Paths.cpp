@@ -1,24 +1,20 @@
 #include <runner/platform/Paths.hpp>
 
-#include "platform/PathMoves.hpp"
+#include <string>
 
-#include <cstdlib>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 
 namespace runner::platform
 {
-    std::vector<std::filesystem::path> AdoptBlackoutData()
+    std::filesystem::path GetExecutablePath()
     {
-        std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moves;
-        // The hard disk's folder, and SDL's preferences folder, which holds the caches.
-        if (const char* localAppData = std::getenv("LOCALAPPDATA"))
-        {
-            moves.emplace_back(std::filesystem::path(localAppData) / "Blackout", std::filesystem::path(localAppData) / "bRunner");
-        }
-        if (const char* appData = std::getenv("APPDATA"))
-        {
-            moves.emplace_back(std::filesystem::path(appData) / "blackout", std::filesystem::path(appData) / "brunner");
-        }
-        return MoveFolders(moves);
+        std::wstring path(32768, wchar_t{});
+        const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+        if (!length || length == path.size())
+            return {};
+        path.resize(length);
+        return path;
     }
 
     std::filesystem::path GetPerfMapPath()

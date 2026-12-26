@@ -125,13 +125,24 @@ namespace runner::runtime
             std::error_code error;
             for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
             {
-                if (entry->path() == bundled || !entry->is_directory())
+                try
                 {
-                    continue;
+                    if (entry->path() == bundled || !entry->is_directory())
+                    {
+                        continue;
+                    }
+                    if (std::optional<RuntimePackage> package = ReadPackage(entry->path(), root == bundled))
+                    {
+                        runtimes[{ package->ID, package->UUID }].push_back(std::move(*package));
+                    }
                 }
-                if (std::optional<RuntimePackage> package = ReadPackage(entry->path(), root == bundled))
+                catch (const nlohmann::json::exception& invalid)
                 {
-                    runtimes[{ package->ID, package->UUID }].push_back(std::move(*package));
+                    LogLine("mods: {}: invalid manifest: {}", entry->path().string(), invalid.what());
+                }
+                catch (const fs::filesystem_error& unavailable)
+                {
+                    LogLine("mods: {}", unavailable.what());
                 }
             }
         }

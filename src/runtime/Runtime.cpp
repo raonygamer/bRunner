@@ -1,54 +1,71 @@
-#include "runtime/Runtime.hpp"
+#include <runner/runtime/Runtime.hpp>
 
 #include <runner/Log.hpp>
-#include <runner/platform/SharedLibrary.hpp>
-#include <runner/runtime/RuntimePackage.hpp>
 
+#include <exception>
+#include <format>
 #include <utility>
 
 namespace runner::runtime
 {
-    std::optional<Runtime> Runtime::Start(runner::Context& runner)
-    {
-        for (const RuntimePackage& package : RuntimePackage::Find(runner.Options.Mods))
-        {
-            auto library = platform::SharedLibrary::Open(package.Library);
-            if (!library)
-            {
-                LogLine("mods: runtime {} {} load failed: {}", package.ID, package.VersionText, library.error());
-                continue;
-            }
-            const auto query = library->FindFunction<QueryRuntime>(QueryRuntimeSymbol);
-            const RuntimeModule* module = query ? query(RuntimeABIVersion) : nullptr;
-            if (!module || !module->IsCompatible())
-            {
-                LogLine("mods: runtime {} {} incompatible with this bRunner", package.ID, package.VersionText);
-                continue;
-            }
-            // From Start on, its hooks and the mods it loads may run from the library.
-            library->Keep();
-            if (!module->Start(runner, runner.Options.Mods, package.Directory))
-            {
-                LogLine("mods: runtime {} {} start failed", package.ID, package.VersionText);
-                continue;
-            }
-            LogLine("mods: runtime {} {}{}", package.ID, package.VersionText, package.Bundled ? " (bundled)" : "");
-            return Runtime(*module);
-        }
-        LogLine("mods: no runtime in {}; running without fixes and mods", runner.Options.Mods.string());
-        return std::nullopt;
-    }
-
-    Runtime::Runtime(Runtime&& other) noexcept :
-        module(std::exchange(other.module, nullptr))
+    Runtime::Runtime(RuntimePackage selected, platform::SharedLibrary loaded, const RuntimeModule& table, std::unique_ptr<RuntimeSession> instance) :
+        package(std::move(selected)),
+        library(std::move(loaded)),
+        module(table),
+        session(std::move(instance))
     {
     }
 
-    Runtime::~Runtime()
+    std::expected<Runtime, std::string> Runtime::Open(const std::filesystem::path& mods)
     {
-        if (module)
+        for (auto& candidate : RuntimePackage::Find(mods))
         {
-            module->Stop();
+            auto loaded = platform::SharedLibrary::Open(candidate.Library);
+            if (!loaded)
+            {
+                LogLine("mods: runtime {} {} load failed: {}", candidate.ID, candidate.VersionText, loaded.error());
+                continue;
+            }
+            try
+            {
+                const auto query = loaded->FindFunction<QueryRuntime>(QueryRuntimeSymbol);
+                const RuntimeModule* table = query ? query(RuntimeABIVersion) : nullptr;
+                if (!table || !table->IsCompatible())
+                {
+                    LogLine("mods: runtime {} {} requires a different runner ABI", candidate.ID, candidate.VersionText);
+                    continue;
+                }
+                auto instance = table->Create(candidate.Directory);
+                if (!instance || !*instance)
+                {
+                    LogLine("mods: runtime {} {} rejected: {}", candidate.ID, candidate.VersionText, instance ? "no session" : instance.error());
+                    continue;
+                }
+                return Runtime(std::move(candidate), std::move(*loaded), *table, std::move(*instance));
+            }
+            catch (const std::exception& error)
+            {
+                LogLine("mods: runtime {} {} rejected: {}", candidate.ID, candidate.VersionText, error.what());
+            }
         }
+        return std::unexpected(std::format("No compatible runtime in {} or its bundled folder. Install a runtime mod for {} (runtime ABI {}, context {}).", mods.string(), platform::SharedLibrary::GetSystemName(), RuntimeABIVersion, Context::CurrentVersion));
+    }
+
+    std::string Runtime::GetUsage() const
+    {
+        return module.GetUsage ? module.GetUsage() : std::string{};
+    }
+
+    std::expected<bool, std::string> Runtime::Prepare(Launch& launch)
+    {
+        return session->Prepare(launch);
+    }
+
+    int Runtime::Run(Context& context)
+    {
+        // Guest hooks and callbacks from loaded mods can still be referenced during
+        // kernel and machine teardown. Keep only the runtime that actually ran.
+        library.Keep();
+        return session->Run(context);
     }
 }

@@ -53,6 +53,8 @@ namespace runner::tests
             install(mods / "bundled/current", "1.0.10");
             install(mods / "external", "1.0.10");
             install(mods / "new", "1.0.11");
+            fs::create_directory(mods / "broken");
+            std::ofstream(mods / "broken/mod.json") << R"({"is_runtime":"yes"})";
             const auto found = runtime::RuntimePackage::Find(mods);
             RUNNER_CHECK(found.size() == 4);
             if (found.size() == 4)
