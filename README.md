@@ -92,7 +92,7 @@ With Doxygen installed, `ctest --preset linux-debug -L docs` checks the runner a
 ### Needs
 
 - CMake 3.25, Ninja and GCC 14 or newer.
-- Initialize submodules recursively. bFoundry carries SDL3 and the Khronos headers. On Linux, SDL3 needs the X11 or Wayland development headers to open a window. Building bFoundry also needs the libcurl headers (`libcurl4-openssl-dev` on Ubuntu).
+- Initialize submodules recursively. bFoundry carries SDL3 and the Khronos headers. On Linux, SDL3 needs the X11 or Wayland development headers to open a window. Building bFoundry also needs the libcurl and OpenSSL headers (`libcurl4-openssl-dev` and `libssl-dev` on Ubuntu).
 - At run time, not the SDK: a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. bFoundry uses graphics pipeline libraries with fast linking where the driver has them.
 
 ### Windows
@@ -159,6 +159,7 @@ bJIT and bKRNL are built as shared libraries, which bRunner loads from its own f
 | --- | --- | --- |
 | bRunner | `brunner`, `libbRunnerCore.so` | `bRunner.exe`, `bRunnerCore.dll` |
 | bJIT and bKRNL | `libbJIT.so`, `libbKRNL.so` | `bJIT.dll`, `bKRNL.dll` |
+| Supporting libraries | `libasmjit.so`, `libZydis.so`, `libZycore.so`, `libminiz.so` | `asmjit.dll`, `Zydis.dll`, `Zycore.dll`, `miniz.dll` |
 
 The runtime is built into `mods/bundled/bfoundry@<version>` beside the executable: copy the `mods` folder too. Builds of earlier versions stay beside it, and bRunner loads the newest compatible runtime. Keep the matching shared SDL library beside the runtime on desktop.
 
@@ -169,6 +170,14 @@ out/build/linux-release/bin/brunner [--option=value ...] [game]
 ```
 
 On Windows the executable is `bRunner.exe`.
+
+### Updating bRunner
+
+After Press Start, bFoundry checks [GitHub Releases](https://github.com/raonygamer/bRunner/releases/latest) for a newer stable build. **Not Now** dismisses the offer for this run. **Skip This Version** suppresses just that release. **Don't Show Again** turns off startup checks. Change **bRunner Updates** or choose **Check for Updates** in **Options → General** on the title screen.
+
+**Update Now** downloads the desktop ZIP or Android APK and checks its size and SHA-256 against the GitHub release. Desktop updates replace the runner and install the matching bundled runtime, then relaunch. Keep the default `mods` folder beside the executable for in-place updates. For a custom layout, use **View on GitHub** and install manually. Android asks for permission to install from bRunner and confirms the APK through the system installer.
+
+Updates leave your game, saves, settings and separately installed mods in place. Use the MODS browser for individual mod updates.
 
 ### The game
 
@@ -290,13 +299,13 @@ Use `-DBRUNNER_BUILD_RUNTIME=OFF` to build the core without bFoundry or SDL. Mod
 Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.0.469 --output out/publish \
+python3 tools/package-release.py --version 1.1.2 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
 ```
 
-The desktop archives include bFoundry under `mods/bundled/`. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
+The desktop ZIPs and Linux tarball include bFoundry under `mods/bundled/`. Publish the ZIPs alongside the tarball for in-game updates. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
 
 The co-op pack contains bFoundry, bGraphics, bMultiplayer and Gameplay+. Gameplay+ requires bMultiplayer even for solo play. Use the same pack on every machine. bAudio remains a separate download.
 

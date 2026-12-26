@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Native bootstrap for an Xbox title and its selected runtime.
-project(bRunner VERSION 1.1.1 LANGUAGES C CXX)
+project(bRunner VERSION 1.1.2 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")

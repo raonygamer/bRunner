@@ -8,8 +8,14 @@ namespace runner::platform
 {
     std::filesystem::path GetExecutablePath()
     {
-        std::error_code error;
-        return std::filesystem::read_symlink("/proc/self/exe", error);
+        // A deployment can replace the executable while a runtime is running.
+        // Keep the launch path, even if /proc/self/exe later names a moved inode.
+        static const auto Executable = []
+        {
+            std::error_code error;
+            return std::filesystem::read_symlink("/proc/self/exe", error);
+        }();
+        return Executable;
     }
 
     std::filesystem::path GetPerfMapPath()

@@ -188,9 +188,10 @@ def desktop(system, binaries, staging, runtime, output, version):
             shutil.copy2(source, dest)
     if not windows and (staging / "gcc").is_dir():
         shutil.copytree(staging / "gcc", folder, dirs_exist_ok=True)
-    if windows:
-        zip_tree(folder, output / (name + ".zip"))
-    else:
+    # Both desktop installers use the same seekable archive. Keep the tarball
+    # for Linux users who unpack the distribution with executable modes intact.
+    zip_tree(folder, output / (name + ".zip"))
+    if not windows:
         with tarfile.open(output / (name + ".tar.gz"), "w:gz", compresslevel=5) as archive:
             archive.add(folder, arcname=name)
 
