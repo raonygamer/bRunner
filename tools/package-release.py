@@ -18,6 +18,7 @@ TARGETS = {"linux": "linux/amd64", "windows": "windows/amd64", "android": "andro
 PACK = json.loads((ROOT / "tools/ci/pack.json").read_text())
 PLAYER_FILES = {"settings.json", "enabled.json", "session.json", "profile"}
 EXCLUDED_SUFFIXES = {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"}
+DIRECT_ASSET_SIZE = 1024 * 1024
 LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore", "miniz")
 LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "json/LICENSE.MIT", "miniz/LICENSE",
             "bJIT/vendor/asmjit/LICENSE.md", "bJIT/vendor/zydis/LICENSE",
@@ -129,7 +130,7 @@ def published_mod(published, mod, source, runtime_api):
 
 
 def write_aligned(archive, source, name):
-    """Android's linker maps libraries by absolute page offset, even inside a .bpack."""
+    """Keep direct ranges page-aligned through both layers of the pack."""
     entry = zipfile.ZipInfo.from_file(source, name)
     # A ZIP64 local header has a second extra field for the two 64-bit sizes.
     header = 30 + len(name.encode("utf-8")) + (20 if entry.file_size * 1.05 > zipfile.ZIP64_LIMIT else 0)
@@ -154,11 +155,15 @@ def mod_pack(published, destination, runtime_api):
 
 
 def zip_tree(folder, destination):
+    package = destination.suffix == ".bmod"
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         for file in sorted(folder.rglob("*")):
             if file.is_file():
                 relative = file.relative_to(folder)
-                if relative.parts[:3] == ("lib", "android", "aarch64") and file.suffix == ".so":
+                library = relative.parts[:3] == ("lib", "android", "aarch64") and file.suffix == ".so"
+                # Seeking in a deflated member can require decoding it again from byte zero.
+                direct = package and relative.parts[0] == "assets" and file.stat().st_size >= DIRECT_ASSET_SIZE
+                if library or direct:
                     write_aligned(archive, file, relative.as_posix())
                 else:
                     archive.write(file, relative)

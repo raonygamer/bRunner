@@ -283,6 +283,8 @@ The mods folder accepts `.bmod` files, `.bpack` collections and loose package fo
 
 Put trusted `.bmod` and `.bpack` files directly in the mods folder. Both can contain a runtime. The loader reads ZIP directories on startup and opens members on demand. Loose packages with a `mod.json` still work. **Mods → Installed → Import** validates the archive before installing a copy. Keep a pack intact while the game runs.
 
+The release packager stores each nested `.bmod`, Android shared library and file of at least 1 MiB under `assets/` on a 16 KiB boundary without compression. These entries support direct reads at any offset. Smaller assets use Deflate. A backward seek in a compressed entry can require decoding it again from the start.
+
 bRunner loads the runtime identified by `is_runtime`. Among the runtimes in `mods` and `mods/bundled`, it tries the newest version first and prefers external copies on ties. If a runtime fails to load, bRunner tries the next candidate. The `enabled.json` file stores only mod enablement by UUID. The [runtime](https://github.com/raonygamer/bFoundry#mods) loads the remaining packages.
 
 ### Runtime API

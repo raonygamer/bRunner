@@ -107,6 +107,24 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(archive.getinfo(name).compress_type, zipfile.ZIP_DEFLATED)
                 self.assertEqual(archive.read(name), bytes(16320))
 
+    def test_direct_asset_ranges(self):
+        root = self.root / "tree"
+        (root / "assets").mkdir(parents=True)
+        limit = release["DIRECT_ASSET_SIZE"]
+        for name, size in (("assets/small", limit - 1), ("assets/map", limit), ("assets/model", limit + 1),
+                           ("other", limit)):
+            (root / name).write_bytes(bytes(size))
+        for extension in ("bmod", "zip"):
+            output = self.root / f"test.{extension}"
+            release["zip_tree"](root, output)
+            with zipfile.ZipFile(output) as archive:
+                for name in ("assets/small", "assets/map", "assets/model", "other"):
+                    if extension == "bmod" and name in ("assets/map", "assets/model"):
+                        self.check_alignment(archive, name)
+                    else:
+                        self.assertEqual(archive.getinfo(name).compress_type, zipfile.ZIP_DEFLATED)
+                    self.assertEqual(archive.read(name), (root / name).read_bytes())
+
     def test_reject_incomplete_or_mismatched_pack(self):
         output = self.root / "release.bpack"
         for mod in bundle.PACK:
