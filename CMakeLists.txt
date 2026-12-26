@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # bRunner runs BLACK (2006, original Xbox) by translating its code at run time with bJIT.
-project(bRunner VERSION 1.0.470 LANGUAGES C CXX)
+project(bRunner VERSION 1.0.471 LANGUAGES C CXX)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
@@ -255,13 +255,18 @@ foreach(target bRunnerObjects bRunnerCore bRunner)
     endif()
 endforeach()
 
-# Release builds are what ships beside the game, so only debug builds have the tests.
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+# When consumed as an SDK the top-level project decides which tests to link.
+if(PROJECT_IS_TOP_LEVEL AND CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(BRUNNER_BUILD_TESTS_DEFAULT ON)
 else()
     set(BRUNNER_BUILD_TESTS_DEFAULT OFF)
 endif()
 option(BRUNNER_BUILD_TESTS "Build and register bRunner's tests" ${BRUNNER_BUILD_TESTS_DEFAULT})
+
+include(cmake/Tests.cmake)
+if(BRUNNER_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL)
+    add_subdirectory(tests)
+endif()
 
 # The runtime, built into the mods folder's bundled folder beside the executable; not where
 # the runtime's own build adds bRunner for its library.
@@ -300,9 +305,8 @@ if(ANDROID)
     include(cmake/android/Android.cmake)
 endif()
 
-if(BRUNNER_BUILD_TESTS)
+if(BRUNNER_BUILD_TESTS AND PROJECT_IS_TOP_LEVEL)
     add_test(NAME brunner-smoke COMMAND bRunner --version)
-    add_subdirectory(tests)
 
     find_program(BRUNNER_BASH NAMES bash)
     if(BRUNNER_BASH)

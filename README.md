@@ -72,13 +72,18 @@ cmake --preset linux-release
 cmake --build --preset linux-release
 ```
 
-Release builds are what goes beside the game, so only debug builds have the tests. `-DBRUNNER_BUILD_TESTS=ON` adds them to any build:
+Debug builds enable native tests by default. Use `-DBRUNNER_BUILD_TESTS=ON` to include them in a Release build. The test executable lives in the build tree under `tests/`, separate from the game.
 
 ```sh
 cmake --preset linux-debug
 cmake --build --preset linux-debug
+out/build/linux-debug/tests/brunner-tests --list
+out/build/linux-debug/tests/brunner-tests --suite brunner
+out/build/linux-debug/tests/brunner-tests --filter shader
 ctest --preset linux-debug
 ```
+
+Run `brunner-tests` without arguments to run every linked test. `--suite` matches a suite name exactly. `--filter` matches part of a name or description. Pass `--` followed by arguments to supply a different data file to one test that takes arguments. Unmatched selectors and invalid arguments return status 2. A test failure returns 1. CTest also runs the smoke, formatting and documentation checks.
 
 With Doxygen installed, `ctest --preset linux-debug -L docs` checks the runner and, when enabled, bFoundry. Each project writes its API reference to `out/docs/html/index.html` and diagnostics to `out/docs/warnings.txt`.
 

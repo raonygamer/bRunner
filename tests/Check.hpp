@@ -1,19 +1,19 @@
 #pragma once
 
-#include <functional>
-#include <source_location>
-#include <string_view>
+#include <runner/tests/Suite.hpp>
+
+#include <utility>
 
 namespace runner::tests
 {
-    void Check(bool condition, std::string_view expression, std::source_location location = std::source_location::current());
-    int GetFailures() noexcept;
-
-    // Registers a test at static initialization; Main runs them in order.
-    struct TestCase
+    /// Registers a case in the runner suite.
+    struct TestCase : Suite
     {
-        TestCase(std::string_view name, std::function<void()> body);
+        /// @param name Case description.
+        /// @param body Checks to run.
+        TestCase(std::string_view name, std::function<void()> body) :
+            Suite("brunner", name, std::move(body))
+        {
+        }
     };
 }
-
-#define RUNNER_CHECK(condition) ::runner::tests::Check(static_cast<bool>(condition), #condition)
