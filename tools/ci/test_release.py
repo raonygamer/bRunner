@@ -58,7 +58,7 @@ class ReleaseTests(unittest.TestCase):
         archive = self.root / f"{mod}-1.2.3.bmod"
         paths = {name: f"lib/{abi}/test" for name, abi in release["TARGETS"].items()}
         manifest = {"id": mod, "version": "1.2.3", "executables": paths, "uuid": bundle.PACK[mod]["uuid"],
-                    "is_runtime": mod == "bfoundry", **overrides}
+                    "is_runtime": mod == "bfoundry", "api_version": 64, **overrides}
         with zipfile.ZipFile(archive, "w") as package:
             package.writestr("mod.json", json.dumps(manifest))
             package.writestr("licenses/notice.txt", "test")
@@ -76,7 +76,7 @@ class ReleaseTests(unittest.TestCase):
         archives = [self.make_mod(mod) for mod in mods]
         (self.root / "baudio-1.2.3.bmod").touch()
         output = self.root / "release.bpack"
-        release["mod_pack"](self.root, output)
+        release["mod_pack"](self.root, output, 64)
         with zipfile.ZipFile(output) as pack:
             self.assertCountEqual(pack.namelist(), [item.name for item in archives])
             for item in archives:
@@ -113,22 +113,39 @@ class ReleaseTests(unittest.TestCase):
             if mod != "bfoundry":
                 self.make_mod(mod)
         with self.assertRaises(ValueError):
-            release["mod_pack"](self.root, output)
+            release["mod_pack"](self.root, output, 64)
         for change in ({"uuid": "wrong"}, {"version": "1.2.4"}, {"is_runtime": False}):
             self.make_mod("bfoundry", **change)
             with self.assertRaises(ValueError):
-                release["mod_pack"](self.root, output)
+                release["mod_pack"](self.root, output, 64)
         self.make_mod("bfoundry")
         (self.root / "bmultiplayer-1.2.2.bmod").touch()
         with self.assertRaises(ValueError):
-            release["mod_pack"](self.root, output)
+            release["mod_pack"](self.root, output, 64)
         self.assertFalse(output.exists())
+
+    def test_check_every_mod_against_bundled_runtime(self):
+        output = self.root / "release.bpack"
+        for mod in bundle.PACK:
+            self.make_mod(mod)
+        for api in (None, 0, True, "64"):
+            with self.subTest(bundled=api), self.assertRaisesRegex(ValueError, "bundled runtime"):
+                release["mod_pack"](self.root, output, api)
+        for mod in bundle.PACK:
+            for api in (62, 65, 64.0, "64", None):
+                self.make_mod(mod, api_version=api)
+                with self.subTest(mod=mod, api=api), self.assertRaisesRegex(ValueError, f"{mod}.*requires API 64"):
+                    release["mod_pack"](self.root, output, 64)
+                self.assertFalse(output.exists())
+            self.make_mod(mod, declared_dependencies=["unavailable-library"])
+        release["mod_pack"](self.root, output, 64)
+        self.assertTrue(output.is_file())
 
     def test_reject_player_data(self):
         with zipfile.ZipFile(self.archive, "a") as package:
             package.writestr("assets/session.json", "{}")
         with self.assertRaisesRegex(ValueError, "Unexpected entry"):
-            release["published_mod"](self.root, "bmultiplayer", bundle.PACK["bmultiplayer"])
+            release["published_mod"](self.root, "bmultiplayer", bundle.PACK["bmultiplayer"], 64)
 
     @patch("bundle.subprocess.check_output", return_value="v1.2.3\n")
     @patch("bundle.subprocess.run")

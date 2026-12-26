@@ -94,7 +94,7 @@ def assemble(roots, name, staging, *, native_shaders=False):
     return manifest
 
 
-def published_mod(published, mod, source):
+def published_mod(published, mod, source, runtime_api):
     archives = list(published.glob(mod + "-*.bmod"))
     if len(archives) != 1:
         raise ValueError(f"Expected one published {mod} archive, found {len(archives)}")
@@ -110,6 +110,9 @@ def published_mod(published, mod, source):
                 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
                 or archive.name != f"{mod}-{version}.bmod"):
             raise ValueError(f"Unexpected mod identity in {archive}")
+        api = manifest.get("api_version")
+        if type(api) is not int or api != runtime_api:
+            raise ValueError(f"{archive.name} declares mod API {api!r}. The bundled runtime requires API {runtime_api}.")
         for system, abi in TARGETS.items():
             path = manifest["executables"][system]
             if Path(path).parent != Path("lib") / abi:
@@ -140,9 +143,11 @@ def write_aligned(archive, source, name):
         shutil.copyfileobj(src, dst, 1024 * 1024)
 
 
-def mod_pack(published, destination):
+def mod_pack(published, destination, runtime_api):
     """Preserve the released files and their checksums in a separate, opt-in pack."""
-    archives = [published_mod(published, mod, source) for mod, source in PACK.items()]
+    if type(runtime_api) is not int or runtime_api < 1:
+        raise ValueError("The bundled runtime must declare a positive integer mod API version")
+    archives = [published_mod(published, mod, source, runtime_api) for mod, source in PACK.items()]
     with zipfile.ZipFile(destination, "x", zipfile.ZIP_STORED) as pack:
         for archive in archives:
             write_aligned(pack, archive, archive.name)
@@ -238,7 +243,7 @@ def main():
         runner = output / "bRunner"
         runner.mkdir()
         if args.published_mods:
-            mod_pack(args.published_mods, runner / f"bRunner-{args.version}-mods.bpack")
+            mod_pack(args.published_mods, runner / f"bRunner-{args.version}-mods.bpack", manifest.get("api_version"))
         for platform in ("linux", "windows"):
             desktop(platform, getattr(args, platform + "_bin"), staging, manifest, runner, args.version)
         with zipfile.ZipFile(args.apk) as apk:

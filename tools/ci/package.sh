@@ -5,8 +5,13 @@ args=(--linux native-linux/mods --windows native-windows/mods --android native-a
 if [[ "$PROJECT" == bRunner ]]; then
     version=$(sed -nE 's/^project\(bRunner VERSION ([0-9.]+) .*/\1/p' sdk/CMakeLists.txt)
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-    python3 sdk/tools/ci/bundle.py published
-    python3 sdk/tools/package-release.py "${args[@]}" --version "$version" --published-mods published \
+    # Development builds can advance the mod ABI before the corresponding releases exist.
+    # Require the real, matching pack both when validating a release PR and when publishing.
+    if [[ "${GITHUB_BASE_REF:-}" == main || "$GITHUB_REF" == refs/heads/main ]]; then
+        python3 sdk/tools/ci/bundle.py published
+        args+=(--published-mods published)
+    fi
+    python3 sdk/tools/package-release.py "${args[@]}" --version "$version" \
         --linux-bin native-linux/bin --windows-bin native-windows/bin --apk native-android/bRunner.apk
     (cd output/bRunner && sha256sum -c SHA256SUMS)
     mv output/bRunner dist

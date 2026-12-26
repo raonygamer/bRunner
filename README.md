@@ -26,7 +26,7 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 ### Platforms
 
 - **Linux** is where bRunner is developed and tested.
-- **Windows** builds are cross-compiled from Linux. Their tests run under Wine, which serves only as a test harness; the game itself has run on Windows.
+- **Windows** builds run on native Windows CI, including the updater and restart tests. You can also cross-compile them from Linux.
 - **Android** builds run on AArch64, through bJIT's AArch64 backend. The current backend emits NEON and supports Magnum and native translation rules. The earlier phone measurements predate this backend.
 
 ### Known gaps
@@ -134,7 +134,7 @@ For PC-generated caches, choose **Import Preset** in **Display → Graphics → 
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-Update to bRunner 1.0.469 or newer before installing the co-op pack. It includes support for packs containing bFoundry on Android media storage and ships with bFoundry 1.1.370 for in-game imports.
+Use the APK and co-op pack from the same release. This branch uses runtime ABI 3 and mod API 64. The pack from bRunner 1.0.469 uses mod API 62.
 
 On the phone:
 
@@ -264,7 +264,7 @@ The Vulkan backend's checks are environment variables:
 
 ### Campaign co-op
 
-1. Install [bRunner 1.0.469 or newer](https://github.com/raonygamer/bRunner/releases/latest) on each machine. bGraphics needs a graphics interface missing from 1.0.453. Keep your game, saves and settings.
+1. Install the same [bRunner release](https://github.com/raonygamer/bRunner/releases/latest) on each machine. Keep your game, saves and settings. For development builds, use matching builds of bFoundry and the mods.
 2. Choose **Mods → Installed → Import**, select the separate `.bpack` from the same release and restart. The pack includes bFoundry, bGraphics, bMultiplayer and Gameplay+. Use the same mod versions and the same regional edition of BLACK on each machine.
 3. On a trusted LAN, open **Multiplayer** below **Continue Game**. Choose **Create Server** on one machine and **Join Server** on the others. If the room does not appear, use **Direct Connect** with the host's IPv4 address and port.
 
@@ -296,6 +296,8 @@ bRunner mounts the image, loads its executable with bJIT and attaches bKRNL. The
 Use `-DBRUNNER_BUILD_RUNTIME=OFF` to build the core without bFoundry or SDL. Mods can link `bRunner::SDK`, `bJIT::Shared`, `bKRNL::Shared` and other libraries they need. These three core libraries never link back to a mod. See the [bFoundry host API](https://github.com/raonygamer/bFoundry/blob/dev/docs/host.md) for the renderer, input and sound services.
 
 `bRunner::SDK` exports the headers under [include/runner](include/runner) and links the application's shared libraries. Use [Archive](include/runner/package/Archive.hpp) for directory entries, offsets and shared read budgets. A decoder obtained from `Archive::GetReader` borrows the archive index, so keep the archive alive while reading. The SDK supplies the matching miniz headers and library.
+
+After adding the corresponding projects to the build, a mod can link `bFoundry::SDK`, `bMultiplayer::SDK`, `GameplayEnhancements::SDK`, `bGraphics::SDK` or `bAudio::SDK`. Declare each mod you link in `dependencies` so bFoundry loads it first. Library labels in `declared_dependencies` only appear in the menu.
 
 ## Release packaging
 
