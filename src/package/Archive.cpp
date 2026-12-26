@@ -228,7 +228,7 @@ namespace runner::package
         for (auto it = entries.upper_bound(folder); it != entries.end(); ++it)
         {
             const auto& path = it->first;
-            if (!std::ranges::starts_with(path, folder))
+            if (std::mismatch(folder.begin(), folder.end(), path.begin(), path.end()).first != folder.end())
                 break;
             if (path.parent_path() == folder)
                 children.push_back(path);
