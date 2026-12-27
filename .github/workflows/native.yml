@@ -85,6 +85,11 @@ jobs:
           $install = Start-Process .\VulkanSDK.exe -ArgumentList "--root $root --accept-licenses --default-answer --confirm-command install" -Wait -PassThru
           if ($install.ExitCode) { throw 'Vulkan SDK installation failed' }
           "VULKAN_SDK=$root" >> $env:GITHUB_ENV
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build tools for bFoundry transport security
+        run: python -m pip install jinja2==3.1.6 jsonschema==4.26.0
       - name: Set up compiler cache
         id: compiler
         run: bash sdk/tools/ci/cache.sh

@@ -66,6 +66,9 @@ Linux:
 
 ```sh
 git submodule update --init --recursive
+python3 -m venv out/build-tools
+. out/build-tools/bin/activate
+python -m pip install jinja2==3.1.6 jsonschema==4.26.0
 cmake --preset linux-release
 cmake --build --preset linux-release
 ```
@@ -92,6 +95,7 @@ With Doxygen installed, `ctest --preset linux-debug -L docs` checks the runner a
 ### Needs
 
 - CMake 3.25, Ninja and GCC 14 or newer.
+- Python 3 with Jinja2 and jsonschema on the build host for bFoundry’s Mbed TLS tables. Activate the same environment when configuring for Windows or Android. Players need no Python installation.
 - Initialize submodules recursively. bFoundry carries SDL3 and the Khronos headers. On Linux, SDL3 needs the X11 or Wayland development headers to open a window. Building bFoundry also needs the libcurl and OpenSSL headers (`libcurl4-openssl-dev` and `libssl-dev` on Ubuntu).
 - At run time, not the SDK: a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. bFoundry uses graphics pipeline libraries with fast linking where the driver has them.
 
