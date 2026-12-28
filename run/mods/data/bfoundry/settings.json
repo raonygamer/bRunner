@@ -5,8 +5,8 @@
     },
     "audio": {
         "audio_output": 1,
-        "music_volume": 40,
-        "sfx_volume": 50
+        "music_volume": 60,
+        "sfx_volume": 70
     },
     "cinematics": {
         "fmv_scale": 0,
@@ -44,7 +44,7 @@
         "color_depth": 16,
         "display_mode": "fullscreen",
         "fov": 70,
-        "fps_cap": 0,
+        "fps_cap": 120,
         "hdr_output": true,
         "height": 0,
         "monitor": "LG Electronics LG ULTRAGEAR 509AZVNJA951 (DP-1)",
@@ -97,10 +97,10 @@
     "interface": {
         "animation_speed": 2,
         "colour_blind": 0,
-        "control_overlay": true,
+        "control_overlay": false,
         "fps_counter": true,
         "fps_scale": 150,
-        "frame_statistics": true,
+        "frame_statistics": false,
         "menu_animations": true,
         "menu_apply_key": "F",
         "menu_defaults_key": "R",
