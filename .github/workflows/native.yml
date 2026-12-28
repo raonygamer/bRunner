@@ -6,10 +6,6 @@ on:
         description: Exact bRunner revision for a standalone mod build
         type: string
         required: true
-      multiplayer:
-        description: Exact bMultiplayer revision required by Gameplay+
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -44,14 +40,6 @@ jobs:
         with:
           path: source
           submodules: recursive
-          persist-credentials: false
-      - name: Check out the campaign SDK
-        if: env.PROJECT == 'gameplay-enhancements' && inputs.multiplayer != ''
-        uses: actions/checkout@v4
-        with:
-          repository: raonygamer/bMultiplayer
-          ref: ${{ inputs.multiplayer }}
-          path: bMultiplayer
           persist-credentials: false
       - name: Use the runtime under test
         if: env.PROJECT == 'bFoundry'

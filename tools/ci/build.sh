@@ -8,11 +8,7 @@ case "$PROJECT" in
     bRunner|bFoundry) source=sdk ;;
     bGraphics|bAudio|bMultiplayer|gameplay-enhancements)
         source=source
-        options+=("-DBRUNNER_SOURCE_DIR=$PWD/sdk")
-        if [[ "$PROJECT" == gameplay-enhancements ]]; then
-            test -f bMultiplayer/CMakeLists.txt
-            options+=("-DBMULTIPLAYER_SOURCE_DIR=$PWD/bMultiplayer")
-        fi ;;
+        options+=("-DBRUNNER_SOURCE_DIR=$PWD/sdk") ;;
     *) exit 2 ;;
 esac
 case "$BUILD_PLATFORM" in
@@ -68,6 +64,5 @@ case "$PROJECT" in
     bFoundry) ;;
     *)
         rm -rf staged/mods/bundled
-        if [[ "$PROJECT" == gameplay-enhancements ]]; then rm -rf staged/mods/bmultiplayer; fi
         if [[ "$PROJECT" == bGraphics ]]; then rm -rf staged/mods/bgraphics/assets/textures; fi ;;
 esac
