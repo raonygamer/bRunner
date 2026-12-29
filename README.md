@@ -310,7 +310,7 @@ After adding the corresponding projects to the build, a mod can link `bFoundry::
 Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.1.4 --output out/publish \
+python3 tools/package-release.py --version 1.1.5 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
@@ -318,7 +318,7 @@ python3 tools/package-release.py --version 1.1.4 --output out/publish \
 
 The desktop ZIPs and Linux tarball include bFoundry under `mods/bundled/`. Publish the ZIPs alongside the tarball for in-game updates. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
 
-The co-op pack contains bFoundry, bGraphics, bMultiplayer and Gameplay+. From version 0.8.82, Gameplay+ also works with bFoundry alone. For co-op, use matching versions of all enabled mods on every machine. bAudio remains a separate download.
+The co-op pack contains bFoundry, bGraphics, bMultiplayer and Gameplay+. Gameplay+ also works with bFoundry alone. For co-op, use matching versions of bRunner, bFoundry and all enabled mods on every machine.
 
 Run `python3 tools/ci/bundle.py published` to fetch the latest release of each mod in [the pack list](tools/ci/pack.json) and check its SHA-256. Pass `--published-mods published` to the packaging command to include the original archives in a separate `.bpack`. Each mod repository uses `--mod <id>` with its Linux, Windows and Android build roots to produce one universal `.bmod`. The manifest points to the native libraries under `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`.
 
