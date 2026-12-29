@@ -4,11 +4,11 @@ Launch bRunner with `--debugger` to instrument guest instructions. The [bJIT deb
 
 With bFoundry and the separate renderer thread (`--gpu-threads=2`), press F6 to stop, or open CPU in F7 while the title runs. The inspector runs on the window thread. Its draw list goes to the renderer independently of the title, so it stays interactive even during a stop inside a game drawing function. The renderer keeps the last completed game image on the GPU. Drag or dock the inspector windows over it, or press Space to hide them and keep stepping. F5 resumes all guest threads. F7 or Escape resumes and returns to the previous view.
 
-The ordinary F7 scene runs on the title thread. Use an independent host thread for blocking waits. bRunner closes the session after the title stops, before runtime destructors call back into the guest.
+The ordinary F7 scene runs on the title thread. Use an independent host thread for blocking waits. bFoundry closes the session after the title stops, before runtime destructors call back into the guest.
 
 ## Local client
 
-The [Python client](../tools/debug-client.py) talks to bFoundry on 127.0.0.1. The endpoint is disabled by default. Choose an unused port and generate a fresh token. For read-only access omit `--debug-write`. For ordinary play with counters and scene controls omit `--debugger`.
+The [Python client](../packages/bFoundry/tools/debug-client.py) talks to bFoundry on 127.0.0.1. The endpoint is disabled by default. Choose an unused port and generate a fresh token. For read-only access omit `--debug-write`. For ordinary play with counters and scene controls omit `--debugger`.
 
 ```sh
 export BRUNNER_DEBUG_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
@@ -18,11 +18,11 @@ out/build/linux-release/bin/brunner.sh --debugger --gpu-threads=2 --debug-http=8
 After the listener starts, in the same shell, inspect the guest threads. Substitute the ID of a guest thread executing title code for 3.
 
 ```sh
-python3 tools/debug-client.py --port 8765 status
-python3 tools/debug-client.py --port 8765 threads
-python3 tools/debug-client.py --port 8765 --wait pause thread=3
-python3 tools/debug-client.py --port 8765 --wait step thread=3
-python3 tools/debug-client.py --port 8765 resume
+python3 packages/bFoundry/tools/debug-client.py --port 8765 status
+python3 packages/bFoundry/tools/debug-client.py --port 8765 threads
+python3 packages/bFoundry/tools/debug-client.py --port 8765 --wait pause thread=3
+python3 packages/bFoundry/tools/debug-client.py --port 8765 --wait step thread=3
+python3 packages/bFoundry/tools/debug-client.py --port 8765 resume
 ```
 
 The window and the client share the same debugger. Both can release a stop, even while the guest is parked inside the F7 scene. The [command reference](../packages/bFoundry/docs/debug-http.md) covers breakpoints, settings, telemetry, scene experiments, timeouts and failure handling.
@@ -36,7 +36,7 @@ The window and the client share the same debugger. Both can release a stop, even
 
 ## Integration checks
 
-Use a separate test profile at the title screen with no other debugger clients. Run `python3 tests/DebugHTTP.py --port 8765` against a read-only listener to check authentication, request validation, catalog reads and write denials. For an instance launched with `--debugger --debug-write --debug-http=8765`, add `--exercise-thread 3`, substituting the current guest title thread ID. The test parks all threads, reads registers and code, checks that a frame request times out, adds and removes a scoped breakpoint, steps once and resumes. It requires a running session with no previously set breakpoints.
+Use a separate test profile at the title screen with no other debugger clients. Run `python3 packages/bFoundry/tests/DebugHTTP.py --port 8765` against a read-only listener to check authentication, request validation, catalog reads and write denials. For an instance launched with `--debugger --debug-write --debug-http=8765`, add `--exercise-thread 3`, substituting the current guest title thread ID. The test parks all threads, reads registers and code, checks that a frame request times out, adds and removes a scoped breakpoint, steps once and resumes. It requires a running session with no previously set breakpoints.
 
 ## Responsibilities
 

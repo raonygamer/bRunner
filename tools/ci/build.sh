@@ -8,11 +8,7 @@ case "$PROJECT" in
     bRunner|bFoundry) source=sdk ;;
     bGraphics|bAudio|bMultiplayer|gameplay-enhancements)
         source=source
-        options+=("-DBRUNNER_SOURCE_DIR=$PWD/sdk")
-        if [[ "$PROJECT" == gameplay-enhancements ]]; then
-            test -f bMultiplayer/CMakeLists.txt
-            options+=("-DBMULTIPLAYER_SOURCE_DIR=$PWD/bMultiplayer")
-        fi ;;
+        options+=("-DBRUNNER_SOURCE_DIR=$PWD/sdk") ;;
     *) exit 2 ;;
 esac
 case "$BUILD_PLATFORM" in
@@ -21,6 +17,7 @@ case "$BUILD_PLATFORM" in
         if [[ "$source" == sdk ]]; then options+=(-DBRUNNER_BUILD_TESTS=ON); fi ;;
     windows)
         export CC=clang-cl CXX=clang-cl
+        if [[ "$source" == sdk ]]; then options+=(-DBRUNNER_BUILD_TESTS=ON); fi
         options+=("-DCMAKE_PROJECT_INCLUDE=$PWD/sdk/tools/ci/clang-cl.cmake") ;;
     android)
         export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
@@ -41,10 +38,14 @@ targets=()
 # A runtime-only Android build requires neither an APK nor its Java dependencies.
 if [[ "$PROJECT" == bFoundry && "$BUILD_PLATFORM" != linux ]]; then
     targets=(--target bFoundry)
+    if [[ "$BUILD_PLATFORM" == windows ]]; then targets+=(brunner-tests); fi
 fi
 cmake --build build "${targets[@]}" --parallel "$(( jobs > 0 ? jobs : 1 ))"
 if [[ "$BUILD_PLATFORM" == linux ]]; then
     ctest --test-dir build --output-on-failure --no-tests=error -LE format
+elif [[ "$BUILD_PLATFORM" == windows && "$source" == sdk ]]; then
+    ctest --test-dir build --output-on-failure --no-tests=error --timeout 150 \
+        -R '^foundry-(runner-(update|handoff)|identifier|binary-packet|network-.+)$'
 fi
 # Only allow redistributable assets into artifacts, including short-lived PR builds.
 case "$PROJECT" in
@@ -63,6 +64,5 @@ case "$PROJECT" in
     bFoundry) ;;
     *)
         rm -rf staged/mods/bundled
-        if [[ "$PROJECT" == gameplay-enhancements ]]; then rm -rf staged/mods/bmultiplayer; fi
         if [[ "$PROJECT" == bGraphics ]]; then rm -rf staged/mods/bgraphics/assets/textures; fi ;;
 esac

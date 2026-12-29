@@ -1,10 +1,8 @@
 # bRunner
 
-bRunner runs BLACK (2006, original Xbox) natively by translating its code at run time with [bJIT](vendor/bJIT), on the Xbox kernel exports of [bKRNL](vendor/bKRNL).
+bRunner loads an Xbox disc or XBE on Linux, Windows and Android. [bJIT](vendor/bJIT) translates the executable at run time and [bKRNL](vendor/bKRNL) provides the Xbox kernel exports.
 
-It is built for Linux, Windows and Android, and renders with Vulkan. It replaces the XDK's Direct3D, DirectSound and XInput libraries inside the game, and runs the rest of the game's own code.
-
-Fixes to the game and mods come from the [runtime](packages/bFoundry): a mod bRunner loads from its mods folder and hands its `runner::Context`, with the recompiler, the kernel and bRunner's other parts.
+The bundled [bFoundry runtime](packages/bFoundry) runs BLACK (2006, original Xbox). It owns the window, Vulkan renderer, sound, input, title fixes and mod loader. It replaces BLACK's Direct3D, DirectSound and XInput calls and lets the rest of the game run through bJIT.
 
 The previous static recompiler, with its Direct3D 12 renderer, is [Blackout Legacy](https://github.com/raonygamer/blackout-legacy).
 
@@ -28,7 +26,7 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 ### Platforms
 
 - **Linux** is where bRunner is developed and tested.
-- **Windows** builds are cross-compiled from Linux. Their tests run under Wine, which serves only as a test harness; the game itself has run on Windows.
+- **Windows** builds run on native Windows CI, including the updater and restart tests. You can also cross-compile them from Linux.
 - **Android** builds run on AArch64, through bJIT's AArch64 backend. The current backend emits NEON and supports Magnum and native translation rules. The earlier phone measurements predate this backend.
 
 ### Known gaps
@@ -38,11 +36,11 @@ bRunner is incomplete, but BLACK plays: its videos and menus at full speed, and 
 - **Android storage.** The app uses the shared files folder for its hard disk. When importing an existing profile, make sure the app can write the copied files and their parent directories.
 - **Android rotation.** The picture is rotated by the system's compositor rather than by bRunner.
 
-### How it works
+### How bFoundry runs BLACK
 
 - **Uploads.** Vertex arrays and textures are copied to the GPU again only when bJIT reports writes to their pages, and vertex arrays that stay unchanged are kept in GPU buffers. bJIT marks the pages each of the game's stores writes, so asking costs no system call, on any system.
 - **Pipelines.** Pipelines no earlier run used are built in the background. Meanwhile their draws use general shaders, which interpret the NV2A state at run time, linked from graphics pipeline libraries. On drivers without fast-linking graphics pipeline libraries, those draws wait for their pipelines instead. Pipelines of earlier runs are built before their draws.
-- **Releases.** bRunner runs both releases of BLACK, the USA's and the European one, which it tells apart by their headers. It names the game's functions and data by their addresses in the USA release. The European release has the same code, moved by a fixed amount past a point in each section, so each address maps to it by rule.
+- **Releases.** bFoundry runs both releases of BLACK, the USA's and the European one, which it tells apart by their headers. It names the game's functions and data by their addresses in the USA release. The European release has the same code, moved by a fixed amount past a point in each section, so each address maps to it by rule.
 - **Timing.** The game counts its time in console frames. The runtime gives its timer a step of real time, capped at the console's, and adjusts what the game counts per frame. Physics, debris, sounds, weapons, movement, the menus and the films then keep the console's speed at any frame rate, and bRunner's frames wait for the display rather than the console's interval. `--console-timing` keeps the console's timing. Without a runtime, the game runs unfixed at the console's 30 frames a second.
 
 ## Requirements
@@ -68,25 +66,38 @@ Linux:
 
 ```sh
 git submodule update --init --recursive
+python3 -m venv out/build-tools
+. out/build-tools/bin/activate
+python -m pip install jinja2==3.1.6 jsonschema==4.26.0
 cmake --preset linux-release
 cmake --build --preset linux-release
 ```
 
-Release builds are what goes beside the game, so only debug builds have the tests. `-DBRUNNER_BUILD_TESTS=ON` adds them to any build:
+Debug builds enable native tests by default. Use `-DBRUNNER_BUILD_TESTS=ON` to include them in a Release build. The test executable lives in the build tree under `tests/`, separate from the game.
 
 ```sh
 cmake --preset linux-debug
 cmake --build --preset linux-debug
+out/build/linux-debug/tests/brunner-tests --list
+out/build/linux-debug/tests/brunner-tests --suite brunner
+out/build/linux-debug/tests/brunner-tests --filter shader
+out/build/linux-debug/tests/brunner-tests --suite bjit-magnum -- --only=x87
+out/build/linux-debug/tests/brunner-tests --filter campaign
 ctest --preset linux-debug
 ```
+
+Run `brunner-tests` without arguments to run every linked test. `--suite` matches a suite name exactly. `--filter` matches part of a name or description. Pass `--` followed by arguments to supply a different data file to one test that takes arguments. Unmatched selectors and invalid arguments return status 2. A test failure returns 1. CTest also runs the smoke, formatting and documentation checks.
+
+The runner includes the bJIT and bKRNL suites. The CLI runs each guest addressing and optimization mode in its own process. Include other projects with `-DBRUNNER_MOD_SOURCES=".../bMultiplayer;.../gameplay-enhancements;.../bGraphics;.../bAudio"` to link their enabled tests into the same executable. Standalone mod builds use the same CLI with that project's suites.
 
 With Doxygen installed, `ctest --preset linux-debug -L docs` checks the runner and, when enabled, bFoundry. Each project writes its API reference to `out/docs/html/index.html` and diagnostics to `out/docs/warnings.txt`.
 
 ### Needs
 
 - CMake 3.25, Ninja and GCC 14 or newer.
-- SDL3, the Khronos headers, nlohmann/json and the runtime, as submodules. On Linux, SDL3 needs the X11 or Wayland development headers to open a window. Building bFoundry also needs the libcurl headers (`libcurl4-openssl-dev` on Ubuntu).
-- At run time, not the SDK: a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. bRunner uses graphics pipeline libraries with fast linking where the driver has them.
+- Python 3 with Jinja2 and jsonschema on the build host for bFoundry’s Mbed TLS tables. Activate the same environment when configuring for Windows or Android. Players need no Python installation.
+- Initialize submodules recursively. bFoundry carries SDL3 and the Khronos headers. On Linux, SDL3 needs the X11 or Wayland development headers to open a window. Building bFoundry also needs the libcurl and OpenSSL headers (`libcurl4-openssl-dev` and `libssl-dev` on Ubuntu).
+- At run time, not the SDK: a Vulkan 1.1 driver with dynamic rendering, synchronization2, timeline semaphores and extended dynamic state 1 and 2, the extensions Vulkan 1.2 and 1.3 made core. bFoundry uses graphics pipeline libraries with fast linking where the driver has them.
 
 ### Windows
 
@@ -121,13 +132,13 @@ cmake --preset android-a64-release -DBRUNNER_ANDROID_MOD_SOURCES="$PWD/../bGraph
 cmake --build --preset android-a64-release --target bRunnerApk bGraphics bMultiplayer GameplayEnhancements -j2
 ```
 
-Use **Mods → Installed → Import** to select a trusted `.bpack` or mod `.bmod` in the Android file picker. Confirm the import and restart. Alternatively, place archives or extracted mod folders under `Android/media/dev.raony.brunner/mods/` and restart. Use one copy of each mod. The app mirrors packages in private storage because Android prevents loading native code from shared media. It extracts Android libraries and shared assets from archives. Delete a package from media and restart to remove it. Settings and saves stay separate.
+Use **Mods → Installed → Import** to select a trusted `.bpack` or `.bmod` with the Android file picker. The game validates and stores the original archive. You can also put archives or loose packages in `Android/media/dev.raony.brunner/mods/`. Restart after adding or removing a file. Android links each media archive into the private mods folder, so only the source archive needs space. Settings and saves stay separate.
 
 For PC-generated caches, choose **Import Preset** in **Display → Graphics → Texture Upscaler** or **Sound Setup → Audio Upscaler**. Select the exported ZIP, then choose it under **Presets**.
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-Update to bRunner 1.0.469 or newer before installing the co-op pack. It includes support for packs containing bFoundry on Android media storage and ships with bFoundry 1.1.370 for in-game imports.
+Use the APK and co-op pack from the same release. This branch uses runtime ABI 3 and mod API 66. Native mods need an explicit snake_case namespace and a rebuild against the matching SDK. The pack from bRunner 1.0.469 uses mod API 62.
 
 On the phone:
 
@@ -152,8 +163,9 @@ bJIT and bKRNL are built as shared libraries, which bRunner loads from its own f
 | --- | --- | --- |
 | bRunner | `brunner`, `libbRunnerCore.so` | `bRunner.exe`, `bRunnerCore.dll` |
 | bJIT and bKRNL | `libbJIT.so`, `libbKRNL.so` | `bJIT.dll`, `bKRNL.dll` |
+| Supporting libraries | `libasmjit.so`, `libZydis.so`, `libZycore.so`, `libminiz.so` | `asmjit.dll`, `Zydis.dll`, `Zycore.dll`, `miniz.dll` |
 
-The runtime is built into `mods/bundled/bfoundry@<version>` beside the executable: copy the `mods` folder too. Builds of earlier versions stay beside it, and bRunner loads the newest.
+The runtime is built into `mods/bundled/bfoundry@<version>` beside the executable: copy the `mods` folder too. Builds of earlier versions stay beside it, and bRunner loads the newest compatible runtime. Keep the matching shared SDL library beside the runtime on desktop.
 
 ## Running
 
@@ -162,6 +174,14 @@ out/build/linux-release/bin/brunner [--option=value ...] [game]
 ```
 
 On Windows the executable is `bRunner.exe`.
+
+### Updating bRunner
+
+After Press Start, bFoundry checks [GitHub Releases](https://github.com/raonygamer/bRunner/releases/latest) for a newer stable build. **Not Now** dismisses the offer for this run. **Skip This Version** suppresses just that release. **Don't Show Again** turns off startup checks. Change **bRunner Updates** or choose **Check for Updates** in **Options → General** on the title screen.
+
+**Update Now** downloads the desktop ZIP or Android APK and checks its size and SHA-256 against the GitHub release. Desktop updates replace the runner and install the matching bundled runtime, then relaunch. Keep the default `mods` folder beside the executable for in-place updates. For a custom layout, use **View on GitHub** and install manually. Android asks for permission to install from bRunner and confirms the APK through the system installer.
+
+Updates leave your game, saves, settings and separately installed mods in place. Use the MODS browser for individual mod updates.
 
 ### The game
 
@@ -178,7 +198,7 @@ An image is read where it is, a file at a time as the game asks, as the console 
 ### What to expect
 
 - It opens a window, titled with the release once the game boots, or renders offscreen where there is no display.
-- The console reports a widescreen TV, so the game draws its picture for 16:9, as BLACK does on a console set to widescreen. bRunner shows it at 16:9, fitted to the window.
+- The console reports a widescreen TV, so the game draws its picture for 16:9, as BLACK does on a console set to widescreen. bFoundry shows it at 16:9, fitted to the window.
 - It plays the title's sound on the default audio device, its 3D sounds placed as the console's library places them, by distance, direction and Doppler shift. While the game shows no frames, paused or stalled, its sound pauses too, rather than its streams running dry and repeating.
 - If the game reaches something not implemented yet, it stops and reports where.
 
@@ -248,7 +268,7 @@ The Vulkan backend's checks are environment variables:
 
 ### Campaign co-op
 
-1. Install [bRunner 1.0.469 or newer](https://github.com/raonygamer/bRunner/releases/latest) on each machine. bGraphics needs a graphics interface missing from 1.0.453. Keep your game, saves and settings.
+1. Install the same [bRunner release](https://github.com/raonygamer/bRunner/releases/latest) on each machine. Keep your game, saves and settings. For development builds, use matching builds of bFoundry and the mods.
 2. Choose **Mods → Installed → Import**, select the separate `.bpack` from the same release and restart. The pack includes bFoundry, bGraphics, bMultiplayer and Gameplay+. Use the same mod versions and the same regional edition of BLACK on each machine.
 3. On a trusted LAN, open **Multiplayer** below **Continue Game**. Choose **Create Server** on one machine and **Join Server** on the others. If the room does not appear, use **Direct Connect** with the host's IPv4 address and port.
 
@@ -256,100 +276,49 @@ See [bMultiplayer](https://github.com/raonygamer/bMultiplayer#running) for serve
 
 ### Packages
 
-The mods folder holds packages, each a folder with a `mod.json` and its library.
+The mods folder accepts `.bmod` files, `.bpack` collections and loose package folders. Each package has a `mod.json` manifest and a library for each supported platform.
 
 **Mods → Installed** manages local packages offline. With [mod.io configured](packages/bFoundry/docs/front-end-pages.md#connecting-modio), **Browse** and **Updates** fetch listings when opened. Android uses the Internet permission for these requests. Review each download carefully. Native mods run with the game's permissions.
 
 - A package's library is named as each system names libraries, after the package's id in PascalCase: `libMyMod.so` on Linux and `MyMod.dll` on Windows for `my-mod`. A package may name its library otherwise, as the runtime's `libbFoundry.so` and `bFoundry.dll` are.
 - A manifest's `executables` names the package's library for each system it is built for.
+- In bFoundry, `dependencies` specifies other mods and their accepted versions. The optional `"declared_dependencies": ["miniz", "SDL3"]` lists library names on the MODS card for information only. See the [manifest example](https://github.com/raonygamer/bFoundry/blob/dev/README.md).
 - bRunner's own library is `libbRunnerCore.so` on Linux and `bRunnerCore.dll` on Windows.
+
+Put trusted `.bmod` and `.bpack` files directly in the mods folder. Both can contain a runtime. The loader reads ZIP directories on startup and opens members on demand. Loose packages with a `mod.json` still work. **Mods → Installed → Import** validates the archive before installing a copy. Keep a pack intact while the game runs.
+
+The release packager stores each nested `.bmod`, Android shared library and file of at least 1 MiB under `assets/` on a 16 KiB boundary without compression. These entries support direct reads at any offset. Smaller assets use Deflate. A backward seek in a compressed entry can require decoding it again from the start.
 
 bRunner loads the runtime identified by `is_runtime`. Among the runtimes in `mods` and `mods/bundled`, it tries the newest version first and prefers external copies on ties. If a runtime fails to load, bRunner tries the next candidate. The `enabled.json` file stores only mod enablement by UUID. The [runtime](https://github.com/raonygamer/bFoundry#mods) loads the remaining packages.
 
-### What the context hands them
+### Runtime API
 
-Besides bRunner's parts, the context hands the runtime and mods:
+The [module interface](include/runner/RuntimeModule.hpp) uses ABI 3 and [context](include/runner/Context.hpp) version 37. bRunner loads a compatible runtime before opening an image. If none works, it reports the directory searched and required ABI. The runtime may handle its own options or ask the player for an image during `Prepare`.
 
-- the **window**, which shows the system's dialog for choosing a file, as the MODS page imports packages;
-- its **`Presentation`** ([include/runner/Presentation.hpp](include/runner/Presentation.hpp)), below;
-- its **`Sound`** ([include/runner/Sound.hpp](include/runner/Sound.hpp)), which plays the title's 5.1 mix in 5.1, folded to stereo or to mono, or as the device's speakers are. The output's stream changes its channels as it plays.
-- the **`Disc`** ([include/runner/Disc.hpp](include/runner/Disc.hpp)), which says which files the game's disc has, an image's or an extracted folder's alike, as the runtime asks for the languages the disc carries.
+Read package files with [runner::package::Path](include/runner/package/Path.hpp) and [runner::package::Input](include/runner/package/Input.hpp). Stored members support direct range reads. A backward seek outside the read buffer restarts DEFLATE for that member. The [release packer](tools/package-release.py) stores nested packages and Android native libraries at 16 KiB boundaries. Linux uses anonymous memory files for native libraries. Windows gives the system loader temporary DLL files and removes them after unloading. Assets stay in the archive on all platforms unless a library needs a native filename.
 
-### Observer compute
+bRunner mounts the image, loads its executable with bJIT and attaches bKRNL. The runtime receives the machine, kernel, disc and log feed in `Run`, along with the launch arguments, selected package, executable path, platform, architecture and library versions. It decides when to start the guest and must stop its threads and services before returning.
 
-A Vulkan [pass observer](include/runner/render/vulkan/Pass.hpp) can call `BeginAsync` to record work whose inputs are ready before this frame's submission. Supply the first drawing stages that consume its results. The renderer joins the queues at those stages and retires both recordings with the frame slot. The first successful call starts a new drawing batch. Continue recording through the updated `Commands` handle. Further requests share the independent recording.
+Use `-DBRUNNER_BUILD_RUNTIME=OFF` to build the core without bFoundry or SDL. Mods can link `bRunner::SDK`, `bJIT::Shared`, `bKRNL::Shared` and other libraries they need. These three core libraries never link back to a mod. See the [bFoundry host API](https://github.com/raonygamer/bFoundry/blob/dev/docs/host.md) for the renderer, input and sound services.
 
-Use `GetQueueFamilies` when allocating buffers shared by the two queues. Different family indices require concurrent sharing or explicit ownership transfers. If no spare compute queue is available after presentation reservations, or recording cannot start, `BeginAsync` returns null. Record that work on `Commands` with its ordinary pipeline barriers. Work that reads this frame's attachments or drawing uploads always belongs on the drawing queue.
+`bRunner::SDK` exports the headers under [include/runner](include/runner) and links the application's shared libraries. Use [Archive](include/runner/package/Archive.hpp) for directory entries, offsets and shared read budgets. A decoder obtained from `Archive::GetReader` borrows the archive index, so keep the archive alive while reading. The SDK supplies the matching miniz headers and library.
 
-### Material target
-
-A mod can give a depth target's passes a second colour attachment with `Renderer::SetMaterialTarget`, for channels the title does not have, such as normals and roughness. The target matches the depth target's size and samples. Passes that begin afterwards with a colour target and that depth target bind it. Draws write it only where their `PipelineDescription::MaterialWriteMask` enables channels, so the title's own programs draw in those passes unchanged. `PassInfo::Material` names it, and a Vulkan pass observer reads it resolved as `Pass::Material`. Clear the association before destroying either target.
-
-### Presentation
-
-**Pausing.** Whether the game pauses while its window is in the background.
-
-**Render resolution.** The requested height is a percentage of the window height. Width follows the fitted picture aspect, so a 1920×1080 picture at 100% renders at 1920×1080. Colour, depth and intermediate targets share the same scale on each axis. 
-
-**Colour precision.** The game's colour surfaces render with sixteen bits per channel where the device blends them as it does eight, so that blends and lighting do not round at each pass. They clamp as the console's do, and every eight-bit value is exact in them. The colour filter reduces the frame to eight bits once, with a fine dither, unless HDR10 encodes it.At zero the title keeps its original surface sizes.
-
-**Interface.** Whether the game is drawing its interface now, as it begins and ends its HUD and menus in order with its drawing.
-
-- While it is, what it draws into the back buffer without stencil is drawn into a target at the size the picture is shown at, so that text and icons stay sharp at any render scale, as Blackout Legacy drew its interface.
-- That target has a depth of its own at that size, which takes the scene's depth, stretched, where the scene wrote it since, so that what the interface masks with depth stays sharp.
-- The scene beneath is stretched into it, as presentation would have stretched it.
-
-**Unshown frames.** A frame can be left unshown, the display keeping the one before, as the menus do between two pages.
-
-**Sampling high-resolution targets.** A policy for draws that sample a target rendered above the title's resolution. The NV2A layer asks it whether each tap averages a box of the target. The step and tap count go in the fragment shader's uniforms, and the specialized shaders are keyed only on which stages take a box.
-
-**Texture materials.** Draws that sample one of the title's textures can read a module's data texture instead:
-
-- of one level, or a chain of them sampled linearly between levels;
-- with fragment code the module writes through bRunner's public `ShaderWriter`, given the coordinates and the material's parameters;
-- with the specialized shader keyed on the material's number, its key kept out of the shader cache's file, and no general shader standing in for it.
-
-**Native drawing.** The runtime draws what it renders itself, such as text in its own fonts, with bRunner's renderer:
-
-- images of its own, BGRA8, and triangles textured with them, coloured and cut to a rectangle;
-- drawn into the title's pass in order with its draws, the title's push buffer executed first;
-- at the interface's resolution while the title draws its interface.
-
-**Colour matrix.** Each frame is shown through a colour matrix, applied on the renderer's thread as it presents.
-
-**Displays and the window.** The displays and their modes, and the window's placement on one of them: fullscreen at a mode, borderless or windowed, made on the main thread.
-
-**Vertical sync.** Changing it makes the swapchain anew in the other present mode, on the renderer's thread.
-
-**Frame limit.** A limit on the frames the title shows a second, the display's refresh rate among them, which its swaps wait for.
-
-**HDR output.** Where the renderer and the display have it, each frame, once pass observers have seen it, is:
-
-- encoded as HDR10, PQ over BT.2020, at the display's SDR white and peak as SDL reports them;
-- with its highlights lifted toward the peak where asked;
-- into a swapchain in the HDR10 colour space.
-
-**Frame rate.** The frames shown a second.
-
-**Ending and restarting.** Requests to end the run or to restart it. A restart ends the run as quitting does, then starts bRunner again with the same command line, in the process a launcher such as Steam follows:
-
-- on Linux, by replacing the process's image;
-- on Windows, through the first process restarted, which waits for each next run.
+After adding the corresponding projects to the build, a mod can link `bFoundry::SDK`, `bMultiplayer::SDK`, `GameplayEnhancements::SDK`, `bGraphics::SDK` or `bAudio::SDK`. Declare each mod you link in `dependencies` so bFoundry loads it first. Library labels in `declared_dependencies` only appear in the menu.
 
 ## Release packaging
 
 Build `bRunner` on Linux and Windows and `bRunnerApk` on Android from the same revision. Use a separate build directory and a clean `RUNNER_MODS_DIR` per platform. bFoundry builds automatically.
 
 ```sh
-python3 tools/package-release.py --version 1.0.469 --output out/publish \
+python3 tools/package-release.py --version 1.1.4 --output out/publish \
   --linux out/linux/mods --linux-bin out/build/linux-release/bin \
   --windows out/windows/mods --windows-bin out/build/windows-cross/bin \
   --android out/android/mods --apk out/build/android-a64-release/bRunner.apk
 ```
 
-The desktop archives include bFoundry under `mods/bundled/`. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
+The desktop ZIPs and Linux tarball include bFoundry under `mods/bundled/`. Publish the ZIPs alongside the tarball for in-game updates. The APK contains the same runtime. For optional mods, import the separate `.bpack` or choose individual `.bmod` files in the MODS menu. Keep local saves, settings and disc files out of staging.
 
-The co-op pack contains bFoundry, bGraphics, bMultiplayer and Gameplay+. Gameplay+ requires bMultiplayer even for solo play. Use the same pack on every machine. bAudio remains a separate download.
+The co-op pack contains bFoundry, bGraphics, bMultiplayer and Gameplay+. From version 0.8.82, Gameplay+ also works with bFoundry alone. For co-op, use matching versions of all enabled mods on every machine. bAudio remains a separate download.
 
 Run `python3 tools/ci/bundle.py published` to fetch the latest release of each mod in [the pack list](tools/ci/pack.json) and check its SHA-256. Pass `--published-mods published` to the packaging command to include the original archives in a separate `.bpack`. Each mod repository uses `--mod <id>` with its Linux, Windows and Android build roots to produce one universal `.bmod`. The manifest points to the native libraries under `lib/linux/amd64/`, `lib/windows/amd64/` and `lib/android/aarch64/`.
 

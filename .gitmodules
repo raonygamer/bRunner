@@ -4,19 +4,12 @@
 [submodule "vendor/bKRNL"]
 	path = vendor/bKRNL
 	url = ../bKRNL.git
-[submodule "vendor/Vulkan-Headers"]
-	path = vendor/Vulkan-Headers
-	url = https://github.com/KhronosGroup/Vulkan-Headers.git
-[submodule "vendor/SPIRV-Headers"]
-	path = vendor/SPIRV-Headers
-	url = https://github.com/KhronosGroup/SPIRV-Headers.git
-[submodule "vendor/SDL"]
-	path = vendor/SDL
-	url = https://github.com/raonygamer/SDL.git
-	branch = brunner-3.4.16
 [submodule "vendor/json"]
 	path = vendor/json
 	url = https://github.com/nlohmann/json.git
 [submodule "packages/bFoundry"]
 	path = packages/bFoundry
 	url = ../bFoundry.git
+[submodule "vendor/miniz"]
+	path = vendor/miniz
+	url = https://github.com/richgel999/miniz.git

@@ -18,8 +18,9 @@ TARGETS = {"linux": "linux/amd64", "windows": "windows/amd64", "android": "andro
 PACK = json.loads((ROOT / "tools/ci/pack.json").read_text())
 PLAYER_FILES = {"settings.json", "enabled.json", "session.json", "profile"}
 EXCLUDED_SUFFIXES = {".iso", ".xbe", ".pcm", ".bks", ".pdb", ".bmod", ".bpack"}
-LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore")
-LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "SDL/LICENSE.txt", "json/LICENSE.MIT",
+DIRECT_ASSET_SIZE = 1024 * 1024
+LIBRARIES = ("bRunnerCore", "bJIT", "bKRNL", "asmjit", "Zydis", "Zycore", "miniz")
+LICENSES = ("bKRNL/LICENSE", "bJIT/LICENSE", "json/LICENSE.MIT", "miniz/LICENSE",
             "bJIT/vendor/asmjit/LICENSE.md", "bJIT/vendor/zydis/LICENSE",
             "bJIT/vendor/zydis/dependencies/zycore/LICENSE")
 
@@ -94,7 +95,7 @@ def assemble(roots, name, staging, *, native_shaders=False):
     return manifest
 
 
-def published_mod(published, mod, source):
+def published_mod(published, mod, source, runtime_api):
     archives = list(published.glob(mod + "-*.bmod"))
     if len(archives) != 1:
         raise ValueError(f"Expected one published {mod} archive, found {len(archives)}")
@@ -110,6 +111,9 @@ def published_mod(published, mod, source):
                 or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
                 or archive.name != f"{mod}-{version}.bmod"):
             raise ValueError(f"Unexpected mod identity in {archive}")
+        api = manifest.get("api_version")
+        if type(api) is not int or api != runtime_api:
+            raise ValueError(f"{archive.name} declares mod API {api!r}. The bundled runtime requires API {runtime_api}.")
         for system, abi in TARGETS.items():
             path = manifest["executables"][system]
             if Path(path).parent != Path("lib") / abi:
@@ -125,19 +129,44 @@ def published_mod(published, mod, source):
     return archive
 
 
-def mod_pack(published, destination):
+def write_aligned(archive, source, name):
+    """Keep direct ranges page-aligned through both layers of the pack."""
+    entry = zipfile.ZipInfo.from_file(source, name)
+    # A ZIP64 local header has a second extra field for the two 64-bit sizes.
+    header = 30 + len(name.encode("utf-8")) + (20 if entry.file_size * 1.05 > zipfile.ZIP64_LIMIT else 0)
+    page = 16 * 1024
+    padding = -(archive.fp.tell() + header) % page
+    if padding:
+        if padding < 4:
+            padding += page
+        entry.extra = struct.pack("<HH", 0xB17E, padding - 4) + bytes(padding - 4)
+    with source.open("rb") as src, archive.open(entry, "w") as dst:
+        shutil.copyfileobj(src, dst, 1024 * 1024)
+
+
+def mod_pack(published, destination, runtime_api):
     """Preserve the released files and their checksums in a separate, opt-in pack."""
-    archives = [published_mod(published, mod, source) for mod, source in PACK.items()]
+    if type(runtime_api) is not int or runtime_api < 1:
+        raise ValueError("The bundled runtime must declare a positive integer mod API version")
+    archives = [published_mod(published, mod, source, runtime_api) for mod, source in PACK.items()]
     with zipfile.ZipFile(destination, "x", zipfile.ZIP_STORED) as pack:
         for archive in archives:
-            pack.write(archive, archive.name)
+            write_aligned(pack, archive, archive.name)
 
 
 def zip_tree(folder, destination):
+    package = destination.suffix == ".bmod"
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         for file in sorted(folder.rglob("*")):
             if file.is_file():
-                archive.write(file, file.relative_to(folder))
+                relative = file.relative_to(folder)
+                library = relative.parts[:3] == ("lib", "android", "aarch64") and file.suffix == ".so"
+                # Seeking in a deflated member can require decoding it again from byte zero.
+                direct = package and relative.parts[0] == "assets" and file.stat().st_size >= DIRECT_ASSET_SIZE
+                if library or direct:
+                    write_aligned(archive, file, relative.as_posix())
+                else:
+                    archive.write(file, relative)
 
 
 def desktop(system, binaries, staging, runtime, output, version):
@@ -169,9 +198,10 @@ def desktop(system, binaries, staging, runtime, output, version):
             shutil.copy2(source, dest)
     if not windows and (staging / "gcc").is_dir():
         shutil.copytree(staging / "gcc", folder, dirs_exist_ok=True)
-    if windows:
-        zip_tree(folder, output / (name + ".zip"))
-    else:
+    # Both desktop installers use the same seekable archive. Keep the tarball
+    # for Linux users who unpack the distribution with executable modes intact.
+    zip_tree(folder, output / (name + ".zip"))
+    if not windows:
         with tarfile.open(output / (name + ".tar.gz"), "w:gz", compresslevel=5) as archive:
             archive.add(folder, arcname=name)
 
@@ -218,13 +248,13 @@ def main():
         runner = output / "bRunner"
         runner.mkdir()
         if args.published_mods:
-            mod_pack(args.published_mods, runner / f"bRunner-{args.version}-mods.bpack")
+            mod_pack(args.published_mods, runner / f"bRunner-{args.version}-mods.bpack", manifest.get("api_version"))
         for platform in ("linux", "windows"):
             desktop(platform, getattr(args, platform + "_bin"), staging, manifest, runner, args.version)
         with zipfile.ZipFile(args.apk) as apk:
             if any(name.lower().endswith((".bmod", ".bpack")) for name in apk.namelist()):
                 raise ValueError("Unexpected mod archive in APK")
-            expected = {"lib/arm64-v8a/lib" + lib + ".so" for lib in (*LIBRARIES, "main", "c++_shared", "bFoundry")}
+            expected = {"lib/arm64-v8a/lib" + lib + ".so" for lib in (*LIBRARIES, "main", "SDL3", "c++_shared", "bFoundry")}
             if {name for name in apk.namelist() if name.endswith(".so")} != expected:
                 raise ValueError("Unexpected native libraries in APK")
             if [name for name in apk.namelist() if name.endswith("/mod.json")] != ["assets/bundled/bfoundry/libbFoundry.so/mod.json"]:

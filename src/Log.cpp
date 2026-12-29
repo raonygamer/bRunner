@@ -1,6 +1,6 @@
-#include "Log.hpp"
+#include <runner/Log.hpp>
 
-#include "platform/LogOutput.hpp"
+#include <runner/platform/LogOutput.hpp>
 
 #include <format>
 
