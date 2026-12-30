@@ -14,6 +14,7 @@ esac
 case "$BUILD_PLATFORM" in
     linux)
         export CC=gcc-14 CXX=g++-14
+        if [[ "$PROJECT" == bMultiplayer ]]; then options+=(-DBMULTIPLAYER_PORTABLE_VIDEO=ON); fi
         if [[ "$source" == sdk ]]; then options+=(-DBRUNNER_BUILD_TESTS=ON); fi ;;
     windows)
         export CC=clang-cl CXX=clang-cl
