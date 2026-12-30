@@ -73,7 +73,7 @@ def assemble(roots, name, staging, *, native_shaders=False):
                 relative = file.relative_to(source)
                 if relative.parts[:2] == ("assets", "textures") and not (
                         name == "gameplay-enhancements" and relative.as_posix() in
-                        {"assets/textures/glock.bin", "assets/textures/glock.uv"}):
+                        {"assets/textures/glock.bin", "assets/textures/glock.uv", "assets/textures/gold.mask"}):
                     continue
                 if file.is_symlink() or file.suffix.lower() in EXCLUDED_SUFFIXES or file.name.lower() in PLAYER_FILES:
                     raise ValueError(f"Unexpected package entry {file}")

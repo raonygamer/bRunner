@@ -70,6 +70,25 @@ class ReleaseTests(unittest.TestCase):
                 package.writestr(path, header)
         return archive
 
+    def test_authored_weapon_assets(self):
+        """Keep the material masks, while excluding texture dumps and private overrides."""
+        mod = "gameplay-enhancements"
+        source = self.root / "stage"
+        with zipfile.ZipFile(self.make_mod(mod)) as package:
+            package.extractall(source / mod)
+        (source / mod / "LICENSE").write_text("test")
+        textures = source / mod / "assets/textures"
+        textures.mkdir(parents=True)
+        authored = {"glock.bin", "glock.uv", "gold.mask"}
+        for name in authored | {"other.mask", "donor.dds", "custom.bin"}:
+            (textures / name).write_text(name)
+        output = self.root / "merged"
+        release["assemble"]({system: [source] for system in release["TARGETS"]}, mod, output)
+        result = output / mod / "assets/textures"
+        self.assertEqual({entry.name for entry in result.iterdir()}, authored)
+        for name in authored:
+            self.assertEqual((result / name).read_text(), name)
+
     def test_pack(self):
         mods = {"bfoundry", "bgraphics", "bmultiplayer", "gameplay-enhancements"}
         self.assertEqual(set(bundle.PACK), mods)
