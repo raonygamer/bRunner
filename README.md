@@ -138,7 +138,7 @@ For PC-generated caches, choose **Import Preset** in **Display → Graphics → 
 
 For a manual bAudio install, copy the PC-generated `apollo/` or `both/` folder into `Android/media/dev.raony.brunner/mods/data/baudio/`. Choose the matching model in **Sound Setup → Audio Upscaler**.
 
-Use the APK and co-op pack from the same release. This branch uses runtime ABI 3 and mod API 66. Native mods need an explicit snake_case namespace and a rebuild against the matching SDK. The pack from bRunner 1.0.469 uses mod API 62.
+Use the APK and co-op pack from the same release. This branch uses runtime ABI 3 and mod API 67. Native mods need an explicit snake_case namespace and a rebuild against the matching SDK. The pack from bRunner 1.0.469 uses mod API 62.
 
 On the phone:
 
@@ -293,7 +293,7 @@ bRunner loads the runtime identified by `is_runtime`. Among the runtimes in `mod
 
 ### Runtime API
 
-The [module interface](include/runner/RuntimeModule.hpp) uses ABI 3 and [context](include/runner/Context.hpp) version 37. bRunner loads a compatible runtime before opening an image. If none works, it reports the directory searched and required ABI. The runtime may handle its own options or ask the player for an image during `Prepare`.
+The [module interface](include/runner/RuntimeModule.hpp) uses ABI 3 and [context](include/runner/Context.hpp) version 38. bRunner loads a compatible runtime before opening an image. If none works, it reports the directory searched and required ABI. The runtime may handle its own options or ask the player for an image during `Prepare`.
 
 Read package files with [runner::package::Path](include/runner/package/Path.hpp) and [runner::package::Input](include/runner/package/Input.hpp). Stored members support direct range reads. A backward seek outside the read buffer restarts DEFLATE for that member. The [release packer](tools/package-release.py) stores nested packages and Android native libraries at 16 KiB boundaries. Linux uses anonymous memory files for native libraries. Windows gives the system loader temporary DLL files and removes them after unloading. Assets stay in the archive on all platforms unless a library needs a native filename.
 
