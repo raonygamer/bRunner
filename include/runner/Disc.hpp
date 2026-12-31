@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +28,20 @@ namespace runner
         ///
         /// @return Disc-relative paths with slash separators, in unspecified order.
         virtual std::vector<std::string> ListFiles() const = 0;
+
+        /// Adds a file the title finds on its disc, in place of one the disc holds at the path.
+        ///
+        /// @param paths Disc-relative names it stands at, as one for each level.
+        /// @param compose Makes its bytes, once at most, on the thread that first reads any of the paths. The title's
+        ///        may be one, so it should wait for work started earlier rather than start it.
+        /// @note Only new opens see a change. Withdraw the paths before unloading the code of @p compose.
+        virtual void Provide(std::span<const std::string> paths, std::function<std::vector<std::byte>()> compose) = 0;
+
+        /// Takes files given to Provide off the disc. Those the title has open stay readable.
+        ///
+        /// @param paths Names given to Provide. Others are ignored.
+        /// @note What composes the files is destroyed on return, called or not.
+        virtual void Withdraw(std::span<const std::string> paths) = 0;
 
     protected:
         /// Leaves the mounted image under the host's ownership.

@@ -6,10 +6,15 @@
 #include <bjit/Error.hpp>
 #include <bjit/guest/Machine.hpp>
 #include <bkrnl/DiscImage.hpp>
+#include <bkrnl/io/ProvidedFiles.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace runner::game
 {
@@ -39,6 +44,20 @@ namespace runner::game
         /// @copydoc Disc::ListFiles
         std::vector<std::string> ListFiles() const override;
 
+        /// @copydoc Disc::Provide
+        void Provide(std::span<const std::string> paths, std::function<std::vector<std::byte>()> compose) override;
+
+        /// @copydoc Disc::Withdraw
+        void Withdraw(std::span<const std::string> paths) override;
+
+        /// Shares the files added to the disc with the kernel.
+        ///
+        /// @return The files, which modules may still change while the title runs.
+        std::shared_ptr<const bkrnl::ProvidedFiles> GetProvided() const noexcept
+        {
+            return provided;
+        }
+
         /// Shares the mounted image with the kernel.
         ///
         /// @return A borrowed reference to the image handle, empty for extracted files.
@@ -56,6 +75,9 @@ namespace runner::game
         }
 
     private:
+        /// Files added by modules, looked up before the disc's.
+        std::shared_ptr<bkrnl::ProvidedFiles> provided = std::make_shared<bkrnl::ProvidedFiles>();
+
         /// @param path Requested name on an extracted disc.
         /// @return Matching regular file, or an empty path.
         std::filesystem::path Resolve(std::string_view path) const;

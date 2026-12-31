@@ -93,6 +93,10 @@ namespace runner::game
 
     bool GameDisc::Contains(std::string_view path) const
     {
+        if (provided->Find(path))
+        {
+            return true;
+        }
         if (image)
         {
             return image->Contains(path);
@@ -102,6 +106,11 @@ namespace runner::game
 
     std::vector<std::byte> GameDisc::ReadFile(std::string_view path) const
     {
+        if (const auto file = provided->Find(path))
+        {
+            const auto contents = file->GetContents();
+            return { contents.begin(), contents.end() };
+        }
         if (image)
         {
             auto file = image->ReadFile(path);
@@ -125,20 +134,53 @@ namespace runner::game
 
     std::vector<std::string> GameDisc::ListFiles() const
     {
+        std::vector<std::string> paths;
         if (image)
         {
-            return image->ListFiles();
+            paths = image->ListFiles();
         }
-        std::vector<std::string> paths;
-        std::error_code error;
-        for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, error), end; !error && it != end; it.increment(error))
+        else
         {
-            if (std::filesystem::is_regular_file(it->symlink_status(error)))
+            std::error_code error;
+            for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, error), end; !error && it != end; it.increment(error))
             {
-                paths.push_back(it->path().lexically_relative(folder).generic_string());
+                if (std::filesystem::is_regular_file(it->symlink_status(error)))
+                {
+                    paths.push_back(it->path().lexically_relative(folder).generic_string());
+                }
             }
         }
+        std::vector<std::string> added = provided->GetPaths();
+        std::erase_if(paths, [this, &added](const std::string& path)
+        {
+            return !added.empty() && provided->Find(path);
+        });
+        for (std::string& path : added)
+        {
+            std::ranges::replace(path, '\\', '/');
+            paths.push_back(std::move(path));
+        }
         return paths;
+    }
+
+    void GameDisc::Provide(std::span<const std::string> paths, std::function<std::vector<std::byte>()> compose)
+    {
+        const auto file = std::make_shared<const bkrnl::ProvidedFile>(std::move(compose));
+        for (const std::string& path : paths)
+        {
+            provided->Add(path, file);
+        }
+    }
+
+    void GameDisc::Withdraw(std::span<const std::string> paths)
+    {
+        for (const std::string& path : paths)
+        {
+            if (const auto file = provided->Remove(path))
+            {
+                file->Abandon();
+            }
+        }
     }
 
     std::filesystem::path GameDisc::Resolve(std::string_view path) const

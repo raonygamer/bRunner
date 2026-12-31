@@ -110,6 +110,7 @@ namespace
         kernelOptions.Widescreen = options.Widescreen;
         kernelOptions.DiscRoot = disc->GetFolder();
         kernelOptions.Disc = disc->GetImage();
+        kernelOptions.DiscFiles = disc->GetProvided();
         kernelOptions.StorageRoot = options.HardDisk;
         kernelOptions.Log = logs.KernelSink();
         kernelOptions.LogCategories = logs.GetKernelCategories();

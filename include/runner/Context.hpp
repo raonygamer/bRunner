@@ -68,13 +68,13 @@ namespace runner
     struct Context
     {
         /// Changes when the layout or contract of the launch or execution context changes.
-        static constexpr std::uint32_t CurrentVersion = 37;
+        static constexpr std::uint32_t CurrentVersion = 38;
 
         std::uint32_t Version = CurrentVersion; ///< Runtime compatibility check.
         const Launch& Startup;                  ///< Launch information finalized by Prepare.
         bjit::guest::Machine* Machine;          ///< Loaded XBE and its recompiler.
         bkrnl::Kernel* Kernel;                  ///< Attached kernel, ready for the runtime to start.
-        const runner::Disc* Disc;               ///< Image or extracted filesystem used for this launch.
+        runner::Disc* Disc;                     ///< Image or extracted filesystem used for this launch.
         void (*Log)(std::string_view line);     ///< Writes one line to the console and log feed.
         runner::LogFeed* Logs;                  ///< Shared diagnostic feed.
     };
